@@ -25,6 +25,7 @@ interface BmsTempPoint {
   min_temp_c: number | null;
   avg_temp_c: number | null;
   avg_load_kw?: number | null;
+  estimated?: boolean;
   max_temp_c: number | null;
   min_temp_location?: string;
   max_temp_location?: string;
@@ -181,7 +182,8 @@ export default function BmsTempHistoryChart({
       const key = new Date(pt.bucket).toISOString();
       if (!map.has(key)) map.set(key, { bucket: key, label: formatBucket(pt.bucket, granularity) });
       const entry = map.get(key)!;
-      const snShort = load ? pt.station_id : cell ? pt.battery_sn : pt.inverter_sn;
+      const snShort = load && pt.estimated ? `${pt.station_id}:estimated`
+        : load ? pt.station_id : cell ? pt.battery_sn : pt.inverter_sn;
       entry[`min_${snShort}`] = pt.min_temp_c;
       entry[`avg_${snShort}`] = power ? pt.avg_load_kw : pt.avg_temp_c;
       entry[`max_${snShort}`] = pt.max_temp_c;
@@ -194,13 +196,15 @@ export default function BmsTempHistoryChart({
   }, [data, granularity, cell, load, power]);
 
   // Unique inverter SNs in result
-  const seriesIds = [...new Set(data.map(d => load ? d.station_id : cell ? d.battery_sn : d.inverter_sn))].filter((id): id is string => !!id);
+  const seriesIds = [...new Set(data.map(d => load && d.estimated ? `${d.station_id}:estimated`
+    : load ? d.station_id : cell ? d.battery_sn : d.inverter_sn))].filter((id): id is string => !!id);
   const batteryLabel = (sn: string) => {
     const inv = batteries.find(b => b.sn === sn)?.inverterSn;
     return inv ? `${availableInverters?.find(i => i.sn === inv)?.label || inv} · ${sn.startsWith(inv) ? sn.slice(inv.length) : sn}` : sn;
   };
 
   const hasData = chartData.length > 0;
+  const readingCount = data.reduce((total, point) => total + point.sample_count, 0);
 
 
   return (
@@ -291,8 +295,13 @@ export default function BmsTempHistoryChart({
       </div>
 
       {!loading && !error && hasData && <p className="text-xs text-gray-400">
-        {data.reduce((total, point) => total + point.sample_count, 0)} readings
+        {readingCount} {readingCount === 1 ? "reading" : "readings"}
       </p>}
+      {load && !loading && !error && chartData.length === 1 && (
+        <p className="text-xs text-amber-300">
+          Only one Total Load interval is available for these dates.
+        </p>
+      )}
       {!loading && unavailableInverters.length > 0 && (
         <p className="text-xs text-amber-300">
           SolisCloud had no bypass load readings for part of this selection for{" "}
@@ -344,7 +353,9 @@ export default function BmsTempHistoryChart({
               {seriesIds.map((sn, idx) => {
                 const colors = getInverterColors(idx);
                 const snShort = sn;
-                const label = load ? loadPlants?.find(plant => plant.id === sn)?.name || sn
+                const estimated = load && sn.endsWith(":estimated");
+                const stationId = estimated ? sn.slice(0, -":estimated".length) : sn;
+                const label = load ? loadPlants?.find(plant => plant.id === stationId)?.name || stationId
                   : cell ? batteryLabel(sn) : availableInverters?.find(i => i.sn === sn)?.label || `Inv …${snShort}`;
                 return (
                   <React.Fragment key={sn}>
@@ -365,11 +376,13 @@ export default function BmsTempHistoryChart({
                         key={`avg_${sn}`}
                         type={power ? "linear" : "monotone"}
                         dataKey={`avg_${snShort}`}
-                        name={load ? `Total Load — ${label}` : inverterLoad ? label : `Avg — ${label}`}
-                        stroke={load && seriesIds.length === 1 ? "#8b5cf6" : colors.avg}
+                        name={estimated ? `Estimated Load — ${label}`
+                          : load ? `Total Load — ${label}` : inverterLoad ? label : `Avg — ${label}`}
+                        stroke={estimated ? "#fbbf24" : load && loadPlants?.length === 1 ? "#8b5cf6" : colors.avg}
+                        strokeDasharray={estimated ? "5 4" : undefined}
                         strokeWidth={2}
-                        dot={false}
-                        connectNulls
+                        dot={load && chartData.filter(point => point[`avg_${snShort}`] != null).length === 1}
+                        connectNulls={!load}
                       />
                     )}
                     {cell && showMax && (
@@ -395,8 +408,8 @@ export default function BmsTempHistoryChart({
 
       {/* Footer note */}
       <p className="text-[10px] text-gray-600 text-right">
-        {load ? "Total Load in kW, averaged over available readings. Lines connect across missing readings."
-          : inverterLoad ? "SolisCloud bypass load in kW, averaged over available readings for each inverter."
+        {load ? "Dashed values are estimates. At Menu Karachi they sum both inverters’ bypass load for the same interval."
+          : inverterLoad ? "SolisCloud bypass load in kW. Five-minute intervals appear five minutes after they close. Inverters can report at different times."
           : cell ? "Lowest and highest cell sensor temperatures reported by the battery BMS."
           : "Inverter sensor temperature in °C. Each line shows one inverter’s average temperature for the selected interval."}
       </p>
