@@ -109,7 +109,8 @@ export default function SolisOMAlarmsPage({
       if (requestId !== alarmRequest.current) return;
       if (res.ok && data.success) {
         setLoadError("");
-        setRecords(Array.isArray(data.records) ? data.records.filter(record => !deletedIds.current.has(record.id)) : []);
+        const fetchedRecords: AlarmItem[] = Array.isArray(data.records) ? data.records : [];
+        setRecords(fetchedRecords.filter(record => !deletedIds.current.has(record.id)));
         if (data.counts) setCounts(data.counts);
       } else if (!background) {
         setRecords([]);
