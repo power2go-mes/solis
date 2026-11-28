@@ -135,7 +135,10 @@ export default function SolisPlantReportView({ onSelectPlant }: SolisPlantReport
   // Fetch real aggregated data whenever date, period, or station changes with 2-minute auto-refresh
   useEffect(() => {
     let active = true;
+    let fetching = false;
     const fetchData = (showLoading = true) => {
+      if (fetching || (!showLoading && document.hidden)) return;
+      fetching = true;
       if (showLoading) setLoading(true);
       const periodParam = activeDateTab.toLowerCase();
       const stParam = selectedFleetFilter !== "All" ? `&stationId=${encodeURIComponent(selectedFleetFilter)}` : "";
@@ -143,7 +146,7 @@ export default function SolisPlantReportView({ onSelectPlant }: SolisPlantReport
       fetch(`/api/reports?type=plant&period=${periodParam}&date=${reportDate}${stParam}`)
         .then((res) => res.json())
         .then((data) => {
-          if (!active) return;
+          if (!active || (!showLoading && !data.success)) return;
           if (data.success && Array.isArray(data.rows)) {
             setStationRows(
               data.rows.map((r: any) => ({
@@ -172,6 +175,7 @@ export default function SolisPlantReportView({ onSelectPlant }: SolisPlantReport
         })
         .catch((err) => console.error("Error fetching plant report:", err))
         .finally(() => {
+          fetching = false;
           if (active && showLoading) setLoading(false);
         });
     };

@@ -106,7 +106,10 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
   // Fetch real data on period, sn, or date change with 2-minute auto-refresh
   useEffect(() => {
     let active = true;
+    let fetching = false;
     const fetchData = (showLoading = true) => {
+      if (fetching || (!showLoading && document.hidden)) return;
+      fetching = true;
       if (showLoading) setLoading(true);
       const periodParam = activeDateTab.toLowerCase();
       const snParam = selectedSn !== "All" ? `&deviceSn=${encodeURIComponent(selectedSn)}` : "";
@@ -114,7 +117,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
       fetch(`/api/reports?type=battery&period=${periodParam}&date=${reportDate}${snParam}&${scopeQuery}`)
         .then((res) => res.json())
         .then((data) => {
-          if (!active) return;
+          if (!active || (!showLoading && !data.success)) return;
           setComparison(Array.isArray(data.comparison) ? {key: scopeKey, points: data.comparison} : null);
           if (data.success && Array.isArray(data.rows)) {
             setBatteryRows(
@@ -153,6 +156,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         })
         .catch((err) => console.error("Error fetching battery report:", err))
         .finally(() => {
+          fetching = false;
           if (active && showLoading) setLoading(false);
         });
     };
@@ -169,31 +173,45 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
     };
   }, [activeDateTab, reportDate, selectedSn, scopeQuery, scopeKey]);
 
-  // Fetch alarms & alerts for the selected battery pack, inverter, or plant
+  // Keep alarms refreshed independently from the battery report and its loading state.
   useEffect(() => {
-    setLoadingAlarms(true);
+    const controller = new AbortController();
     const params = new URLSearchParams();
     if (selectedSn !== "All") {
       params.set("batterySn", selectedSn);
     } else if (selectedInverter !== "All") {
       params.set("inverterSn", selectedInverter);
     } else if (selectedPlant !== "All") {
-      const match = batteryRows.find((r) => r.plantName === selectedPlant);
-      if (match?.stationId) params.set("stationId", match.stationId);
+      if (station) params.set("stationId", station);
     }
 
-    fetch(`/api/bms/alarms?${params.toString()}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) {
-          setBatteryAlarms(data.alarms || []);
-        } else {
+    let running = false;
+    const refresh = async (initial = false) => {
+      if (running || (!initial && document.hidden)) return;
+      running = true;
+      if (initial) setLoadingAlarms(true);
+      try {
+        if (selectedPlant !== "All" && !params.size) {
           setBatteryAlarms([]);
+          return;
         }
-      })
-      .catch((err) => console.error("Error loading battery alarms:", err))
-      .finally(() => setLoadingAlarms(false));
-  }, [selectedSn, selectedInverter, selectedPlant, batteryRows]);
+        const response = await fetch(`/api/bms/alarms?${params}`, {signal: controller.signal, cache: "no-store"});
+        const data = await response.json();
+        if (!controller.signal.aborted && data.success) setBatteryAlarms(data.alarms || []);
+      } catch (error) {
+        if (!controller.signal.aborted) console.error("Error loading battery alarms:", error);
+      } finally {
+        running = false;
+        if (initial && !controller.signal.aborted) setLoadingAlarms(false);
+      }
+    };
+    refresh(true);
+    const timer = window.setInterval(refresh, 30_000);
+    return () => {
+      window.clearInterval(timer);
+      controller.abort();
+    };
+  }, [selectedSn, selectedInverter, selectedPlant, station]);
 
   // Distinct plants list
   const uniquePlants = useMemo(() => {
@@ -203,6 +221,33 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
     });
     return Array.from(set).sort();
   }, [batteryRows]);
+
+  const [plantDirectory, setPlantDirectory] = useState<{id: string; name: string}[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/plants", {signal: controller.signal})
+      .then(res => res.json())
+      .then(result => {
+        if (result.success && Array.isArray(result.plants)) setPlantDirectory(result.plants);
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) console.error("Error loading plant directory:", error);
+      });
+    return () => controller.abort();
+  }, []);
+
+  const loadPlants = useMemo(() => {
+    const plants = new Map<string, string>();
+    for (const row of batteryRows) {
+      if (row.stationId && (selectedPlant === "All" || row.plantName === selectedPlant)) {
+        plants.set(row.stationId, row.plantName);
+      }
+    }
+    for (const plant of plantDirectory) {
+      if (plant.name === selectedPlant) plants.set(plant.id, plant.name);
+    }
+    return Array.from(plants, ([id, name]) => ({id, name}));
+  }, [batteryRows, plantDirectory, selectedPlant]);
 
   // Distinct inverters list (filtered by selectedPlant if not "All")
   const availableInverters = useMemo(() => {
@@ -872,8 +917,8 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         </div>
       </div>
 
-      {/* 5. BMS Cell Temperature History — Synced with unified filter */}
-      {(["cell", "inverter"] as const).map(source => (
+      {/* 5. Temperature and inverter load history */}
+      {(["cell", "inverter", "load", "inverter-load"] as const).map(source => (
         <BmsTempHistoryChart
           key={source}
           source={source}
@@ -882,6 +927,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
           batterySn={selectedSn !== "All" ? selectedSn : undefined}
           batteries={availableBatteryPacks}
           availableInverters={availableInverters}
+          loadPlants={source === "load" ? loadPlants : undefined}
         />
       ))}
 

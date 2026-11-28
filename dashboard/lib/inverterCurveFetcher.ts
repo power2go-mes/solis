@@ -56,6 +56,7 @@ export function solisPost(apiPath: string, body: any = {}): Promise<any> {
       }
     );
     req.on("error", reject);
+    req.on("timeout", () => req.destroy(new Error("SolisCloud request timed out")));
     req.write(bodyStr);
     req.end();
   });
@@ -85,10 +86,7 @@ export const INVERTER_ID_MAP: Record<string, string> = {
   "1033320253150969": "1308675217949806488",
 };
 
-/**
- * Fetch and upsert 5-min inverter day curve on-demand for any given date & inverter
- */
-export async function fetchAndSaveInverterDayCurve(invSn: string, dateStr: string) {
+export async function fetchInverterDayCurve(invSn: string, dateStr: string) {
   let invId = INVERTER_ID_MAP[invSn];
   if (!invId) {
     // Dynamic detail lookup
@@ -100,28 +98,35 @@ export async function fetchAndSaveInverterDayCurve(invSn: string, dateStr: strin
   }
   if (!invId) return null;
 
+  if (!sessionCookie) await ensureSolisLogin();
+
+  const params = { id: invId, time: dateStr, timeZone: 5 };
+  let res = await solisPost("/api/chart/inverter/day", params);
+  if (!res.success) {
+    await ensureSolisLogin();
+    res = await solisPost("/api/chart/inverter/day", params);
+  }
+
+  return res.success && Array.isArray(res.data) ? res.data : null;
+}
+
+export async function fetchPlantDayCurve(stationId: string, date: string) {
+  if (!sessionCookie) await ensureSolisLogin();
+  const endpoint = "/api/chart/station/day/v2";
+  const params = {id: stationId, time: date, timeZone: 5};
+  let response = await solisPost(endpoint, params);
+  if (!response.success) {
+    await ensureSolisLogin();
+    response = await solisPost(endpoint, params);
+  }
+  if (!response.success) throw new Error("SolisCloud plant history is unavailable");
+  return response.data;
+}
+
+export async function fetchAndSaveInverterDayCurve(invSn: string, dateStr: string) {
   try {
-    if (!sessionCookie) {
-      await ensureSolisLogin();
-    }
-
-    let res = await solisPost("/api/chart/inverter/day", {
-      id: invId,
-      time: dateStr,
-      timeZone: 5,
-    });
-
-    if (!res.success) {
-      await ensureSolisLogin();
-      res = await solisPost("/api/chart/inverter/day", {
-        id: invId,
-        time: dateStr,
-        timeZone: 5,
-      });
-    }
-
-    if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-      const rows = res.data;
+    const rows = await fetchInverterDayCurve(invSn, dateStr);
+    if (rows?.length) {
       const values: string[] = [];
       const params: any[] = [];
       const seenTimes = new Set<string>();

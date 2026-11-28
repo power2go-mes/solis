@@ -267,13 +267,10 @@ export async function executeLiveSync() {
 
         if (lKw <= 0) {
           const calculatedLoadKw = sKw - bKw - gKw;
-          if (calculatedLoadKw > 0) {
-            lKw = calculatedLoadKw;
-            lW = calculatedLoadKw * 1000;
-          } else if (idx === timeArray.length - 1 && mixLoadKw > 0) {
-            lKw = mixLoadKw;
-            lW = mixLoadKw * 1000;
-          }
+          lKw = idx === timeArray.length - 1 && mixLoadKw > 0
+            ? mixLoadKw
+            : Math.max(0, calculatedLoadKw);
+          lW = lKw * 1000;
         }
 
         curveRows.push({

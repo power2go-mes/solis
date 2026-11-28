@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { pool } from "@/lib/db";
+import { getPlantPowerCurve, pool } from "@/lib/db";
+import { fetchInverterDayCurve, fetchPlantDayCurve } from "@/lib/inverterCurveFetcher";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -15,12 +16,107 @@ export async function GET(request: NextRequest) {
     const granularity = searchParams.get("granularity") || "5min"; // "5min" | "hourly" | "daily"
 
     const source = searchParams.get("source");
-    if (source === "cell" || source === "inverter") {
+    if (source === "cell" || source === "inverter" || source === "load" || source === "inverter-load") {
       if (!dateFrom || !dateTo || dateFrom > dateTo) {
         return NextResponse.json({ success: false, error: "Invalid date range" }, { status: 400 });
       }
       const cell = source === "cell";
+      const load = source === "load";
+      const inverterLoad = source === "inverter-load";
       const inverterScope = searchParams.getAll("sn");
+      const bucket = granularity === "daily" ? "date_trunc('day', local_time)"
+        : granularity === "hourly" ? "date_trunc('hour', local_time)"
+        : "date_bin(interval '5 minutes', local_time, timestamp '2000-01-01')";
+      if (load || inverterLoad) {
+        const first = Date.parse(dateFrom + "T00:00:00Z");
+        const last = Date.parse(dateTo + "T00:00:00Z");
+        if (!Number.isFinite(first) || !Number.isFinite(last)) {
+          return NextResponse.json({success: false, error: "Invalid date range"}, {status: 400});
+        }
+        const stations = [...new Set(searchParams.getAll("stationId").filter(Boolean))];
+        const ids = inverterLoad ? [...new Set(inverterScope.filter(Boolean))] : stations;
+        if (!ids.length) return NextResponse.json({success: true, data: []});
+        const readings: {local_time: string; device_id: string; kw: number}[] = [];
+        const unavailableInverters = new Set<string>();
+        for (let day = first; day <= last; day += 86400000) {
+          const date = new Date(day).toISOString().slice(0, 10);
+          for (const id of ids) {
+            if (inverterLoad) {
+              const curve = await fetchInverterDayCurve(id, date).catch(error => {
+                console.warn("Unable to refresh inverter bypass load:", error.message);
+                return null;
+              });
+              if (!curve?.length) {
+                unavailableInverters.add(id);
+                continue;
+              }
+              const samples = new Map<string, number>();
+              for (const point of curve) {
+                const watts = point.bypassLoadPower;
+                if (watts == null || watts === "" || !Number.isFinite(Number(watts))) continue;
+                // Use the device timestamp when available, and otherwise convert the UTC+8 curve clock.
+                const epoch = Number(point.dataTimestamp);
+                const clock = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(point.time ?? "");
+                const hour = clock ? Number(clock[1]) - 3 : -1;
+                const stamp = Number.isFinite(epoch) && epoch > 0
+                  ? new Date((epoch > 1e12 ? epoch : epoch * 1000) + 5 * 3600000).toISOString().slice(0, 19).replace("T", " ")
+                  : clock && hour >= 0 && hour < 21
+                    ? `${date} ${String(hour).padStart(2, "0")}:${clock[2]}:${clock[3] ?? "00"}`
+                    : null;
+                if (stamp?.startsWith(date)) samples.set(stamp, Number(watts) / 1000);
+              }
+              for (const [stamp, kw] of samples) {
+                readings.push({local_time: stamp, device_id: id, kw});
+              }
+              if (!samples.size) unavailableInverters.add(id);
+              continue;
+            }
+            const [stored, curve] = await Promise.all([
+              getPlantPowerCurve(id, date, false),
+              fetchPlantDayCurve(id, date).catch(error => {
+                console.warn("Unable to refresh SolisCloud Total Load:", error.message);
+                return null;
+              }),
+            ]);
+            const byMinute = new Map<string, number>();
+            for (const point of stored) {
+              // The sync also stores zero when SolisCloud supplies no load value.
+              if (point.load_from_live || (!point.load_unavailable && point.load_power_kw !== 0)) {
+                byMinute.set(point.time_str.slice(0, 5), point.load_power_kw);
+              }
+            }
+            const series = [
+              curve?.totalAndSmartLoadPowerList,
+              curve?.familyLoadPowerList,
+              curve?.bypassLoadPowerList,
+            ].find(values => Array.isArray(values) && values.some(value => value != null && value !== "" && Number.isFinite(Number(value))));
+            for (let index = 0; index < (series?.length ?? 0); index++) {
+              const value = series[index];
+              if (value == null || value === "" || !Number.isFinite(Number(value))) continue;
+              const time = curve.timeStr?.[index];
+              const epoch = Number(curve.time?.[index]);
+              const minute = typeof time === "string" && /^\d{2}:\d{2}/.test(time)
+                ? time.slice(0, 5)
+                : epoch > 0
+                  ? new Date((epoch > 1e12 ? epoch : epoch * 1000) + 5 * 3600000).toISOString().slice(11, 16)
+                  : null;
+              // Plant Overview already has a reading for this minute. Use SolisCloud to fill gaps.
+              if (minute && !byMinute.has(minute)) byMinute.set(minute, Number(value) / 1000);
+            }
+            for (const [minute, kw] of byMinute) {
+              readings.push({local_time: `${date} ${minute}:00`, device_id: id, kw});
+            }
+          }
+        }
+        const result = await pool.query(`
+          SELECT ${bucket} AT TIME ZONE 'Asia/Karachi' AS bucket, device_id AS ${inverterLoad ? "inverter_sn" : "station_id"},
+                 AVG(kw)::float AS avg_load_kw, COUNT(*)::int AS sample_count
+          FROM jsonb_to_recordset($1::jsonb) AS readings(local_time timestamp, device_id text, kw numeric)
+          WHERE local_time <= CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Karachi'
+          GROUP BY bucket, device_id ORDER BY bucket, device_id
+        `, [JSON.stringify(readings)]);
+        return NextResponse.json({success: true, data: result.rows, unavailableInverters: [...unavailableInverters]});
+      }
       const input = cell ? `
         SELECT recorded_at AT TIME ZONE 'Asia/Karachi' AS local_time, inverter_sn, battery_sn,
                min_temp_c AS low, NULL::numeric AS typical, max_temp_c AS high, min_temp_location, max_temp_location
@@ -35,9 +131,6 @@ export async function GET(request: NextRequest) {
         FROM solis_inverter_day_curve
         WHERE curve_date BETWEEN $1::date AND $2::date AND inverter_temp_c IS NOT NULL
       `;
-      const bucket = granularity === "daily" ? "date_trunc('day', local_time)"
-        : granularity === "hourly" ? "date_trunc('hour', local_time)"
-        : "date_bin(interval '5 minutes', local_time, timestamp '2000-01-01')";
       const args = [dateFrom, dateTo, inverterScope, ...(cell ? [batterySn] : [])];
       const result = await pool.query(`
         WITH readings AS (${input})

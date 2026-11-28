@@ -121,7 +121,10 @@ export default function SolisInverterReportView({ onSelectInverter }: SolisInver
   // Fetch real data on filter change with 2-minute auto-refresh
   useEffect(() => {
     let active = true;
+    let fetching = false;
     const fetchData = (showLoading = true) => {
+      if (fetching || (!showLoading && document.hidden)) return;
+      fetching = true;
       if (showLoading) setLoading(true);
       const periodParam = activeDateTab.toLowerCase();
       const invParam = selectedSn !== "All" ? `&deviceSn=${encodeURIComponent(selectedSn)}` : "";
@@ -129,7 +132,7 @@ export default function SolisInverterReportView({ onSelectInverter }: SolisInver
       fetch(`/api/reports?type=inverter&period=${periodParam}&date=${reportDate}${invParam}`)
         .then((res) => res.json())
         .then((data) => {
-          if (!active) return;
+          if (!active || (!showLoading && !data.success)) return;
           if (data.success && Array.isArray(data.rows)) {
             setInverterRows(
               data.rows.map((r: any) => ({
@@ -156,6 +159,7 @@ export default function SolisInverterReportView({ onSelectInverter }: SolisInver
         })
         .catch((err) => console.error("Error fetching inverter report:", err))
         .finally(() => {
+          fetching = false;
           if (active && showLoading) setLoading(false);
         });
     };

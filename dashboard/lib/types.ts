@@ -55,6 +55,8 @@ export interface PowerCurvePoint {
   solar_power_kw: number;
   grid_power_kw: number;
   load_power_kw: number;
+  load_unavailable?: boolean;
+  load_from_live?: boolean;
 }
 
 export interface DailyEnergyRecord {

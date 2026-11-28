@@ -302,7 +302,8 @@ export interface ChartSeriesData {
 
 export async function getPlantPowerCurve(
   stationId: string,
-  dateStr?: string
+  dateStr?: string,
+  includeEmptyBaseline = true
 ): Promise<PowerCurvePoint[]> {
   try {
     let targetDate = dateStr;
@@ -333,21 +334,39 @@ export async function getPlantPowerCurve(
     );
 
     if (res.rows.length > 0) {
-      return res.rows.map((r) => ({
-        id: Number(r.id),
-        station_id: r.station_id,
-        curve_date: r.curve_date,
-        timestamp_epoch: Number(r.timestamp_epoch),
-        time_str: r.time_str,
-        battery_power_kw: Number(r.battery_power_kw) || 0,
-        battery_state: r.battery_state || "Idle",
-        battery_soc: Number(r.battery_soc) || 0,
-        solar_power_kw: Number(r.solar_power_kw) || 0,
-        grid_power_kw: Number(r.grid_power_kw) || 0,
-        load_power_kw: Number(r.load_power_kw) || 0,
-      }));
+      const missingLoadSeries = res.rows.every(row => !Number(row.load_power_kw))
+        && res.rows.some(row => Number(row.solar_power_kw) > 0);
+      const today = new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Karachi"}).format(new Date());
+      const live = targetDate === today ? await getLatestTelemetry(stationId) : null;
+      const measured = live?.raw_data?.totalLoadPower;
+      const liveKw = measured == null || measured === "" ? NaN : Number(measured);
+      const epoch = Number(live?.raw_data?.dataTimestamp);
+      const liveBucket = Number.isFinite(epoch) && epoch > 0
+        ? new Date(Math.floor((epoch > 1e12 ? epoch : epoch * 1000) / 300000) * 300000 + 18000000)
+            .toISOString().slice(0, 16).replace("T", " ")
+        : "";
+      return res.rows.map((r) => {
+        const useLiveLoad = Number.isFinite(liveKw) && liveKw >= 0
+          && liveBucket === `${r.curve_date} ${r.time_str.slice(0, 5)}`;
+        return {
+          id: Number(r.id),
+          station_id: r.station_id,
+          curve_date: r.curve_date,
+          timestamp_epoch: Number(r.timestamp_epoch),
+          time_str: r.time_str,
+          battery_power_kw: Number(r.battery_power_kw) || 0,
+          battery_state: r.battery_state || "Idle",
+          battery_soc: Number(r.battery_soc) || 0,
+          solar_power_kw: Number(r.solar_power_kw) || 0,
+          grid_power_kw: Number(r.grid_power_kw) || 0,
+          load_power_kw: useLiveLoad ? liveKw : Number(r.load_power_kw) || 0,
+          load_unavailable: missingLoadSeries && !useLiveLoad,
+          load_from_live: useLiveLoad,
+        };
+      });
     }
 
+    if (!includeEmptyBaseline) return [];
     // If this specific station doesn't have curve records for this date, return empty 24h baseline intervals
     const baselinePoints: PowerCurvePoint[] = [];
     for (let h = 0; h < 24; h++) {
@@ -371,8 +390,8 @@ export async function getPlantPowerCurve(
     }
     return baselinePoints;
 
-    return [];
   } catch (err) {
+    if (!includeEmptyBaseline) throw err;
     console.error("Error in getPlantPowerCurve:", err);
     return [];
   }
@@ -416,7 +435,7 @@ export async function getAggregatedChartData(
       pv.push(p.solar_power_kw);
       grid.push(p.grid_power_kw);
       battery.push(p.battery_power_kw);
-      load.push(p.load_power_kw);
+      load.push(p.load_unavailable ? null : p.load_power_kw);
       soc.push(p.battery_soc);
       purchaseTariff.push(defaultTariffPurchase);
       feedInTariff.push(defaultTariffFeedIn);

@@ -838,7 +838,7 @@ export default function SolisClientDashboard({
     const solarKw = curve.pvData || (curve as any).solarKw || [];
     const gridKw = curve.gridData || (curve as any).gridKw || [];
     const batKw = curve.batteryData || (curve as any).batteryKw || [];
-    const loadKw = curve.loadData || (curve as any).loadKw || [];
+    const loadKw: (number | null)[] = curve.loadData || (curve as any).loadKw || [];
 
     const option: echarts.EChartsOption = {
       animation: true,
@@ -909,7 +909,7 @@ export default function SolisClientDashboard({
           },
         }] : []),
         ...(visiblePowerSeries.Battery ? [{ name: "Battery", type: "line", smooth: true, showSymbol: false, data: batKw, lineStyle: { color: "#10b981", width: 2 } }] : []),
-        ...(visiblePowerSeries["Total Load"] ? [{ name: "Total Load", type: "line", smooth: true, showSymbol: false, data: loadKw, lineStyle: { color: "#8b5cf6", width: 2 } }] : []),
+        ...(visiblePowerSeries["Total Load"] ? [{ name: "Total Load", type: "line", smooth: true, showSymbol: loadKw.filter(value => value != null).length === 1, data: loadKw, lineStyle: { color: "#8b5cf6", width: 2 } }] : []),
       ] as echarts.SeriesOption[],
     };
 

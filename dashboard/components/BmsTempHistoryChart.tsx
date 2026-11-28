@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useBackgroundRefresh } from "@/lib/useBackgroundRefresh";
 import {
   LineChart,
   Line,
@@ -13,15 +14,17 @@ import {
   ReferenceLine,
   Brush,
 } from "recharts";
-import { Thermometer, RefreshCw, AlertTriangle, CheckCircle, Download } from "lucide-react";
+import { Thermometer, RefreshCw, AlertTriangle, Zap } from "lucide-react";
 
 interface BmsTempPoint {
   battery_sn?: string;
   sample_count: number;
   bucket: string;
   inverter_sn: string;
+  station_id?: string;
   min_temp_c: number | null;
   avg_temp_c: number | null;
+  avg_load_kw?: number | null;
   max_temp_c: number | null;
   min_temp_location?: string;
   max_temp_location?: string;
@@ -29,12 +32,13 @@ interface BmsTempPoint {
 }
 
 interface BmsTempHistoryChartProps {
-  source: "cell" | "inverter";
+  source: "cell" | "inverter" | "load" | "inverter-load";
   batteries: {sn: string; inverterSn?: string}[];
   plantName?: string;
   inverterSn?: string;
   batterySn?: string;
   availableInverters?: { sn: string; label: string }[];
+  loadPlants?: {id: string; name: string}[];
 }
 
 const INVERTER_COLORS: Record<string, { min: string; avg: string; max: string }> = {
@@ -63,14 +67,14 @@ function cellLabel(location?: string | null) {
   return raw.includes("-") ? `Cell ${match[1]} (${raw})` : `Cell ${raw}`;
 }
 
-const CustomTooltip = ({ active, payload, label, cell }: any) => {
+const CustomTooltip = ({ active, payload, label, cell, unit }: any) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs shadow-xl">
+    <div className="max-w-[min(16rem,75vw)] break-words bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs shadow-xl">
       <p className="text-gray-300 font-medium mb-1">{label}</p>
       {payload.map((p: any, i: number) => (
         <p key={i} style={{ color: p.color }} className="mb-0.5">
-          {p.name}: <span className="font-bold">{p.value != null ? `${p.value.toFixed(1)} °C` : "—"}</span>
+          {p.name}: <span className="font-bold">{p.value != null ? `${p.value.toFixed(unit === "kW" ? 2 : 1)} ${unit}` : "—"}</span>
           {cell && <span className="ml-2 text-gray-300">{cellLabel(p.payload?.[`location_${p.dataKey}`])}</span>}
         </p>
       ))}
@@ -85,35 +89,52 @@ export default function BmsTempHistoryChart({
   batterySn,
   batteries,
   availableInverters,
+  loadPlants,
 }: BmsTempHistoryChartProps) {
   const [data, setData] = useState<BmsTempPoint[]>([]);
   const cell = source === "cell";
+  const load = source === "load";
+  const inverterLoad = source === "inverter-load";
+  const power = load || inverterLoad;
+  const unit = power ? "kW" : "°C";
+  const HistoryIcon = power ? Zap : Thermometer;
+  const title = load ? "Total Load History" : inverterLoad ? "Inverter Bypass Load History"
+    : cell ? "Battery Cell Temperature History" : "Inverter Temperature History";
   const request = React.useRef(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unavailableInverters, setUnavailableInverters] = useState<string[]>([]);
 
   // Filters
   const dayFormat = new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Karachi"});
   const today = dayFormat.format(new Date());
   const sevenDaysAgo = dayFormat.format(new Date(Date.now() - 7 * 86400000));
-  const [dateFrom, setDateFrom] = useState(sevenDaysAgo);
+  const [dateFrom, setDateFrom] = useState(power ? today : sevenDaysAgo);
   const [dateTo, setDateTo] = useState(today);
-  const [granularity, setGranularity] = useState<"5min" | "hourly" | "daily">("hourly");
+  const [granularity, setGranularity] = useState<"5min" | "hourly" | "daily">(power ? "5min" : "hourly");
   const [selectedInverter, setSelectedInverter] = useState<string>(inverterSn || "all");
   const [selectedBattery, setSelectedBattery] = useState("all");
   const pack = batterySn || (batteries.some(b => b.sn === selectedBattery) ? selectedBattery : "all");
   const [showMin, setShowMin] = useState(true);
   const [showMax, setShowMax] = useState(true);
+  const plantIds = load ? (loadPlants ?? []).map(plant => plant.id).sort().join(",") : "";
+  const inverterIds = load ? "" : (availableInverters ?? [])
+    .filter(i => (!inverterSn || i.sn === inverterSn) && (selectedInverter === "all" || i.sn === selectedInverter))
+    .map(i => i.sn).sort().join(",");
+  const hasScope = Boolean(load ? plantIds : inverterIds);
 
   // Sync selectedInverter with inverterSn prop if changed externally
   useEffect(() => {
     setSelectedInverter(inverterSn || "all");
   }, [inverterSn, plantName]);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (background = false) => {
     const id = ++request.current;
-    setLoading(true);
-    setError(null);
+    if (!background) {
+      setLoading(true);
+      setError(null);
+      setUnavailableInverters([]);
+    }
     try {
       const params = new URLSearchParams({
         granularity,
@@ -121,23 +142,37 @@ export default function BmsTempHistoryChart({
         dateTo,
       });
       params.set("source", source);
-      const scope = (availableInverters || []).filter(i =>
-        (!inverterSn || i.sn === inverterSn) && (selectedInverter === "all" || i.sn === selectedInverter));
-      for (const inverter of scope) params.append("sn", inverter.sn);
+      const ids = load ? plantIds : inverterIds;
+      if (!ids) {
+        setData([]);
+        return;
+      }
+      for (const id of ids.split(",")) params.append(load ? "stationId" : "sn", id);
       if (cell && pack !== "all") params.set("batterySn", pack);
 
-      const res = await fetch(`/api/bms/temperature-history?${params.toString()}`);
+      const res = await fetch(`/api/bms/temperature-history?${params.toString()}`, {cache: "no-store"});
       const json = await res.json();
       if (!json.success) throw new Error(json.error || "API error");
-      if (id === request.current) setData(json.data || []);
+      if (id === request.current) {
+        setError(null);
+        setData(json.data || []);
+        setUnavailableInverters(json.unavailableInverters ?? []);
+      }
     } catch (e: any) {
-      if (id === request.current) setError(e.message);
+      if (!background && id === request.current) setError(e.message);
     } finally {
       if (id === request.current) setLoading(false);
     }
-  }, [source, cell, availableInverters, inverterSn, pack, granularity, dateFrom, dateTo, selectedInverter]);
+  }, [source, cell, load, plantIds, inverterIds, pack, granularity, dateFrom, dateTo]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => {
+    fetchData();
+    return () => { request.current++; };
+  }, [fetchData]);
+  const refreshHistory = useCallback(async () => {
+    if (hasScope && !loading) await fetchData(true);
+  }, [fetchData, hasScope, loading]);
+  useBackgroundRefresh(refreshHistory, 120_000);
 
   // Pivot: group by bucket, merge inverter series
   const chartData = useMemo(() => {
@@ -146,9 +181,9 @@ export default function BmsTempHistoryChart({
       const key = new Date(pt.bucket).toISOString();
       if (!map.has(key)) map.set(key, { bucket: key, label: formatBucket(pt.bucket, granularity) });
       const entry = map.get(key)!;
-      const snShort = cell ? pt.battery_sn : pt.inverter_sn;
+      const snShort = load ? pt.station_id : cell ? pt.battery_sn : pt.inverter_sn;
       entry[`min_${snShort}`] = pt.min_temp_c;
-      entry[`avg_${snShort}`] = pt.avg_temp_c;
+      entry[`avg_${snShort}`] = power ? pt.avg_load_kw : pt.avg_temp_c;
       entry[`max_${snShort}`] = pt.max_temp_c;
       if (cell) {
         entry[`location_min_${snShort}`] = pt.min_temp_location;
@@ -156,10 +191,10 @@ export default function BmsTempHistoryChart({
       }
     });
     return Array.from(map.values()).sort((a, b) => a.bucket.localeCompare(b.bucket));
-  }, [data, granularity, cell]);
+  }, [data, granularity, cell, load, power]);
 
   // Unique inverter SNs in result
-  const deviceSns = [...new Set(data.map(d => cell ? d.battery_sn : d.inverter_sn))].filter((sn): sn is string => !!sn);
+  const seriesIds = [...new Set(data.map(d => load ? d.station_id : cell ? d.battery_sn : d.inverter_sn))].filter((id): id is string => !!id);
   const batteryLabel = (sn: string) => {
     const inv = batteries.find(b => b.sn === sn)?.inverterSn;
     return inv ? `${availableInverters?.find(i => i.sn === inv)?.label || inv} · ${sn.startsWith(inv) ? sn.slice(inv.length) : sn}` : sn;
@@ -169,16 +204,16 @@ export default function BmsTempHistoryChart({
 
 
   return (
-    <div className="bg-gray-900 rounded-xl border border-gray-700 p-4 space-y-4">
+    <div className="w-full min-w-0 bg-gray-900 rounded-xl border border-gray-700 p-3 sm:p-4 space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <div className="flex items-center gap-2">
-          <Thermometer className="text-orange-400" size={18} />
-          <h3 className="text-white font-semibold text-sm">{cell ? "Battery Cell Temperature History" : "Inverter Temperature History"}</h3>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <HistoryIcon className="shrink-0 text-orange-400" size={18} />
+          <h3 className="text-white font-semibold text-sm">{title}</h3>
           {plantName && <span className="text-gray-400 text-xs">— {plantName}</span>}
         </div>
         <button
-          onClick={fetchData}
+          onClick={() => fetchData()}
           disabled={loading}
           className="flex items-center gap-1 text-xs text-gray-400 hover:text-white px-2 py-1 rounded-md bg-gray-800 hover:bg-gray-700 transition"
         >
@@ -193,6 +228,7 @@ export default function BmsTempHistoryChart({
           <label className="text-xs text-gray-400">From</label>
           <input
             type="date"
+            aria-label="From date"
             value={dateFrom}
             max={dateTo}
             onChange={(e) => setDateFrom(e.target.value)}
@@ -203,6 +239,7 @@ export default function BmsTempHistoryChart({
           <label className="text-xs text-gray-400">To</label>
           <input
             type="date"
+            aria-label="To date"
             value={dateTo}
             min={dateFrom}
             max={today}
@@ -211,6 +248,7 @@ export default function BmsTempHistoryChart({
           />
         </div>
         <select
+          aria-label="Reading interval"
           value={granularity}
           onChange={(e) => setGranularity(e.target.value as any)}
           className="bg-gray-800 text-white text-xs rounded px-2 py-1 border border-gray-600 focus:outline-none focus:border-blue-500"
@@ -219,20 +257,20 @@ export default function BmsTempHistoryChart({
           <option value="hourly">Hourly</option>
           <option value="daily">Daily</option>
         </select>
-        <select
-          aria-label={cell ? "Filter battery temperature by battery" : "Filter inverter temperature by inverter"}
+        {!load && <select
+          aria-label={inverterLoad ? "Filter bypass load by inverter" : cell ? "Filter battery temperature by battery" : "Filter inverter temperature by inverter"}
           disabled={cell ? !!batterySn : !!inverterSn}
           value={cell ? pack : selectedInverter}
           onChange={e => cell ? setSelectedBattery(e.target.value) : setSelectedInverter(e.target.value)}
-          className="bg-gray-800 text-white text-xs rounded px-2 py-1 border border-gray-600"
+          className="min-w-0 max-w-full bg-gray-800 text-white text-xs rounded px-2 py-1 border border-gray-600"
         >
           <option value="all">{cell ? "All Batteries" : "All Inverters"}</option>
           {cell ? batteries.map(b => <option key={b.sn} value={b.sn}>{batteryLabel(b.sn)}</option>)
             : availableInverters?.map(i => <option key={i.sn} value={i.sn}>{i.label}</option>)}
-        </select>
+        </select>}
 
         {/* Series toggles */}
-        {cell && <div className="flex gap-2 ml-auto">
+        {cell && <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
           {[
             { key: "showMin", label: "Min", color: "#3b82f6", state: showMin, toggle: () => setShowMin(v => !v) },
             { key: "showMax", label: "Max", color: "#ef4444", state: showMax, toggle: () => setShowMax(v => !v) },
@@ -255,9 +293,15 @@ export default function BmsTempHistoryChart({
       {!loading && !error && hasData && <p className="text-xs text-gray-400">
         {data.reduce((total, point) => total + point.sample_count, 0)} readings
       </p>}
+      {!loading && unavailableInverters.length > 0 && (
+        <p className="text-xs text-amber-300">
+          SolisCloud had no bypass load readings for part of this selection for{" "}
+          {unavailableInverters.map(sn => availableInverters?.find(i => i.sn === sn)?.label || sn).join(", ")}.
+        </p>
+      )}
 
       {/* Chart */}
-      <div className="relative" style={{ height: 280 }}>
+      <div className="relative h-64 w-full min-w-0 sm:h-72 lg:h-80">
         {loading && (
           <div className="absolute inset-0 flex items-center justify-center bg-gray-900/70 rounded-lg z-10">
             <RefreshCw className="animate-spin text-blue-400" size={24} />
@@ -269,36 +313,39 @@ export default function BmsTempHistoryChart({
           </div>
         )}
         {!error && !loading && !hasData && (
-          <div className="flex flex-col items-center justify-center h-full text-gray-500 text-sm gap-2">
-            <Thermometer size={28} />
-            <span>No {cell ? "cell" : "inverter"} temperature readings for this selection.</span>
+          <div className="flex flex-col items-center justify-center h-full text-center text-gray-500 text-sm gap-2">
+            <HistoryIcon size={28} />
+            <span>{load && !hasScope ? "Plant telemetry is unavailable for this selection." : "No readings for this selection."}</span>
 
           </div>
         )}
         {!error && hasData && (
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+            <LineChart data={chartData} margin={{ top: 5, right: 16, left: 0, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
               <XAxis
                 dataKey="label"
                 tick={{ fill: "#9ca3af", fontSize: 10 }}
                 interval="preserveStartEnd"
+                minTickGap={20}
                 tickLine={false}
               />
               <YAxis
+                width={52}
                 tick={{ fill: "#9ca3af", fontSize: 10 }}
-                tickFormatter={(v) => `${v}°`}
+                tickFormatter={(v) => power ? String(v) : `${v}°`}
                 domain={["auto", "auto"]}
-                label={{ value: "°C", position: "insideLeft", offset: 10, fill: "#6b7280", fontSize: 11 }}
+                label={{ value: unit, position: "insideLeft", offset: 0, fill: "#9ca3af", fontSize: 10 }}
               />
-              <Tooltip content={<CustomTooltip cell={cell} />} />
+              <Tooltip content={<CustomTooltip cell={cell} unit={unit} />} />
               <Legend
                 formatter={(value) => <span style={{ color: "#d1d5db", fontSize: 11 }}>{value}</span>}
               />
-              {deviceSns.map((sn, idx) => {
+              {seriesIds.map((sn, idx) => {
                 const colors = getInverterColors(idx);
                 const snShort = sn;
-                const label = cell ? batteryLabel(sn) : availableInverters?.find(i => i.sn === sn)?.label || `Inv …${snShort}`;
+                const label = load ? loadPlants?.find(plant => plant.id === sn)?.name || sn
+                  : cell ? batteryLabel(sn) : availableInverters?.find(i => i.sn === sn)?.label || `Inv …${snShort}`;
                 return (
                   <React.Fragment key={sn}>
                     {cell && showMin && (
@@ -316,10 +363,10 @@ export default function BmsTempHistoryChart({
                     {!cell && (
                       <Line
                         key={`avg_${sn}`}
-                        type="monotone"
+                        type={power ? "linear" : "monotone"}
                         dataKey={`avg_${snShort}`}
-                        name={`Avg — ${label}`}
-                        stroke={colors.avg}
+                        name={load ? `Total Load — ${label}` : inverterLoad ? label : `Avg — ${label}`}
+                        stroke={load && seriesIds.length === 1 ? "#8b5cf6" : colors.avg}
                         strokeWidth={2}
                         dot={false}
                         connectNulls
@@ -348,7 +395,9 @@ export default function BmsTempHistoryChart({
 
       {/* Footer note */}
       <p className="text-[10px] text-gray-600 text-right">
-        {cell ? "Lowest and highest cell sensor temperatures reported by the battery BMS."
+        {load ? "Total Load in kW, averaged over available readings. Lines connect across missing readings."
+          : inverterLoad ? "SolisCloud bypass load in kW, averaged over available readings for each inverter."
+          : cell ? "Lowest and highest cell sensor temperatures reported by the battery BMS."
           : "Inverter sensor temperature in °C. Each line shows one inverter’s average temperature for the selected interval."}
       </p>
     </div>

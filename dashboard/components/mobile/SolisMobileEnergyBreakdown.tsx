@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useBackgroundRefresh } from "@/lib/useBackgroundRefresh";
 import * as echarts from "echarts";
 import { ChevronLeft, ChevronRight, RotateCw } from "lucide-react";
 import { EnergyBreakdownResult } from "@/lib/types";
@@ -53,12 +54,11 @@ export default function SolisMobileEnergyBreakdown({ stationId, period }: SolisM
   const chartRef = useRef<HTMLDivElement>(null);
   const chartInstance = useRef<echarts.ECharts | null>(null);
 
-  useEffect(() => {
-    const controller = new AbortController();
+  const refreshEnergy = useCallback(async (signal?: AbortSignal, background = false) => {
 
-    fetch(`/api/energy/breakdown?stationId=${encodeURIComponent(stationId)}&period=${period}&date=${periodValue}`, {
+    await fetch(`/api/energy/breakdown?stationId=${encodeURIComponent(stationId)}&period=${period}&date=${periodValue}`, {
       cache: "no-store",
-      signal: controller.signal,
+      signal,
     })
       .then(async (response) => {
         if (!response.ok) throw new Error("Energy breakdown request failed");
@@ -66,15 +66,24 @@ export default function SolisMobileEnergyBreakdown({ stationId, period }: SolisM
       })
       .then((result) => {
         if (!result.success || !result.data) throw new Error("Energy breakdown data missing");
-        setResponse({ key: requestKey, data: result.data as EnergyBreakdownResult });
+        if (!signal?.aborted) setResponse({ key: requestKey, data: result.data as EnergyBreakdownResult });
       })
       .catch((requestError: unknown) => {
         if (requestError instanceof Error && requestError.name === "AbortError") return;
-        setResponse({ key: requestKey, error: true });
+        if (!background) setResponse({ key: requestKey, error: true });
       });
-
-    return () => controller.abort();
   }, [stationId, period, periodValue, requestKey]);
+  const refreshController = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    refreshController.current = controller;
+    refreshEnergy(controller.signal);
+    return () => controller.abort();
+  }, [refreshEnergy]);
+  const refreshEnergyInBackground = useCallback(async () => {
+    if (!loading) await refreshEnergy(refreshController.current?.signal, true);
+  }, [refreshEnergy, loading]);
+  useBackgroundRefresh(refreshEnergyInBackground, 120_000);
 
   const title = period === "month" ? "Monthly Energy Breakdown" : "Annual Monthly Energy Breakdown";
   const summaryCards = useMemo(() => {

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useBackgroundRefresh } from "@/lib/useBackgroundRefresh";
 import {
   Volume2,
   Search,
@@ -63,6 +64,7 @@ export default function SolisOMAlarmsPage({
 
   // Ignored / hidden alarms state
   const [ignoredIds, setIgnoredIds] = useState<Set<string | number>>(() => new Set());
+  const deletedIds = useRef(new Set<string | number>());
   const [activeMenuId, setActiveMenuId] = useState<string | number | null>(null);
 
   const toggleIgnore = (id: string | number) => {
@@ -79,6 +81,7 @@ export default function SolisOMAlarmsPage({
   };
 
   const deleteRecord = (id: string | number) => {
+    deletedIds.current.add(id);
     setRecords((prev) => prev.filter((r) => r.id !== id));
     setActiveMenuId(null);
   };
@@ -88,8 +91,10 @@ export default function SolisOMAlarmsPage({
   const [pushPhone, setPushPhone] = useState("");
 
   // Fetch alarms from API
-  const fetchAlarms = useCallback(async () => {
-    setIsLoading(true);
+  const alarmRequest = useRef(0);
+  const fetchAlarms = useCallback(async (background = false) => {
+    const requestId = ++alarmRequest.current;
+    if (!background) setIsLoading(true);
     try {
       const params = new URLSearchParams();
       if (statusFilter !== "All") params.set("status", statusFilter);
@@ -101,26 +106,33 @@ export default function SolisOMAlarmsPage({
 
       const res = await fetch(`/api/alarms/all?${params.toString()}`, { cache: "no-store" });
       const data = await res.json();
+      if (requestId !== alarmRequest.current) return;
       if (res.ok && data.success) {
         setLoadError("");
-        setRecords(Array.isArray(data.records) ? data.records : []);
+        setRecords(Array.isArray(data.records) ? data.records.filter(record => !deletedIds.current.has(record.id)) : []);
         if (data.counts) setCounts(data.counts);
-      } else {
+      } else if (!background) {
         setRecords([]);
         setLoadError(data.error || "Alarm data could not be loaded.");
       }
     } catch (err) {
       console.error("Error fetching alarms:", err);
+      if (background || requestId !== alarmRequest.current) return;
       setRecords([]);
       setLoadError("Alarm data could not be loaded. Check the database connection and retry.");
     } finally {
-      setIsLoading(false);
+      if (requestId === alarmRequest.current) setIsLoading(false);
     }
   }, [statusFilter, alarmLevel, deviceType, selectedCategory, searchSn, plantFilter]);
 
   useEffect(() => {
     fetchAlarms();
+    return () => { alarmRequest.current++; };
   }, [fetchAlarms]);
+  const refreshAlarms = useCallback(async () => {
+    if (!isLoading) await fetchAlarms(true);
+  }, [fetchAlarms, isLoading]);
+  useBackgroundRefresh(refreshAlarms, 30_000);
 
   // Handle Search button
   const handleSearch = (e?: React.FormEvent) => {

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
+import { useBackgroundRefresh } from "@/lib/useBackgroundRefresh";
 import Image from "next/image";
 import {
   RotateCcw,
@@ -560,14 +561,56 @@ export default function SolisDeviceOverviewPage({
   // Refresh animation state
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const handleRefresh = () => {
+  const [deviceTelemetry, setDeviceTelemetry] = useState<{
+    inverters: {sn: string; powerKw: number | null; recordedAt: string | null}[];
+    batteries: ({sn: string} & Partial<Pick<DeviceBatteryItem, "powerKw" | "voltageV" | "temperatureC" | "socPercent">>)[];
+  }>({inverters: [], batteries: []});
+  const loadDeviceTelemetry = useCallback(async (signal?: AbortSignal) => {
+    const params = new URLSearchParams();
+    for (const device of [...INITIAL_INVERTERS, ...INITIAL_BATTERIES]) params.append("sn", device.sn);
+    try {
+      const response = await fetch(`/api/devices/telemetry?${params}`, {cache: "no-store", signal});
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!signal?.aborted && data.success) setDeviceTelemetry(data);
+    } catch (error) {
+      if (!signal?.aborted) console.error("Error refreshing device telemetry:", error);
+    }
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    loadDeviceTelemetry(controller.signal);
+    return () => controller.abort();
+  }, [loadDeviceTelemetry]);
+  useBackgroundRefresh(loadDeviceTelemetry, 30_000);
+
+  const batteries = useMemo(() => INITIAL_BATTERIES.map(battery => {
+    const live = deviceTelemetry.batteries.find(row => row.sn === battery.sn);
+    return live ? {
+      ...battery,
+      powerKw: live.powerKw ?? battery.powerKw,
+      voltageV: live.voltageV ?? battery.voltageV,
+      temperatureC: live.temperatureC ?? battery.temperatureC,
+      socPercent: live.socPercent ?? battery.socPercent,
+    } : battery;
+  }), [deviceTelemetry.batteries]);
+
+  const handleRefresh = async () => {
     setIsRefreshing(true);
-    setTimeout(() => setIsRefreshing(false), 500);
+    await loadDeviceTelemetry();
+    setIsRefreshing(false);
   };
 
   // Filtered inverters
   const filteredInverters = useMemo(() => {
-    return INITIAL_INVERTERS.filter((inv) => {
+    return INITIAL_INVERTERS.map(inverter => {
+      const live = deviceTelemetry.inverters.find(row => row.sn === inverter.sn);
+      return live ? {
+        ...inverter,
+        powerKw: live.powerKw ?? inverter.powerKw,
+        updateTime: live.recordedAt ? new Date(live.recordedAt).toLocaleString("en-GB", {timeZone: "Asia/Karachi"}) : inverter.updateTime,
+      } : inverter;
+    }).filter((inv) => {
       // Status filter
       if (statusFilter === "Online" && inv.status !== "Online") return false;
       if (statusFilter === "Alarm" && inv.status !== "Alarm" && inv.status !== "Warning") return false;
@@ -605,7 +648,7 @@ export default function SolisDeviceOverviewPage({
       bVal = Number(bVal) || 0;
       return sortDir === "asc" ? aVal - bVal : bVal - aVal;
     });
-  }, [statusFilter, searchSn, seriesFilter, modelFilter, sortField, sortDir]);
+  }, [statusFilter, searchSn, seriesFilter, modelFilter, sortField, sortDir, deviceTelemetry.inverters]);
 
   // Export CSV
   const handleExportCSV = () => {
@@ -628,7 +671,7 @@ export default function SolisDeviceOverviewPage({
       ]);
     } else if (activeTab === "Battery") {
       headers = ["Status", "Battery SN", "Model", "Capacity (kWh)", "SOC (%)", "Power (kW)", "Voltage (V)", "Temp (C)", "Plant"];
-      rows = INITIAL_BATTERIES.map(bat => [
+      rows = batteries.map(bat => [
         bat.status,
         bat.sn,
         bat.model,
@@ -1324,7 +1367,7 @@ export default function SolisDeviceOverviewPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {INITIAL_BATTERIES.map((bat) => (
+                {batteries.map((bat) => (
                   <tr key={bat.sn} className="hover:bg-slate-50/70 transition-colors group text-slate-700">
                     <td className="py-3.5 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
