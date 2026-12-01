@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
     if (!telemetry) {
       // If live telemetry is all zeros (e.g. stale/0 detailMix), fall back to latest 5-min curve point
     if (
-      Number(telemetry.pv_power_kw || 0) === 0 &&
+      Number(telemetry.solar_power_kw || 0) === 0 &&
       Number(telemetry.load_power_kw || 0) === 0 &&
       Number(telemetry.battery_power_kw || 0) === 0 &&
       Number(telemetry.grid_power_kw || 0) === 0
@@ -30,12 +30,34 @@ export async function GET(request: NextRequest) {
       ).catch(() => null);
       const latestCurve = curveRes?.rows?.[0];
       if (latestCurve) {
-        telemetry.pv_power_kw = Number(latestCurve.solar_power_kw ?? 0);
-        telemetry.battery_power_kw = Number(latestCurve.battery_power_kw ?? 0);
-        telemetry.grid_power_kw = Number(latestCurve.grid_power_kw ?? 0);
-        telemetry.load_power_kw = Number(latestCurve.load_power_kw ?? 0);
-        if (latestCurve.battery_soc != null) telemetry.battery_soc = Number(latestCurve.battery_soc);
-        if (latestCurve.battery_state) telemetry.battery_state = latestCurve.battery_state;
+        const pv = Number(latestCurve.solar_power_kw ?? 0);
+        const bat = Number(latestCurve.battery_power_kw ?? 0);
+        const grid = Number(latestCurve.grid_power_kw ?? 0);
+        const load = Number(latestCurve.load_power_kw ?? 0);
+        const soc = latestCurve.battery_soc != null ? Number(latestCurve.battery_soc) : telemetry.battery_soc;
+        const dir = latestCurve.battery_state || (bat > 0.05 ? "Charging" : bat < -0.05 ? "Discharging" : "Idle");
+
+        telemetry.solar_power_kw = pv;
+        telemetry.battery_power_kw = bat;
+        telemetry.grid_power_kw = grid;
+        telemetry.load_power_kw = load;
+        telemetry.battery_soc = soc;
+        telemetry.battery_direction = dir;
+
+        if (telemetry.summary && typeof telemetry.summary === "object") {
+          telemetry.summary = {
+            ...telemetry.summary,
+            solar: { ...(telemetry.summary.solar || {}), activePowerKw: pv },
+            load: { ...(telemetry.summary.load || {}), totalPowerKw: load },
+            grid: { ...(telemetry.summary.grid || {}), activePowerKw: grid },
+            battery: {
+              ...(telemetry.summary.battery || {}),
+              powerKw: bat,
+              socPercent: soc,
+              direction: dir,
+            },
+          };
+        }
       }
     }
 
@@ -52,7 +74,7 @@ export async function GET(request: NextRequest) {
 
     // If live telemetry is all zeros (e.g. stale/0 detailMix), fall back to latest 5-min curve point
     if (
-      Number(telemetry.pv_power_kw || 0) === 0 &&
+      Number(telemetry.solar_power_kw || 0) === 0 &&
       Number(telemetry.load_power_kw || 0) === 0 &&
       Number(telemetry.battery_power_kw || 0) === 0 &&
       Number(telemetry.grid_power_kw || 0) === 0
@@ -69,12 +91,34 @@ export async function GET(request: NextRequest) {
       ).catch(() => null);
       const latestCurve = curveRes?.rows?.[0];
       if (latestCurve) {
-        telemetry.pv_power_kw = Number(latestCurve.solar_power_kw ?? 0);
-        telemetry.battery_power_kw = Number(latestCurve.battery_power_kw ?? 0);
-        telemetry.grid_power_kw = Number(latestCurve.grid_power_kw ?? 0);
-        telemetry.load_power_kw = Number(latestCurve.load_power_kw ?? 0);
-        if (latestCurve.battery_soc != null) telemetry.battery_soc = Number(latestCurve.battery_soc);
-        if (latestCurve.battery_state) telemetry.battery_state = latestCurve.battery_state;
+        const pv = Number(latestCurve.solar_power_kw ?? 0);
+        const bat = Number(latestCurve.battery_power_kw ?? 0);
+        const grid = Number(latestCurve.grid_power_kw ?? 0);
+        const load = Number(latestCurve.load_power_kw ?? 0);
+        const soc = latestCurve.battery_soc != null ? Number(latestCurve.battery_soc) : telemetry.battery_soc;
+        const dir = latestCurve.battery_state || (bat > 0.05 ? "Charging" : bat < -0.05 ? "Discharging" : "Idle");
+
+        telemetry.solar_power_kw = pv;
+        telemetry.battery_power_kw = bat;
+        telemetry.grid_power_kw = grid;
+        telemetry.load_power_kw = load;
+        telemetry.battery_soc = soc;
+        telemetry.battery_direction = dir;
+
+        if (telemetry.summary && typeof telemetry.summary === "object") {
+          telemetry.summary = {
+            ...telemetry.summary,
+            solar: { ...(telemetry.summary.solar || {}), activePowerKw: pv },
+            load: { ...(telemetry.summary.load || {}), totalPowerKw: load },
+            grid: { ...(telemetry.summary.grid || {}), activePowerKw: grid },
+            battery: {
+              ...(telemetry.summary.battery || {}),
+              powerKw: bat,
+              socPercent: soc,
+              direction: dir,
+            },
+          };
+        }
       }
     }
 
@@ -89,7 +133,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     // If live telemetry is all zeros (e.g. stale/0 detailMix), fall back to latest 5-min curve point
     if (
-      Number(telemetry.pv_power_kw || 0) === 0 &&
+      Number(telemetry.solar_power_kw || 0) === 0 &&
       Number(telemetry.load_power_kw || 0) === 0 &&
       Number(telemetry.battery_power_kw || 0) === 0 &&
       Number(telemetry.grid_power_kw || 0) === 0
@@ -106,12 +150,34 @@ export async function GET(request: NextRequest) {
       ).catch(() => null);
       const latestCurve = curveRes?.rows?.[0];
       if (latestCurve) {
-        telemetry.pv_power_kw = Number(latestCurve.solar_power_kw ?? 0);
-        telemetry.battery_power_kw = Number(latestCurve.battery_power_kw ?? 0);
-        telemetry.grid_power_kw = Number(latestCurve.grid_power_kw ?? 0);
-        telemetry.load_power_kw = Number(latestCurve.load_power_kw ?? 0);
-        if (latestCurve.battery_soc != null) telemetry.battery_soc = Number(latestCurve.battery_soc);
-        if (latestCurve.battery_state) telemetry.battery_state = latestCurve.battery_state;
+        const pv = Number(latestCurve.solar_power_kw ?? 0);
+        const bat = Number(latestCurve.battery_power_kw ?? 0);
+        const grid = Number(latestCurve.grid_power_kw ?? 0);
+        const load = Number(latestCurve.load_power_kw ?? 0);
+        const soc = latestCurve.battery_soc != null ? Number(latestCurve.battery_soc) : telemetry.battery_soc;
+        const dir = latestCurve.battery_state || (bat > 0.05 ? "Charging" : bat < -0.05 ? "Discharging" : "Idle");
+
+        telemetry.solar_power_kw = pv;
+        telemetry.battery_power_kw = bat;
+        telemetry.grid_power_kw = grid;
+        telemetry.load_power_kw = load;
+        telemetry.battery_soc = soc;
+        telemetry.battery_direction = dir;
+
+        if (telemetry.summary && typeof telemetry.summary === "object") {
+          telemetry.summary = {
+            ...telemetry.summary,
+            solar: { ...(telemetry.summary.solar || {}), activePowerKw: pv },
+            load: { ...(telemetry.summary.load || {}), totalPowerKw: load },
+            grid: { ...(telemetry.summary.grid || {}), activePowerKw: grid },
+            battery: {
+              ...(telemetry.summary.battery || {}),
+              powerKw: bat,
+              socPercent: soc,
+              direction: dir,
+            },
+          };
+        }
       }
     }
 
