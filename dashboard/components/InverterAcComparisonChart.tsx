@@ -80,7 +80,7 @@ export default function InverterAcComparisonChart({
     return () => { request.current++; };
   }, [fetchData]);
 
-  useBackgroundRefresh(() => { if (!loading) fetchData(true); }, 120_000);
+  useBackgroundRefresh(async () => { if (!loading) await fetchData(true); }, 120_000);
 
   // Pivot data so each time bucket has inv1 and inv2 values side-by-side
   const chartData = useMemo(() => {

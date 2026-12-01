@@ -98,7 +98,7 @@ export default function InverterPhaseMetricChart({
     return () => { request.current++; };
   }, [fetchData]);
 
-  useBackgroundRefresh(() => { if (!loading) fetchData(true); }, 120_000);
+  useBackgroundRefresh(async () => { if (!loading) await fetchData(true); }, 120_000);
 
   const chartData = useMemo(() => {
     return rawData
