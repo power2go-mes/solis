@@ -279,7 +279,13 @@ async function run() {
         if (process.argv.includes("--once")) process.exit(1);
         return;
       }
-      if (sessionCookie) {
+      if (!sessionCookie || !sessionCookie.includes("token=")) {
+        const bodyToken = loginRes.json?.data?.token || loginRes.json?.csrfToken;
+        if (bodyToken) {
+          sessionCookie = sessionCookie ? `token=${bodyToken}; ${sessionCookie}` : `token=${bodyToken}`;
+        }
+      }
+      if (sessionCookie && sessionCookie.includes("token=")) {
         try {
           fs.writeFileSync(sessionFile, JSON.stringify({ cookie: sessionCookie, savedAt: Date.now() }), "utf8");
         } catch {}
