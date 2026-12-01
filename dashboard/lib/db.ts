@@ -175,7 +175,7 @@ export async function getAuthorizedPlants(): Promise<PlantInfo[]> {
         const curveEpoch = curveMatch?.curve_date_str && curveMatch?.time_str
           ? Date.parse(`${curveMatch.curve_date_str}T${curveMatch.time_str.slice(0, 8)}+05:00`)
           : 0;
-        const isCurveFresh = curveEpoch > 0 && (Date.now() - curveEpoch <= 30 * 60 * 1000);
+        const isCurveFresh = curveEpoch > 0 && (Date.now() - curveEpoch <= 15 * 60 * 1000);
         const isOnlineToday = curveMatch?.curve_date_str === todayPkt && isCurveFresh;
         const updatedTime = match ? new Date(match.updated_at).getTime() : 0;
         const isStale = !isOnlineToday || (updatedTime > 0 ? Date.now() - updatedTime > 45 * 60 * 1000 : false);
