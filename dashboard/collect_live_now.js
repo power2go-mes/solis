@@ -137,6 +137,19 @@ function postRequest(apiPath, body) {
   });
 }
 
+// All 9 Inverters (SN -> SolisCloud Inverter ID)
+const INVERTER_ID_MAP = {
+  "1053050258180057": "1308675217950425937", // Menu Karachi INV1
+  "1053050258140015": "1308675217950425397", // Menu Karachi INV2
+  "1053050258110159": "1308675217950440077", // OPL Residence INV
+  "1053010259280019": "1308675217950513392", // 36 Chenab INV
+  "1053050258180112": "1308675217950425926", // Towfiq chinoy INV
+  "1053050255210107": "1308675217949880638", // P2G 50KW INV
+  "1031731257050184": "1308675217950080058", // P2G 1ST 6kw INV
+  "1033161256090193": "1308675217950003743", // P2G 20kw INV
+  "1033320253150969": "1308675217949806488", // P2G 15KW INV
+};
+
 // All 8 authorized plants (including Towfiq chinoy and all other client plants)
 const PLANTS = [
   { id: "1298491919451014032", name: "Towfiq chinoy", capacityKwp: 29.67, location: "Karachi, Pakistan" },
@@ -607,6 +620,72 @@ async function run() {
         console.error(`Error on plant ${p.name}:`, err.message);
       }
     }
+
+    // 5b. Sync Inverter Day Curves (/api/chart/inverter/day) for all 9 inverters into solis_inverter_day_curve
+    console.log("[Inverter Curves] Syncing 5-min inverter day curves for all 9 inverters...");
+    for (const [invSn, invId] of Object.entries(INVERTER_ID_MAP)) {
+      try {
+        const invRes = await postRequest("/api/chart/inverter/day", { id: invId, time: todayDateStr, timeZone: 5 });
+        const rows = invRes.json?.data;
+        if (Array.isArray(rows) && rows.length > 0) {
+          const values = [];
+          const params = [];
+          const seenTimes = new Set();
+          let pIdx = 1;
+          for (const item of rows) {
+            let timeStr = "00:00:00";
+            if (item.time) {
+              const parts = item.time.split(":");
+              if (parts.length >= 2) {
+                const h = parseInt(parts[0], 10) - 3;
+                if (h < 0) continue;
+                timeStr = `${String(h).padStart(2, "0")}:${parts[1]}:${parts[2] || "00"}`;
+              }
+            } else if (item.dataTimestamp) {
+              const ts = Number(item.dataTimestamp);
+              if (!isNaN(ts) && ts > 0) {
+                timeStr = new Date(ts).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi", hour12: false });
+              }
+            }
+            if (seenTimes.has(timeStr)) continue;
+            seenTimes.add(timeStr);
+            values.push(`($${pIdx}, $${pIdx + 1}, $${pIdx + 2}, $${pIdx + 3}, $${pIdx + 4}, $${pIdx + 5}, $${pIdx + 6}, $${pIdx + 7}, $${pIdx + 8})`);
+            params.push(
+              invSn,
+              todayDateStr,
+              timeStr,
+              Number((Number(item.pac || 0) / 1000).toFixed(2)),
+              Number((Number(item.batteryPower || 0) / 1000).toFixed(2)),
+              Math.round(Number(item.batteryCapacitySoc || 0)),
+              Number(item.batteryVoltage || item.storageBatteryVoltage || 0),
+              Number(item.inverterTemperature || 0),
+              Number(item.eToday || 0)
+            );
+            pIdx += 9;
+          }
+          if (values.length > 0) {
+            await pool.query(
+              `INSERT INTO solis_inverter_day_curve (
+                inverter_sn, curve_date, time_str, pac_kw,
+                battery_power_kw, battery_soc, battery_voltage,
+                inverter_temp_c, e_today
+              ) VALUES ${values.join(", ")}
+              ON CONFLICT (inverter_sn, curve_date, time_str) DO UPDATE SET
+                pac_kw = EXCLUDED.pac_kw,
+                battery_power_kw = EXCLUDED.battery_power_kw,
+                battery_soc = EXCLUDED.battery_soc,
+                battery_voltage = EXCLUDED.battery_voltage,
+                inverter_temp_c = EXCLUDED.inverter_temp_c,
+                e_today = EXCLUDED.e_today`,
+              params
+            );
+          }
+        }
+      } catch (invErr) {
+        console.warn(`    -> [Inverter Curve] Warning for ${invSn}:`, invErr.message);
+      }
+    }
+    console.log("    -> Inverter Day Curves synced.\n");
 
     // 6. Auto-detect and backfill missing historical data (yesterday & past N days)
     const backfillArg = process.argv.find((a) => a.startsWith("--backfill"));
