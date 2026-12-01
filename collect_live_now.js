@@ -276,7 +276,8 @@ async function run() {
 
       if (!loginRes.json?.success) {
         console.error("Login failed:", loginRes.json?.msg || `HTTP ${loginRes.status}`, loginRes.rawText || loginRes.json || "");
-        process.exit(1);
+        if (process.argv.includes("--once")) process.exit(1);
+        return;
       }
       if (sessionCookie) {
         try {
@@ -874,16 +875,37 @@ async function run() {
 }
 
 const runOnce = process.argv.includes("--once");
+let isCycleRunning = false;
+
+process.on("unhandledRejection", (err) => {
+  console.error("⚠️ Unhandled rejection (daemon kept alive):", err?.message || err);
+});
+process.on("uncaughtException", (err) => {
+  console.error("⚠️ Uncaught exception (daemon kept alive):", err?.message || err);
+});
+
+async function safeRun() {
+  if (isCycleRunning) {
+    console.log("⏳ Previous cycle still running, skipping this tick...");
+    return;
+  }
+  isCycleRunning = true;
+  try {
+    await run();
+  } finally {
+    isCycleRunning = false;
+  }
+}
 
 async function main() {
-  await run();
+  await safeRun();
   if (runOnce) {
     await pool.end();
     process.exit(0);
   }
   console.log("⏳ Auto-sync active: Next collection in 5 minutes... (Press Ctrl+C to stop)\n");
   setInterval(async () => {
-    await run();
+    await safeRun();
     console.log("⏳ Auto-sync active: Next collection in 5 minutes...\n");
   }, 5 * 60 * 1000);
 }
