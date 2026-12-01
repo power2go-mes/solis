@@ -30,16 +30,19 @@ interface BmsTempPoint {
   min_temp_location?: string;
   max_temp_location?: string;
   soc_percent?: number;
+  l1_kw?: number;
+  l2_kw?: number;
+  l3_kw?: number;
 }
 
 interface BmsTempHistoryChartProps {
-  source: "cell" | "inverter" | "load" | "inverter-load";
-  batteries: {sn: string; inverterSn?: string}[];
+  source: "cell" | "inverter" | "load" | "inverter-load" | "phase-load";
+  batteries: { sn: string; inverterSn?: string }[];
   plantName?: string;
   inverterSn?: string;
   batterySn?: string;
   availableInverters?: { sn: string; label: string }[];
-  loadPlants?: {id: string; name: string}[];
+  loadPlants?: { id: string; name: string }[];
 }
 
 const INVERTER_COLORS: Record<string, { min: string; avg: string; max: string }> = {
@@ -96,10 +99,12 @@ export default function BmsTempHistoryChart({
   const cell = source === "cell";
   const load = source === "load";
   const inverterLoad = source === "inverter-load";
-  const power = load || inverterLoad;
+  const phaseLoad = source === "phase-load";
+  const power = load || inverterLoad || phaseLoad;
   const unit = power ? "kW" : "°C";
   const HistoryIcon = power ? Zap : Thermometer;
   const title = load ? "Total Load History" : inverterLoad ? "Inverter Bypass Load History"
+    : phaseLoad ? "Total Phase Load Division (L1 / L2 / L3)"
     : cell ? "Battery Cell Temperature History" : "Inverter Temperature History";
   const request = React.useRef(0);
   const [loading, setLoading] = useState(false);
@@ -107,7 +112,7 @@ export default function BmsTempHistoryChart({
   const [unavailableInverters, setUnavailableInverters] = useState<string[]>([]);
 
   // Filters
-  const dayFormat = new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Karachi"});
+  const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" });
   const today = dayFormat.format(new Date());
   const sevenDaysAgo = dayFormat.format(new Date(Date.now() - 7 * 86400000));
   const [dateFrom, setDateFrom] = useState(power ? today : sevenDaysAgo);
@@ -151,7 +156,7 @@ export default function BmsTempHistoryChart({
       for (const id of ids.split(",")) params.append(load ? "stationId" : "sn", id);
       if (cell && pack !== "all") params.set("batterySn", pack);
 
-      const res = await fetch(`/api/bms/temperature-history?${params.toString()}`, {cache: "no-store"});
+      const res = await fetch(`/api/bms/temperature-history?${params.toString()}`, { cache: "no-store" });
       const json = await res.json();
       if (!json.success) throw new Error(json.error || "API error");
       if (id === request.current) {
@@ -182,18 +187,25 @@ export default function BmsTempHistoryChart({
       const key = new Date(pt.bucket).toISOString();
       if (!map.has(key)) map.set(key, { bucket: key, label: formatBucket(pt.bucket, granularity) });
       const entry = map.get(key)!;
-      const snShort = load && pt.estimated ? `${pt.station_id}:estimated`
-        : load ? pt.station_id : cell ? pt.battery_sn : pt.inverter_sn;
-      entry[`min_${snShort}`] = pt.min_temp_c;
-      entry[`avg_${snShort}`] = power ? pt.avg_load_kw : pt.avg_temp_c;
-      entry[`max_${snShort}`] = pt.max_temp_c;
-      if (cell) {
-        entry[`location_min_${snShort}`] = pt.min_temp_location;
-        entry[`location_max_${snShort}`] = pt.max_temp_location;
+      if (phaseLoad) {
+        entry["l1"] = pt.l1_kw;
+        entry["l2"] = pt.l2_kw;
+        entry["l3"] = pt.l3_kw;
+        entry["total"] = (pt as any).total_kw ?? Math.round(((pt.l1_kw || 0) + (pt.l2_kw || 0) + (pt.l3_kw || 0)) * 100) / 100;
+      } else {
+        const snShort = load && pt.estimated ? `${pt.station_id}:estimated`
+          : load ? pt.station_id : cell ? pt.battery_sn : pt.inverter_sn;
+        entry[`min_${snShort}`] = pt.min_temp_c;
+        entry[`avg_${snShort}`] = power ? pt.avg_load_kw : pt.avg_temp_c;
+        entry[`max_${snShort}`] = pt.max_temp_c;
+        if (cell) {
+          entry[`location_min_${snShort}`] = pt.min_temp_location;
+          entry[`location_max_${snShort}`] = pt.max_temp_location;
+        }
       }
     });
     return Array.from(map.values()).sort((a, b) => a.bucket.localeCompare(b.bucket));
-  }, [data, granularity, cell, load, power]);
+  }, [data, granularity, cell, load, power, phaseLoad]);
 
   // Unique inverter SNs in result
   const seriesIds = [...new Set(data.map(d => load && d.estimated ? `${d.station_id}:estimated`
@@ -261,7 +273,7 @@ export default function BmsTempHistoryChart({
           <option value="hourly">Hourly</option>
           <option value="daily">Daily</option>
         </select>
-        {!load && <select
+        {!load && !phaseLoad && <select
           aria-label={inverterLoad ? "Filter bypass load by inverter" : cell ? "Filter battery temperature by battery" : "Filter inverter temperature by inverter"}
           disabled={cell ? !!batterySn : !!inverterSn}
           value={cell ? pack : selectedInverter}
@@ -282,9 +294,8 @@ export default function BmsTempHistoryChart({
             <button
               key={s.key}
               onClick={s.toggle}
-              className={`flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition ${
-                s.state ? "border-current opacity-100" : "border-gray-600 opacity-40"
-              }`}
+              className={`flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition ${s.state ? "border-current opacity-100" : "border-gray-600 opacity-40"
+                }`}
               style={{ color: s.color, borderColor: s.state ? s.color : undefined }}
             >
               <span className="w-2 h-2 rounded-full" style={{ background: s.color }} />
@@ -350,56 +361,102 @@ export default function BmsTempHistoryChart({
               <Legend
                 formatter={(value) => <span style={{ color: "#d1d5db", fontSize: 11 }}>{value}</span>}
               />
-              {seriesIds.map((sn, idx) => {
-                const colors = getInverterColors(idx);
-                const snShort = sn;
-                const estimated = load && sn.endsWith(":estimated");
-                const stationId = estimated ? sn.slice(0, -":estimated".length) : sn;
-                const label = load ? loadPlants?.find(plant => plant.id === stationId)?.name || stationId
-                  : cell ? batteryLabel(sn) : availableInverters?.find(i => i.sn === sn)?.label || `Inv …${snShort}`;
-                return (
-                  <React.Fragment key={sn}>
-                    {cell && showMin && (
-                      <Line
-                        key={`min_${sn}`}
-                        type="monotone"
-                        dataKey={`min_${snShort}`}
-                        name={`Min — ${label}`}
-                        stroke={colors.min}
-                        strokeWidth={1.5}
-                        dot={false}
-                        connectNulls
-                      />
-                    )}
-                    {!cell && (
-                      <Line
-                        key={`avg_${sn}`}
-                        type={power ? "linear" : "monotone"}
-                        dataKey={`avg_${snShort}`}
-                        name={estimated ? `Estimated Load — ${label}`
-                          : load ? `Total Load — ${label}` : inverterLoad ? label : `Avg — ${label}`}
-                        stroke={estimated ? "#fbbf24" : load && loadPlants?.length === 1 ? "#8b5cf6" : colors.avg}
-                        strokeDasharray={estimated ? "5 4" : undefined}
-                        strokeWidth={2}
-                        dot={load && chartData.filter(point => point[`avg_${snShort}`] != null).length === 1}
-                        connectNulls={!load}
-                      />
-                    )}
-                    {cell && showMax && (
-                      <Line
-                        key={`max_${sn}`}
-                        type="monotone"
-                        dataKey={`max_${snShort}`}
-                        name={`Max — ${label}`}
-                        stroke={colors.max}
-                        strokeWidth={1.5}
-                        dot={false}
-                        connectNulls
-                      />
-                    )}
-                  </React.Fragment>
-                );
-              })}
+              {phaseLoad ? (
+                <>
+                  <Line
+                    key="l1"
+                    type="monotone"
+                    dataKey="l1"
+                    name="Phase A (L1 Load kW)"
+                    stroke="#ef4444"
+                    strokeWidth={2}
+                    dot={false}
+                    connectNulls
+                  />
+                  <Line
+                    key="l2"
+                    type="monotone"
+                    dataKey="l2"
+                    name="Phase B (L2 Load kW)"
+                    stroke="#eab308"
+                    strokeWidth={2}
+                    dot={false}
+                    connectNulls
+                  />
+                  <Line
+                    key="l3"
+                    type="monotone"
+                    dataKey="l3"
+                    name="Phase C (L3 Load kW)"
+                    stroke="#3b82f6"
+                    strokeWidth={2}
+                    dot={false}
+                    connectNulls
+                  />
+                  <Line
+                    key="total"
+                    type="monotone"
+                    dataKey="total"
+                    name="Total 3-Phase Load (kW)"
+                    stroke="#10b981"
+                    strokeWidth={2.5}
+                    strokeDasharray="4 3"
+                    dot={false}
+                    connectNulls
+                  />
+                </>
+              ) : (
+                seriesIds.map((sn, idx) => {
+                  const colors = getInverterColors(idx);
+                  const snShort = sn;
+                  const estimated = load && sn.endsWith(":estimated");
+                  const stationId = estimated ? sn.slice(0, -":estimated".length) : sn;
+                  const label = load ? loadPlants?.find(plant => plant.id === stationId)?.name || stationId
+                    : cell ? batteryLabel(sn) : availableInverters?.find(i => i.sn === sn)?.label || `Inv …${snShort}`;
+                  return (
+                    <React.Fragment key={sn}>
+                      {cell && showMin && (
+                        <Line
+                          key={`min_${sn}`}
+                          type="monotone"
+                          dataKey={`min_${snShort}`}
+                          name={`Min — ${label}`}
+                          stroke={colors.min}
+                          strokeWidth={1.5}
+                          dot={false}
+                          connectNulls
+                        />
+                      )}
+                      {!cell && (
+                        <Line
+                          key={`avg_${sn}`}
+                          type={power ? "linear" : "monotone"}
+                          dataKey={`avg_${snShort}`}
+                          name={estimated ? `Estimated Load — ${label}`
+                            : load ? `Total Load — ${label}` : inverterLoad ? label : `Avg — ${label}`}
+                          stroke={estimated ? "#fbbf24" : load && loadPlants?.length === 1 ? "#8b5cf6" : colors.avg}
+                          strokeDasharray={estimated ? "5 4" : undefined}
+                          strokeWidth={2}
+                          dot={load && chartData.filter(point => point[`avg_${snShort}`] != null).length === 1}
+                          connectNulls={!load}
+                        />
+                      )}
+                      {cell && showMax && (
+                        <Line
+                          key={`max_${sn}`}
+                          type="monotone"
+                          dataKey={`max_${snShort}`}
+                          name={`Max — ${label}`}
+                          stroke={colors.max}
+                          strokeWidth={1.5}
+                          dot={false}
+                          connectNulls
+                        />
+                      )}
+                    </React.Fragment>
+                  );
+                })
+              )}
               {chartData.length > 50 && <Brush dataKey="label" height={18} stroke="#4b5563" fill="#1f2937" travellerWidth={6} />}
             </LineChart>
           </ResponsiveContainer>
@@ -408,10 +465,11 @@ export default function BmsTempHistoryChart({
 
       {/* Footer note */}
       <p className="text-[10px] text-gray-600 text-right">
-        {load ? "Dashed values are estimates. At Menu Karachi they sum both inverters’ bypass load for the same interval."
+        {phaseLoad ? "Total site 3-phase load division calculated across all parallel inverters (P = V × I / 1000 per phase). L1 (Red), L2 (Yellow), L3 (Blue), and Total load (Dashed green)."
+          : load ? "Dashed values are estimates. At Menu Karachi they sum both inverters’ bypass load for the same interval."
           : inverterLoad ? "SolisCloud bypass load in kW. Five-minute intervals appear five minutes after they close. Inverters can report at different times."
-          : cell ? "Lowest and highest cell sensor temperatures reported by the battery BMS."
-          : "Inverter sensor temperature in °C. Each line shows one inverter’s average temperature for the selected interval."}
+            : cell ? "Lowest and highest cell sensor temperatures reported by the battery BMS."
+              : "Inverter sensor temperature in °C. Each line shows one inverter’s average temperature for the selected interval."}
       </p>
     </div>
   );

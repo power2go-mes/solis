@@ -8,6 +8,45 @@ export const revalidate = 0;
 const MENU_KARACHI_STATION = "1298491919450797504";
 const MENU_KARACHI_INVERTERS = ["1053050258180057", "1053050258140015"];
 
+async function getPhaseLoadSamples(inverter: string, date: string) {
+  const curve = await fetchInverterDayCurve(inverter, date).catch(error => {
+    console.warn("Unable to refresh inverter phase curves:", error.message);
+    return null;
+  });
+  // Map of stamp -> { u1, u2, u3, i1, i2, i3, l1, l2, l3 }
+  const samples = new Map<string, {
+    u1: number; u2: number; u3: number;
+    i1: number; i2: number; i3: number;
+    l1: number; l2: number; l3: number;
+  }>();
+  for (const point of curve ?? []) {
+    const epoch = Number(point.dataTimestamp);
+    const clock = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(point.time ?? "");
+    const hour = clock ? Number(clock[1]) - 3 : -1;
+    const stamp = Number.isFinite(epoch) && epoch > 0
+      ? new Date((epoch > 1e12 ? epoch : epoch * 1000) + 5 * 3600000).toISOString().slice(0, 19).replace("T", " ")
+      : clock && hour >= 0 && hour < 21
+        ? `${date} ${String(hour).padStart(2, "0")}:${clock[2]}:${clock[3] ?? "00"}`
+        : null;
+    if (stamp?.startsWith(date)) {
+      // 6 AC parameters: AC Voltage L1/L2/L3 (V) and AC Current L1/L2/L3 (A)
+      const u1 = Math.round(Number(point.uAc1 || 0) * 10) / 10;
+      const i1 = Math.round(Number(point.iAc1 || 0) * 100) / 100;
+      const u2 = Math.round(Number(point.uAc2 || 0) * 10) / 10;
+      const i2 = Math.round(Number(point.iAc2 || 0) * 100) / 100;
+      const u3 = Math.round(Number(point.uAc3 || 0) * 10) / 10;
+      const i3 = Math.round(Number(point.iAc3 || 0) * 100) / 100;
+
+      const pL1 = Math.round((u1 * i1 / 1000) * 100) / 100;
+      const pL2 = Math.round((u2 * i2 / 1000) * 100) / 100;
+      const pL3 = Math.round((u3 * i3 / 1000) * 100) / 100;
+
+      samples.set(stamp, { u1, u2, u3, i1, i2, i3, l1: pL1, l2: pL2, l3: pL3 });
+    }
+  }
+  return samples;
+}
+
 async function getBypassSamples(inverter: string, date: string) {
   const curve = await fetchInverterDayCurve(inverter, date).catch(error => {
     console.warn("Unable to refresh inverter bypass load:", error.message);
@@ -41,28 +80,150 @@ export async function GET(request: NextRequest) {
     const granularity = searchParams.get("granularity") || "5min"; // "5min" | "hourly" | "daily"
 
     const source = searchParams.get("source");
-    if (source === "cell" || source === "inverter" || source === "load" || source === "inverter-load") {
+    if (source === "cell" || source === "inverter" || source === "load" || source === "inverter-load" || source === "phase-load" || source === "ac-parameters") {
       if (!dateFrom || !dateTo || dateFrom > dateTo) {
         return NextResponse.json({ success: false, error: "Invalid date range" }, { status: 400 });
       }
       const cell = source === "cell";
       const load = source === "load";
       const inverterLoad = source === "inverter-load";
+      const phaseLoad = source === "phase-load";
+      const acParams = source === "ac-parameters";
       const inverterScope = searchParams.getAll("sn");
       const fiveMinuteBucket = "date_bin(interval '5 minutes', local_time, timestamp '2000-01-01')";
       const bucket = granularity === "daily" ? "date_trunc('day', local_time)"
         : granularity === "hourly" ? "date_trunc('hour', local_time)"
-        : fiveMinuteBucket;
+          : fiveMinuteBucket;
+
+      if (phaseLoad || acParams) {
+        const first = Date.parse(dateFrom + "T00:00:00Z");
+        const last = Date.parse(dateTo + "T00:00:00Z");
+        if (!Number.isFinite(first) || !Number.isFinite(last)) {
+          return NextResponse.json({ success: false, error: "Invalid date range" }, { status: 400 });
+        }
+        const ids = [...new Set(inverterScope.filter(Boolean))];
+        const targetInverters = ids.length ? ids : MENU_KARACHI_INVERTERS;
+        const readings: {
+          local_time: string;
+          device_id: string;
+          u1: number;
+          u2: number;
+          u3: number;
+          i1: number;
+          i2: number;
+          i3: number;
+          l1_kw: number;
+          l2_kw: number;
+          l3_kw: number;
+        }[] = [];
+
+        for (let day = first; day <= last; day += 86400000) {
+          const date = new Date(day).toISOString().slice(0, 10);
+          for (const id of targetInverters) {
+            const samples = await getPhaseLoadSamples(id, date);
+            for (const [stamp, p] of samples) {
+              readings.push({
+                local_time: stamp,
+                device_id: id,
+                u1: p.u1,
+                u2: p.u2,
+                u3: p.u3,
+                i1: p.i1,
+                i2: p.i2,
+                i3: p.i3,
+                l1_kw: p.l1,
+                l2_kw: p.l2,
+                l3_kw: p.l3,
+              });
+            }
+          }
+        }
+
+        if (acParams) {
+          // Return per-inverter rows with 6 AC parameters: AC Voltage L1/L2/L3 & AC Current L1/L2/L3
+          const result = await pool.query(`
+            SELECT ${bucket} AT TIME ZONE 'Asia/Karachi' AS bucket,
+                   device_id,
+                   ROUND(AVG(u1)::numeric, 1)::float AS u_ac1,
+                   ROUND(AVG(u2)::numeric, 1)::float AS u_ac2,
+                   ROUND(AVG(u3)::numeric, 1)::float AS u_ac3,
+                   ROUND(AVG(i1)::numeric, 2)::float AS i_ac1,
+                   ROUND(AVG(i2)::numeric, 2)::float AS i_ac2,
+                   ROUND(AVG(i3)::numeric, 2)::float AS i_ac3,
+                   ROUND(AVG(l1_kw)::numeric, 2)::float AS l1_kw,
+                   ROUND(AVG(l2_kw)::numeric, 2)::float AS l2_kw,
+                   ROUND(AVG(l3_kw)::numeric, 2)::float AS l3_kw,
+                   COUNT(*)::int AS sample_count
+            FROM jsonb_to_recordset($1::jsonb) AS readings(
+              local_time timestamp,
+              device_id text,
+              u1 numeric,
+              u2 numeric,
+              u3 numeric,
+              i1 numeric,
+              i2 numeric,
+              i3 numeric,
+              l1_kw numeric,
+              l2_kw numeric,
+              l3_kw numeric
+            )
+            WHERE local_time <= CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Karachi'
+            GROUP BY bucket, device_id
+            ORDER BY bucket, device_id
+          `, [JSON.stringify(readings)]);
+
+          return NextResponse.json({ success: true, data: result.rows });
+        }
+
+        // Group by 5-minute bucket and sum L1, L2, L3 across all inverters for Total Site Phase Load
+        const result = await pool.query(`
+          WITH per_inverter_bucket AS (
+            SELECT ${bucket} AT TIME ZONE 'Asia/Karachi' AS bucket,
+                   device_id,
+                   AVG(l1_kw)::numeric AS l1_kw,
+                   AVG(l2_kw)::numeric AS l2_kw,
+                   AVG(l3_kw)::numeric AS l3_kw,
+                   COUNT(*)::int AS samples
+            FROM jsonb_to_recordset($1::jsonb) AS readings(
+              local_time timestamp,
+              device_id text,
+              u1 numeric,
+              u2 numeric,
+              u3 numeric,
+              i1 numeric,
+              i2 numeric,
+              i3 numeric,
+              l1_kw numeric,
+              l2_kw numeric,
+              l3_kw numeric
+            )
+            WHERE local_time <= CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Karachi'
+            GROUP BY bucket, device_id
+          )
+          SELECT bucket,
+                 'total_site' AS device_id,
+                 ROUND(SUM(l1_kw)::numeric, 2)::float AS l1_kw,
+                 ROUND(SUM(l2_kw)::numeric, 2)::float AS l2_kw,
+                 ROUND(SUM(l3_kw)::numeric, 2)::float AS l3_kw,
+                 ROUND(SUM(l1_kw + l2_kw + l3_kw)::numeric, 2)::float AS total_kw,
+                 SUM(samples)::int AS sample_count
+          FROM per_inverter_bucket
+          GROUP BY bucket
+          ORDER BY bucket
+        `, [JSON.stringify(readings)]);
+
+        return NextResponse.json({ success: true, data: result.rows });
+      }
       if (load || inverterLoad) {
         const first = Date.parse(dateFrom + "T00:00:00Z");
         const last = Date.parse(dateTo + "T00:00:00Z");
         if (!Number.isFinite(first) || !Number.isFinite(last)) {
-          return NextResponse.json({success: false, error: "Invalid date range"}, {status: 400});
+          return NextResponse.json({ success: false, error: "Invalid date range" }, { status: 400 });
         }
         const stations = [...new Set(searchParams.getAll("stationId").filter(Boolean))];
         const ids = inverterLoad ? [...new Set(inverterScope.filter(Boolean))] : stations;
-        if (!ids.length) return NextResponse.json({success: true, data: []});
-        const readings: {local_time: string; device_id: string; kw: number; estimated?: boolean}[] = [];
+        if (!ids.length) return NextResponse.json({ success: true, data: [] });
+        const readings: { local_time: string; device_id: string; kw: number; estimated?: boolean }[] = [];
         const unavailableInverters = new Set<string>();
         for (let day = first; day <= last; day += 86400000) {
           const date = new Date(day).toISOString().slice(0, 10);
@@ -70,7 +231,7 @@ export async function GET(request: NextRequest) {
             if (inverterLoad) {
               const samples = await getBypassSamples(id, date);
               for (const [stamp, kw] of samples) {
-                readings.push({local_time: stamp, device_id: id, kw});
+                readings.push({ local_time: stamp, device_id: id, kw });
               }
               if (!samples.size) unavailableInverters.add(id);
               continue;
@@ -109,7 +270,7 @@ export async function GET(request: NextRequest) {
               if (minute && !byMinute.has(minute)) byMinute.set(minute, Number(value) / 1000);
             }
             for (const [minute, kw] of byMinute) {
-              readings.push({local_time: `${date} ${minute}:00`, device_id: id, kw});
+              readings.push({ local_time: `${date} ${minute}:00`, device_id: id, kw });
             }
             const slot = (minute: string) => {
               const [hour, min] = minute.split(":").map(Number);
@@ -120,10 +281,10 @@ export async function GET(request: NextRequest) {
               const byInverter = [];
               // SolisCloud requests share the same login session.
               for (const inverter of MENU_KARACHI_INVERTERS) {
-                const buckets = new Map<number, {sum: number; count: number}>();
+                const buckets = new Map<number, { sum: number; count: number }>();
                 for (const [stamp, kw] of await getBypassSamples(inverter, date)) {
                   const index = slot(stamp.slice(11, 16));
-                  const bucket = buckets.get(index) ?? {sum: 0, count: 0};
+                  const bucket = buckets.get(index) ?? { sum: 0, count: 0 };
                   bucket.sum += kw;
                   bucket.count++;
                   buckets.set(index, bucket);
@@ -137,18 +298,18 @@ export async function GET(request: NextRequest) {
                 const stamp = new Date(day + index * 300000).toISOString().slice(0, 19).replace("T", " ");
                 if (Date.parse(stamp.replace(" ", "T") + "+05:00") + 600000 > Date.now()) continue;
                 const kw = firstReading.sum / firstReading.count + secondReading.sum / secondReading.count;
-                readings.push({local_time: stamp, device_id: id, kw, estimated: true});
+                readings.push({ local_time: stamp, device_id: id, kw, estimated: true });
               }
               continue;
             }
             for (const point of stored) {
               const minute = point.time_str.slice(0, 5);
               if (recordedSlots.has(slot(minute))) continue;
-              const {solar_power_kw: pv, battery_power_kw: battery, grid_power_kw: grid} = point;
+              const { solar_power_kw: pv, battery_power_kw: battery, grid_power_kw: grid } = point;
               if (pv === 0 && battery === 0 && grid === 0) continue;
               const kw = pv - battery - grid;
               if (kw <= 0) continue;
-              readings.push({local_time: `${date} ${minute}:00`, device_id: id, kw, estimated: true});
+              readings.push({ local_time: `${date} ${minute}:00`, device_id: id, kw, estimated: true });
             }
           }
         }
@@ -160,7 +321,7 @@ export async function GET(request: NextRequest) {
           ${inverterLoad ? `AND ${fiveMinuteBucket} + interval '10 minutes' <= CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Karachi'` : ""}
           GROUP BY bucket, device_id, estimated ORDER BY bucket, device_id, estimated
         `, [JSON.stringify(readings)]);
-        return NextResponse.json({success: true, data: result.rows, unavailableInverters: [...unavailableInverters]});
+        return NextResponse.json({ success: true, data: result.rows, unavailableInverters: [...unavailableInverters] });
       }
       const input = cell ? `
         SELECT recorded_at AT TIME ZONE 'Asia/Karachi' AS local_time, inverter_sn, battery_sn,
@@ -192,7 +353,7 @@ export async function GET(request: NextRequest) {
         WHERE inverter_sn = ANY($3::text[]) AND local_time <= CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Karachi'
         GROUP BY bucket, inverter_sn ${cell ? ", battery_sn" : ""} ORDER BY bucket, inverter_sn
       `, args);
-      return NextResponse.json({success: true, data: result.rows});
+      return NextResponse.json({ success: true, data: result.rows });
     }
 
     const params: any[] = [];
