@@ -161,8 +161,10 @@ export default function BmsTempHistoryChart({
       if (!json.success) throw new Error(json.error || "API error");
       if (id === request.current) {
         setError(null);
-        setData(json.data || []);
-        setUnavailableInverters(json.unavailableInverters ?? []);
+        if (!background || (json.data && json.data.length > 0)) {
+          setData(json.data || []);
+          setUnavailableInverters(json.unavailableInverters ?? []);
+        }
       }
     } catch (e: any) {
       if (!background && id === request.current) setError(e.message);

@@ -84,7 +84,9 @@ export default function InverterPhaseMetricChart({
       if (!json.success) throw new Error(json.error || `Failed to fetch AC ${type}`);
       if (id === request.current) {
         setError(null);
-        setRawData(json.data || []);
+        if (!background || (json.data && json.data.length > 0)) {
+          setRawData(json.data || []);
+        }
       }
     } catch (e: any) {
       if (!background && id === request.current) setError(e.message);
