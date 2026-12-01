@@ -1,5 +1,7 @@
 import crypto from "crypto";
 import https from "https";
+import fs from "fs";
+import path from "path";
 import { pool } from "./db";
 
 const SOLIS_HMAC_SECRET = process.env.SOLIS_HMAC_SECRET || "5704383536604a8bb94c83ebc059aa8c";
@@ -63,6 +65,21 @@ export function solisPost(apiPath: string, body: any = {}): Promise<any> {
 }
 
 export async function ensureSolisLogin() {
+  const sessionPaths = [
+    path.join(process.cwd(), ".solis_session.json"),
+    path.join(process.cwd(), "..", ".solis_session.json"),
+  ];
+  for (const sp of sessionPaths) {
+    if (fs.existsSync(sp)) {
+      try {
+        const cached = JSON.parse(fs.readFileSync(sp, "utf8"));
+        if (cached.cookie && cached.savedAt && Date.now() - cached.savedAt < 24 * 3600 * 1000) {
+          sessionCookie = cached.cookie;
+          return;
+        }
+      } catch {}
+    }
+  }
   const passMd5 = crypto.createHash("md5").update("POWER2GO").digest("hex");
   await solisPost("/api/user/login2", {
     userInfo: "Qasim Moosvi",
@@ -72,6 +89,11 @@ export async function ensureSolisLogin() {
     localTimeZone: 5,
     language: "2",
   });
+  if (sessionCookie) {
+    try {
+      fs.writeFileSync(sessionPaths[0], JSON.stringify({ cookie: sessionCookie, savedAt: Date.now() }), "utf8");
+    } catch {}
+  }
 }
 
 export const INVERTER_ID_MAP: Record<string, string> = {
