@@ -687,6 +687,100 @@ async function run() {
     }
     console.log("    -> Inverter Day Curves synced.\n");
 
+    // 5c. Sync BMS Cell & Rack Telemetry (/api/inverter/detail) into solis_bms_telemetry
+    const INVERTER_TO_STATION = {
+      "1053050258180057": "1298491919450797504",
+      "1053050258140015": "1298491919450797504",
+      "1053050258110159": "1298491919450958553",
+      "1053010259280019": "1298491919450873747",
+      "1053050258180112": "1298491919451014032",
+      "1053050255210107": "1298491919450740581",
+      "1031731257050184": "1298491919450840394",
+      "1033161256090193": "1298491919450851319",
+      "1033320253150969": "1298491919450734544",
+    };
+    console.log("[BMS Telemetry] Syncing battery cell & rack telemetry for all 9 inverters...");
+    let bmsRacksSynced = 0;
+    for (const [sn, stationId] of Object.entries(INVERTER_TO_STATION)) {
+      try {
+        const invRes = await postRequest("/api/inverter/detail", { sn });
+        const bList = invRes.json?.data?.batteryList || [];
+        for (const b of bList) {
+          const minV = b.bmsMinU !== undefined ? Number(b.bmsMinU) : null;
+          const maxV = b.bmsMaxU !== undefined ? Number(b.bmsMaxU) : null;
+          const deltaMv = (minV !== null && maxV !== null) ? Math.round((maxV - minV) * 1000) : null;
+          await pool.query(
+            `INSERT INTO solis_bms_telemetry (
+              station_id, inverter_sn, battery_sn,
+              soc_percent, soh_percent, bms_state, bms_alarm,
+              failure_info_01, failure_info_02, loop_cycles,
+              battery_voltage, battery_current, bms_power_kw,
+              charging_voltage_target, charge_current_limit,
+              discharge_current_limit, discharge_cutoff_voltage,
+              min_cell_voltage, max_cell_voltage, cell_voltage_delta_mv,
+              min_cell_location, max_cell_location,
+              avg_temp_c, min_temp_c, max_temp_c,
+              min_temp_location, max_temp_location,
+              module_count, string_count, capacity_ah, rated_kwh,
+              battery_type, discharge_cutoff_soc, charge_reserve_soc,
+              uvp_protection_v, ovp_protection_v, fcv_float_v, acv_absorption_v,
+              raw, recorded_at
+            ) VALUES (
+              $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+              $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+              $21, $22, $23, $24, $25, $26, $27, $28, $29, $30,
+              $31, $32, $33, $34, $35, $36, $37, $38, $39, NOW()
+            )`,
+            [
+              stationId,
+              sn,
+              b.batterySn || `${sn}BAT01`,
+              b.batteryCapacitySoc ?? 0,
+              b.batteryHealthSoh ?? 100,
+              b.bmsBmsState ?? b.bmsState ?? 0,
+              Number(b.batteryAlarm ?? 0),
+              String(b.batteryFailureInformation01 ?? "0"),
+              String(b.batteryFailureInformation02 ?? "0"),
+              b.bmsLoopNum ?? 0,
+              b.storageBatteryVoltage || b.batteryVoltage || 0,
+              b.bstteryCurrent || b.storageBatteryCurrent || 0,
+              b.batteryPowerBms !== undefined ? (Number(b.batteryPowerBms) / 1000) : 0,
+              b.batteryChargingVoltage ?? 0,
+              b.batteryChargingCurrent ?? 0,
+              b.batteryDischargeLimiting ?? 0,
+              b.bmsDischargeU ?? 0,
+              minV,
+              maxV,
+              deltaMv,
+              b.bmsMinuLocStr || "0-0-0",
+              b.bmsMaxuLocStr || "0-0-0",
+              b.bmsTemp ?? null,
+              b.bmsMinTemp ?? null,
+              b.bmsMaxTemp ?? null,
+              b.bmsMintempLocStr || "0-0-0",
+              b.bmsMaxtempLocStr || "0-0-0",
+              b.bmsModuleNum ?? 0,
+              b.bmsStringNum ?? 0,
+              b.bmsCapacity ?? 100,
+              b.bmsRatedEnergy ?? 0,
+              b.batteryType || "PYLON_HV",
+              b.bmsDischargeSoc ?? 10,
+              b.bmsChargeSoc ?? 20,
+              b.bmsUvp ?? 0,
+              b.bmsOvp ?? 0,
+              b.bmsFcv ?? 0,
+              b.bmsAcv ?? 0,
+              JSON.stringify(b),
+            ]
+          ).catch(() => null);
+          bmsRacksSynced++;
+        }
+      } catch (bmsErr) {
+        console.warn(`    -> [BMS Telemetry] Warning for ${sn}:`, bmsErr.message);
+      }
+    }
+    console.log(`    -> BMS Cell Telemetry synced (${bmsRacksSynced} battery racks).\n`);
+
     // 6. Auto-detect and backfill missing historical data (yesterday & past N days)
     const backfillArg = process.argv.find((a) => a.startsWith("--backfill"));
     const backfillDays = backfillArg ? (Number(backfillArg.split("=")[1]) || 7) : 2;
