@@ -231,6 +231,7 @@ export async function getAuthorizedPlants(): Promise<PlantInfo[]> {
           liveGridKw: gridKw,
           liveLoadKw: loadKw,
           inverterState: invState,
+          defaultStatus: isOnlineToday ? ("Online" as const) : ("Offline" as const),
           isStale,
           isOnlineToday,
           latestDataTime: latestTime,
