@@ -623,6 +623,17 @@ async function run() {
 
     // 5b. Sync Inverter Day Curves (/api/chart/inverter/day) for all 9 inverters into solis_inverter_day_curve
     console.log("[Inverter Curves] Syncing 5-min inverter day curves for all 9 inverters...");
+    await pool.query(`
+      ALTER TABLE solis_inverter_day_curve
+        ADD COLUMN IF NOT EXISTS bypass_load_kw DOUBLE PRECISION,
+        ADD COLUMN IF NOT EXISTS u_ac1 DOUBLE PRECISION,
+        ADD COLUMN IF NOT EXISTS u_ac2 DOUBLE PRECISION,
+        ADD COLUMN IF NOT EXISTS u_ac3 DOUBLE PRECISION,
+        ADD COLUMN IF NOT EXISTS i_ac1 DOUBLE PRECISION,
+        ADD COLUMN IF NOT EXISTS i_ac2 DOUBLE PRECISION,
+        ADD COLUMN IF NOT EXISTS i_ac3 DOUBLE PRECISION
+    `).catch(() => null);
+
     for (const [invSn, invId] of Object.entries(INVERTER_ID_MAP)) {
       try {
         const invRes = await postRequest("/api/chart/inverter/day", { id: invId, time: todayDateStr, timeZone: 5 });
@@ -649,7 +660,7 @@ async function run() {
             }
             if (seenTimes.has(timeStr)) continue;
             seenTimes.add(timeStr);
-            values.push(`($${pIdx}, $${pIdx + 1}, $${pIdx + 2}, $${pIdx + 3}, $${pIdx + 4}, $${pIdx + 5}, $${pIdx + 6}, $${pIdx + 7}, $${pIdx + 8})`);
+            values.push(`($${pIdx}, $${pIdx + 1}, $${pIdx + 2}, $${pIdx + 3}, $${pIdx + 4}, $${pIdx + 5}, $${pIdx + 6}, $${pIdx + 7}, $${pIdx + 8}, $${pIdx + 9}, $${pIdx + 10}, $${pIdx + 11}, $${pIdx + 12}, $${pIdx + 13}, $${pIdx + 14}, $${pIdx + 15})`);
             params.push(
               invSn,
               todayDateStr,
@@ -659,16 +670,24 @@ async function run() {
               Math.round(Number(item.batteryCapacitySoc || 0)),
               Number(item.batteryVoltage || item.storageBatteryVoltage || 0),
               Number(item.inverterTemperature || 0),
-              Number(item.eToday || 0)
+              Number(item.eToday || 0),
+              item.bypassLoadPower != null && item.bypassLoadPower !== "" ? Number((Number(item.bypassLoadPower) / 1000).toFixed(3)) : null,
+              numOrNull(item.uAc1),
+              numOrNull(item.uAc2),
+              numOrNull(item.uAc3),
+              numOrNull(item.iAc1),
+              numOrNull(item.iAc2),
+              numOrNull(item.iAc3)
             );
-            pIdx += 9;
+            pIdx += 16;
           }
           if (values.length > 0) {
             await pool.query(
               `INSERT INTO solis_inverter_day_curve (
                 inverter_sn, curve_date, time_str, pac_kw,
                 battery_power_kw, battery_soc, battery_voltage,
-                inverter_temp_c, e_today
+                inverter_temp_c, e_today,
+                bypass_load_kw, u_ac1, u_ac2, u_ac3, i_ac1, i_ac2, i_ac3
               ) VALUES ${values.join(", ")}
               ON CONFLICT (inverter_sn, curve_date, time_str) DO UPDATE SET
                 pac_kw = EXCLUDED.pac_kw,
@@ -676,7 +695,14 @@ async function run() {
                 battery_soc = EXCLUDED.battery_soc,
                 battery_voltage = EXCLUDED.battery_voltage,
                 inverter_temp_c = EXCLUDED.inverter_temp_c,
-                e_today = EXCLUDED.e_today`,
+                e_today = EXCLUDED.e_today,
+                bypass_load_kw = COALESCE(EXCLUDED.bypass_load_kw, solis_inverter_day_curve.bypass_load_kw),
+                u_ac1 = COALESCE(EXCLUDED.u_ac1, solis_inverter_day_curve.u_ac1),
+                u_ac2 = COALESCE(EXCLUDED.u_ac2, solis_inverter_day_curve.u_ac2),
+                u_ac3 = COALESCE(EXCLUDED.u_ac3, solis_inverter_day_curve.u_ac3),
+                i_ac1 = COALESCE(EXCLUDED.i_ac1, solis_inverter_day_curve.i_ac1),
+                i_ac2 = COALESCE(EXCLUDED.i_ac2, solis_inverter_day_curve.i_ac2),
+                i_ac3 = COALESCE(EXCLUDED.i_ac3, solis_inverter_day_curve.i_ac3)`,
               params
             );
           }

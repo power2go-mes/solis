@@ -9,16 +9,46 @@ const MENU_KARACHI_STATION = "1298491919450797504";
 const MENU_KARACHI_INVERTERS = ["1053050258180057", "1053050258140015"];
 
 async function getPhaseLoadSamples(inverter: string, date: string) {
-  const curve = await fetchInverterDayCurve(inverter, date).catch(error => {
-    console.warn("Unable to refresh inverter phase curves:", error.message);
-    return null;
-  });
   // Map of stamp -> { u1, u2, u3, i1, i2, i3, l1, l2, l3 }
   const samples = new Map<string, {
     u1: number; u2: number; u3: number;
     i1: number; i2: number; i3: number;
     l1: number; l2: number; l3: number;
   }>();
+
+  // 1. Try reading from Supabase solis_inverter_day_curve first
+  try {
+    const dbRes = await pool.query(
+      `SELECT time_str, u_ac1, u_ac2, u_ac3, i_ac1, i_ac2, i_ac3
+       FROM solis_inverter_day_curve
+       WHERE inverter_sn = $1 AND curve_date = $2::date
+         AND (u_ac1 IS NOT NULL OR i_ac1 IS NOT NULL)
+       ORDER BY time_str`,
+      [inverter, date]
+    );
+    for (const row of dbRes.rows) {
+      const stamp = `${date} ${String(row.time_str).slice(0, 8)}`;
+      const u1 = Math.round(Number(row.u_ac1 || 0) * 10) / 10;
+      const i1 = Math.round(Number(row.i_ac1 || 0) * 100) / 100;
+      const u2 = Math.round(Number(row.u_ac2 || 0) * 10) / 10;
+      const i2 = Math.round(Number(row.i_ac2 || 0) * 100) / 100;
+      const u3 = Math.round(Number(row.u_ac3 || 0) * 10) / 10;
+      const i3 = Math.round(Number(row.i_ac3 || 0) * 100) / 100;
+      const pL1 = Math.round((u1 * i1 / 1000) * 100) / 100;
+      const pL2 = Math.round((u2 * i2 / 1000) * 100) / 100;
+      const pL3 = Math.round((u3 * i3 / 1000) * 100) / 100;
+      samples.set(stamp, { u1, u2, u3, i1, i2, i3, l1: pL1, l2: pL2, l3: pL3 });
+    }
+    if (samples.size > 0) return samples;
+  } catch (dbErr: any) {
+    console.warn("DB phase curve lookup skipped:", dbErr.message);
+  }
+
+  // 2. Fallback to live SolisCloud API if DB has no rows
+  const curve = await fetchInverterDayCurve(inverter, date).catch(error => {
+    console.warn("Unable to refresh inverter phase curves:", error.message);
+    return null;
+  });
   for (const point of curve ?? []) {
     const epoch = Number(point.dataTimestamp);
     const clock = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(point.time ?? "");
@@ -48,11 +78,32 @@ async function getPhaseLoadSamples(inverter: string, date: string) {
 }
 
 async function getBypassSamples(inverter: string, date: string) {
+  const samples = new Map<string, number>();
+
+  // 1. Try reading from Supabase solis_inverter_day_curve first
+  try {
+    const dbRes = await pool.query(
+      `SELECT time_str, bypass_load_kw
+       FROM solis_inverter_day_curve
+       WHERE inverter_sn = $1 AND curve_date = $2::date
+         AND bypass_load_kw IS NOT NULL
+       ORDER BY time_str`,
+      [inverter, date]
+    );
+    for (const row of dbRes.rows) {
+      const stamp = `${date} ${String(row.time_str).slice(0, 8)}`;
+      samples.set(stamp, Number(row.bypass_load_kw));
+    }
+    if (samples.size > 0) return samples;
+  } catch (dbErr: any) {
+    console.warn("DB bypass load lookup skipped:", dbErr.message);
+  }
+
+  // 2. Fallback to live SolisCloud API if DB has no rows
   const curve = await fetchInverterDayCurve(inverter, date).catch(error => {
     console.warn("Unable to refresh inverter bypass load:", error.message);
     return null;
   });
-  const samples = new Map<string, number>();
   for (const point of curve ?? []) {
     const watts = point.bypassLoadPower;
     if (watts == null || watts === "" || !Number.isFinite(Number(watts))) continue;
