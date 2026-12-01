@@ -841,7 +841,7 @@ async function run() {
                 const soc = numOrNull(hc.batteryCapacitySocList?.[idx]) ?? 0;
                 const sW = numOrNull(hc.powerList?.[idx]) ?? 0;
                 const gW = numOrNull(hc.gridPurchasedPowerList?.[idx]) ?? 0;
-                const lW = numOrNull(hc.familyLoadPowerList?.[idx]) ?? numOrNull(hc.totalAndSmartLoadPowerList?.[idx]) ?? 0;
+                const lW = (numOrNull(hc.totalAndSmartLoadPowerList?.[idx]) || null) ?? (numOrNull(hc.bypassLoadPowerList?.[idx]) || null) ?? numOrNull(hc.familyLoadPowerList?.[idx]) ?? 0;
                 histRows.push({
                   stationId: p.id,
                   dateStr: targetDate,
