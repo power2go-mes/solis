@@ -30,10 +30,14 @@ function loadEnvFile(filePath) {
 }
 
 const localEnv = {
+  ...loadEnvFile(path.join(__dirname, ".env")),
   ...loadEnvFile(path.join(__dirname, ".env.local")),
   ...loadEnvFile(path.join(__dirname, ".env.test")),
+  ...loadEnvFile(path.join(__dirname, "..", ".env")),
   ...loadEnvFile(path.join(__dirname, "..", ".env.local")),
   ...loadEnvFile(path.join(__dirname, "..", ".env.test")),
+  ...loadEnvFile(path.join(process.cwd(), ".env")),
+  ...loadEnvFile(path.join(process.cwd(), ".env.local")),
 };
 
 const solisUser = process.env.SOLIS_USERNAME || localEnv.SOLIS_USERNAME;
@@ -231,23 +235,43 @@ async function run() {
   console.log("=================================================================\n");
 
   try {
-    // Step 1: Login
-    console.log("[1/3] Authenticating to SolisCloud...");
-    const passMd5 = crypto.createHash("md5").update(solisPass, "utf8").digest("hex");
-    const loginRes = await postRequest("/api/user/login2", {
-      userInfo: solisUser,
-      passWord: passMd5,
-      yingZhenType: 1,
-      localTime: Date.now(),
-      localTimeZone: 5,
-      language: "2",
-    });
-
-    if (!loginRes.json?.success) {
-      console.error("Login failed:", loginRes.json?.msg);
-      process.exit(1);
+    // Step 1: Login (with local session cache to avoid SolisCloud HTTP 429 rate-limits)
+    const sessionFile = path.join(__dirname, ".solis_session.json");
+    let usedCachedSession = false;
+    if (fs.existsSync(sessionFile)) {
+      try {
+        const cached = JSON.parse(fs.readFileSync(sessionFile, "utf8"));
+        if (cached.cookie && cached.savedAt && Date.now() - cached.savedAt < 12 * 3600 * 1000) {
+          sessionCookie = cached.cookie;
+          usedCachedSession = true;
+          console.log("[1/3] Reusing cached SolisCloud session...\n");
+        }
+      } catch {}
     }
-    console.log("[OK] Authentication successful! Session established.\n");
+
+    if (!usedCachedSession) {
+      console.log("[1/3] Authenticating to SolisCloud...");
+      const passMd5 = crypto.createHash("md5").update(solisPass, "utf8").digest("hex");
+      const loginRes = await postRequest("/api/user/login2", {
+        userInfo: solisUser,
+        passWord: passMd5,
+        yingZhenType: 1,
+        localTime: Date.now(),
+        localTimeZone: 5,
+        language: "2",
+      });
+
+      if (!loginRes.json?.success) {
+        console.error("Login failed:", loginRes.json?.msg || `HTTP ${loginRes.status}`, loginRes.rawText || loginRes.json || "");
+        process.exit(1);
+      }
+      if (sessionCookie) {
+        try {
+          fs.writeFileSync(sessionFile, JSON.stringify({ cookie: sessionCookie, savedAt: Date.now() }), "utf8");
+        } catch {}
+      }
+      console.log("[OK] Authentication successful! Session established.\n");
+    }
 
     for (let i = 0; i < PLANTS.length; i++) {
       const p = PLANTS[i];

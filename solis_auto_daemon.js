@@ -349,16 +349,13 @@ function parseCurveRows(stationId, dateStr, curveData, mixData = {}) {
     if (bKw > 0.05) bState = "Charging";
     else if (bKw < -0.05) bState = "Discharging";
 
-    // Calculate load from inverter power balance or mix totalLoadPower if 0
+    // For the newest point, use live station load before estimating from power balance.
     if (lKw <= 0) {
       const calculatedLoadKw = sKw - bKw - gKw;
-      if (calculatedLoadKw > 0) {
-        lKw = calculatedLoadKw;
-        lW = calculatedLoadKw * 1000;
-      } else if (idx === timeArray.length - 1 && mixLoadKw > 0) {
-        lKw = mixLoadKw;
-        lW = mixLoadKw * 1000;
-      }
+      lKw = idx === timeArray.length - 1 && mixLoadKw > 0
+        ? mixLoadKw
+        : Math.max(0, calculatedLoadKw);
+      lW = lKw * 1000;
     }
 
     rows.push({
@@ -432,7 +429,7 @@ async function runLiveSync() {
         }
 
         if (curveRes.json?.success && curveRes.json.data) {
-          const rows = parseCurveRows(p.id, dStr, curveRes.json.data, mix);
+          const rows = parseCurveRows(p.id, dStr, curveRes.json.data, dStr === todayDateStr ? mix : undefined);
           if (rows.length > 0) {
             await uploadCurveBatch(rows);
             totalCurvePoints += rows.length;
