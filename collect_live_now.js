@@ -274,7 +274,7 @@ async function run() {
         language: "2",
       });
 
-      if (!loginRes.json?.success) {
+      if (!loginRes.json?.success || (loginRes.json?.code && loginRes.json.code !== "0")) {
         console.error("Login failed:", loginRes.json?.msg || `HTTP ${loginRes.status}`, loginRes.rawText || loginRes.json || "");
         if (process.argv.includes("--once")) process.exit(1);
         return;
