@@ -938,7 +938,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         type="voltage"
         availableInverters={availableInverters.length ? availableInverters : undefined}
         plantName={selectedPlant === "All" ? "Menu Karachi Office" : selectedPlant}
-        defaultInverterSn={selectedInverter !== "All" ? selectedInverter : "1053050258180057"}
+        defaultInverterSn={selectedInverter !== "All" ? selectedInverter : (availableInverters[0]?.sn || "1053050258180057")}
       />
 
       {/* 5c. Inverter AC Current Chart (L1 / L2 / L3) */}
@@ -946,15 +946,17 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         type="current"
         availableInverters={availableInverters.length ? availableInverters : undefined}
         plantName={selectedPlant === "All" ? "Menu Karachi Office" : selectedPlant}
-        defaultInverterSn={selectedInverter !== "All" ? selectedInverter : "1053050258180057"}
+        defaultInverterSn={selectedInverter !== "All" ? selectedInverter : (availableInverters[0]?.sn || "1053050258180057")}
       />
 
-      {/* 5d. Dual Inverter 6-Parameter Comparison Chart (INV1 vs INV2) */}
-      <InverterAcComparisonChart
-        plantName={selectedPlant === "All" ? "Menu Karachi Office" : selectedPlant}
-        inverter1={{ sn: "1053050258180057", label: "Menu Karachi INV1 (Master)" }}
-        inverter2={{ sn: "1053050258140015", label: "Menu Karachi INV2 (Slave)" }}
-      />
+      {/* 5d. Dual Inverter 6-Parameter Comparison Chart (only when plant has 2+ inverters) */}
+      {availableInverters.length >= 2 && (
+        <InverterAcComparisonChart
+          plantName={selectedPlant === "All" ? "Menu Karachi Office" : selectedPlant}
+          inverter1={{ sn: availableInverters[0].sn, label: availableInverters[0].label }}
+          inverter2={{ sn: availableInverters[1].sn, label: availableInverters[1].label }}
+        />
+      )}
 
       {/* 6. Battery Technical Specification Table */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-2xs overflow-hidden">
