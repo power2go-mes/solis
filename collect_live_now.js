@@ -403,8 +403,12 @@ async function run() {
         await uploadCurveBatch(curveRows);
         console.log(`    -> Curve: Batch saved ${curveRows.length} intervals (Latest: ${latestCurvePoint?.timeStr || 'N/A'}, PV: ${latestCurvePoint?.solarKw ?? 0} kW, Bat: ${latestCurvePoint?.batKw ?? 0} kW ${latestCurvePoint?.batState ?? 'Idle'}, SOC: ${latestCurvePoint?.soc ?? 0}%, Load: ${latestCurvePoint?.loadKw ?? 0} kW)`);
 
-        // 3. Update solis_telemetry_latest with matching real-time numbers
+        // 3. Update solis_telemetry_latest with matching real-time numbers (skip if both curve & detailMix failed/empty)
         const isOnline = latestCurvePoint !== null;
+        if (!isOnline && (!mixRes.json?.success || !mixRes.json?.data)) {
+          console.log(`    -> Telemetry Latest: Skipped (SolisCloud returned empty/unauthorized, keeping last valid DB values).`);
+          continue;
+        }
         const liveSolarKw = isOnline ? latestCurvePoint.solarKw : Number(mix.power || 0);
 
         // Battery SOC fallback: curve SOC -> mix.batteryCapacitySoc -> mix.batteryPercent
