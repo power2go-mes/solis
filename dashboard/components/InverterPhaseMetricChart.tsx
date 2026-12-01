@@ -52,6 +52,10 @@ export default function InverterPhaseMetricChart({
   const [dateTo, setDateTo] = useState(today);
   const [granularity, setGranularity] = useState<"5min" | "hourly" | "daily">("5min");
   const [selectedInverter, setSelectedInverter] = useState(defaultInverterSn);
+
+  useEffect(() => {
+    setSelectedInverter(defaultInverterSn);
+  }, [defaultInverterSn]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rawData, setRawData] = useState<AcParamsPoint[]>([]);
