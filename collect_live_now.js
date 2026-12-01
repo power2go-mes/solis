@@ -235,16 +235,16 @@ async function run() {
   console.log("=================================================================\n");
 
   try {
-    // Step 1: Login (with local session cache to avoid SolisCloud HTTP 429 rate-limits)
+    // Step 1: Login (with 24-hour local session cache to avoid SolisCloud HTTP 429 rate-limits)
     const sessionFile = path.join(__dirname, ".solis_session.json");
     let usedCachedSession = false;
     if (fs.existsSync(sessionFile)) {
       try {
         const cached = JSON.parse(fs.readFileSync(sessionFile, "utf8"));
-        if (cached.cookie && cached.savedAt && Date.now() - cached.savedAt < 12 * 3600 * 1000) {
+        if (cached.cookie && cached.savedAt && Date.now() - cached.savedAt < 24 * 3600 * 1000) {
           sessionCookie = cached.cookie;
           usedCachedSession = true;
-          console.log("[1/3] Reusing cached SolisCloud session...\n");
+          console.log("[1/3] Reusing cached SolisCloud session (valid for 24h)...\n");
         }
       } catch {}
     }
@@ -608,16 +608,88 @@ async function run() {
       }
     }
 
+    // 6. Auto-detect and backfill missing historical data (yesterday & past N days)
+    const backfillArg = process.argv.find((a) => a.startsWith("--backfill"));
+    const backfillDays = backfillArg ? (Number(backfillArg.split("=")[1]) || 7) : 2;
+    console.log(`[Backfill Audit] Checking past ${backfillDays} day(s) for missing 5-min intervals...`);
+    for (let d = 1; d <= backfillDays; d++) {
+      const targetDate = new Date(Date.now() + 5 * 3600 * 1000 - d * 86400 * 1000).toISOString().slice(0, 10);
+      for (const p of PLANTS) {
+        try {
+          const countRes = await pool.query(
+            `SELECT COUNT(*)::int AS cnt FROM solis_battery_power_curve WHERE station_id = $1 AND curve_date = $2`,
+            [p.id, targetDate]
+          );
+          const cnt = countRes.rows[0]?.cnt || 0;
+          if (cnt < 280) {
+            console.log(`    -> [Backfill] ${p.name} on ${targetDate} has ${cnt}/288 intervals. Fetching missing data...`);
+            const histCurveRes = await postRequest("/api/chart/station/day/v2", { id: p.id, time: targetDate, timeZone: 5 });
+            const hc = histCurveRes.json?.data;
+            if (hc && Array.isArray(hc.timeStr)) {
+              const histRows = [];
+              for (let idx = 0; idx < hc.timeStr.length; idx++) {
+                const tStr = hc.timeStr[idx];
+                const epoch = hc.time ? Number(hc.time[idx]) : 0;
+                if (!tStr || !epoch) continue;
+                const bW = numOrNull(hc.batteryPowerList?.[idx]) ?? 0;
+                const soc = numOrNull(hc.batteryCapacitySocList?.[idx]) ?? 0;
+                const sW = numOrNull(hc.powerList?.[idx]) ?? 0;
+                const gW = numOrNull(hc.gridPurchasedPowerList?.[idx]) ?? 0;
+                const lW = numOrNull(hc.familyLoadPowerList?.[idx]) ?? numOrNull(hc.totalAndSmartLoadPowerList?.[idx]) ?? 0;
+                histRows.push({
+                  stationId: p.id,
+                  dateStr: targetDate,
+                  epoch,
+                  tStr,
+                  bW,
+                  bKw: bW / 1000,
+                  bState: bW > 10 ? "Charging" : bW < -10 ? "Discharging" : "Idle",
+                  soc,
+                  sW,
+                  sKw: sW / 1000,
+                  gW,
+                  gKw: gW / 1000,
+                  lW,
+                  lKw: lW / 1000,
+                });
+              }
+              if (histRows.length > 0) {
+                await uploadCurveBatch(histRows);
+                console.log(`       Saved ${histRows.length} intervals for ${p.name} (${targetDate}).`);
+              }
+            }
+          }
+        } catch (bfErr) {
+          console.warn(`    -> [Backfill] Warning for ${p.name} (${targetDate}):`, bfErr.message);
+        }
+      }
+    }
+
     console.log("=================================================================");
     console.log("   SYNC COMPLETE! Current Live Telemetry & Curve Points Updated.");
     console.log("=================================================================\n");
 
-  } finally {
-    await pool.end();
+  } catch (err) {
+    console.error("Sync cycle error:", err.message);
   }
 }
 
-run().catch((err) => {
+const runOnce = process.argv.includes("--once");
+
+async function main() {
+  await run();
+  if (runOnce) {
+    await pool.end();
+    process.exit(0);
+  }
+  console.log("⏳ Auto-sync active: Next collection in 5 minutes... (Press Ctrl+C to stop)\n");
+  setInterval(async () => {
+    await run();
+    console.log("⏳ Auto-sync active: Next collection in 5 minutes...\n");
+  }, 5 * 60 * 1000);
+}
+
+main().catch((err) => {
   console.error("Fatal error during sync:", err);
   process.exit(1);
 });
