@@ -1071,12 +1071,12 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         hideFilters={true}
       />
 
-      {/* 5d. Dual Inverter 6-Parameter Comparison Chart (only when plant has 2+ inverters) */}
-      {availableInverters.length >= 2 && (
+      {/* 5d. Dual Inverter 6-Parameter Comparison Chart (only for Menu Karachi Office) */}
+      {selectedPlant === "Menu Karachi Office" && (
         <InverterAcComparisonChart
-          plantName={selectedPlant === "All" ? "Menu Karachi Office" : selectedPlant}
-          inverter1={{ sn: availableInverters[0].sn, label: availableInverters[0].label }}
-          inverter2={{ sn: availableInverters[1].sn, label: availableInverters[1].label }}
+          plantName="Menu Karachi Office"
+          inverter1={{ sn: "1053050258180057", label: "Menu Karachi INV1 (Master)" }}
+          inverter2={{ sn: "1053050258140015", label: "Menu Karachi INV2 (Slave)" }}
           globalDateFrom={globalFrom}
           globalDateTo={globalTo}
           globalGranularity={globalGranularity}
