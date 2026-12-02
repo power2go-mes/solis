@@ -46,6 +46,7 @@ interface BmsTempHistoryChartProps {
   globalDateFrom?: string;
   globalDateTo?: string;
   globalGranularity?: "5min" | "hourly" | "daily";
+  hideFilters?: boolean;
 }
 
 const INVERTER_COLORS: Record<string, { min: string; avg: string; max: string }> = {
@@ -100,6 +101,7 @@ export default function BmsTempHistoryChart({
   globalDateFrom,
   globalDateTo,
   globalGranularity,
+  hideFilters = false,
 }: BmsTempHistoryChartProps) {
   const [data, setData] = useState<BmsTempPoint[]>([]);
   const cell = source === "cell";
@@ -259,6 +261,7 @@ export default function BmsTempHistoryChart({
       </div>
 
       {/* Filters row */}
+      {!hideFilters && (
       <div className="flex flex-wrap gap-2 items-center">
         <div className="flex items-center gap-1">
           <label className="text-xs text-gray-400">From</label>
@@ -324,6 +327,7 @@ export default function BmsTempHistoryChart({
           ))}
         </div>}
       </div>
+      )}
 
       {!loading && !error && hasData && <p className="text-xs text-gray-400">
         {readingCount} {readingCount === 1 ? "reading" : "readings"}

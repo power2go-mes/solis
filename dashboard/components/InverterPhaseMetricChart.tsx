@@ -24,6 +24,7 @@ interface InverterPhaseMetricChartProps {
   globalDateFrom?: string;
   globalDateTo?: string;
   globalGranularity?: "5min" | "hourly" | "daily";
+  hideFilters?: boolean;
 }
 
 function formatBucket(bucket: string, granularity: string) {
@@ -45,6 +46,7 @@ export default function InverterPhaseMetricChart({
   globalDateFrom,
   globalDateTo,
   globalGranularity,
+  hideFilters = false,
 }: InverterPhaseMetricChartProps) {
   const isVoltage = type === "voltage";
   const unit = isVoltage ? "V" : "A";
@@ -161,6 +163,7 @@ export default function InverterPhaseMetricChart({
 
       {/* Controls row */}
       <div className="flex flex-wrap gap-2 items-center justify-between">
+        {!hideFilters && (
         <div className="flex flex-wrap gap-2 items-center">
           {/* Inverter Selector */}
           <div className="flex items-center gap-1">
@@ -216,6 +219,7 @@ export default function InverterPhaseMetricChart({
             <option value="daily">Daily</option>
           </select>
         </div>
+        )}
 
         {/* Phase Filter Buttons */}
         <div className="flex items-center gap-1.5">

@@ -23,6 +23,7 @@ interface InverterAcComparisonChartProps {
   globalDateFrom?: string;
   globalDateTo?: string;
   globalGranularity?: "5min" | "hourly" | "daily";
+  hideFilters?: boolean;
 }
 
 function formatBucket(bucket: string, granularity: string) {
@@ -40,6 +41,7 @@ export default function InverterAcComparisonChart({
   globalDateFrom,
   globalDateTo,
   globalGranularity,
+  hideFilters = false,
 }: InverterAcComparisonChartProps) {
   const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" });
   const today = dayFormat.format(new Date());
@@ -189,6 +191,8 @@ export default function InverterAcComparisonChart({
           </div>
 
           {/* Date range */}
+          {!hideFilters && (
+          <>
           <div className="flex items-center gap-1">
             <label className="text-xs text-gray-400">From</label>
             <input
@@ -224,6 +228,8 @@ export default function InverterAcComparisonChart({
             <option value="hourly">Hourly</option>
             <option value="daily">Daily</option>
           </select>
+          </>
+          )}
         </div>
 
         {/* Legend indicator */}

@@ -1057,6 +1057,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
           globalDateFrom={globalFrom}
           globalDateTo={globalTo}
           globalGranularity={globalGranularity}
+          hideFilters={true}
         />
       ))}
 
@@ -1069,6 +1070,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         globalDateFrom={globalFrom}
         globalDateTo={globalTo}
         globalGranularity={globalGranularity}
+        hideFilters={true}
       />
 
       {/* 5c. Inverter AC Current Chart (L1 / L2 / L3) */}
@@ -1080,6 +1082,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         globalDateFrom={globalFrom}
         globalDateTo={globalTo}
         globalGranularity={globalGranularity}
+        hideFilters={true}
       />
 
       {/* 5d. Dual Inverter 6-Parameter Comparison Chart (only when plant has 2+ inverters) */}
@@ -1091,6 +1094,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
           globalDateFrom={globalFrom}
           globalDateTo={globalTo}
           globalGranularity={globalGranularity}
+          hideFilters={true}
         />
       )}
 
