@@ -93,19 +93,10 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
     return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
   });
   const [globalGranularity, setGlobalGranularity] = useState<"5min" | "hourly" | "daily">("5min");
-  const isSingleDay = globalFrom === globalTo;
 
   useEffect(() => {
     if (globalTo) setReportDate(globalTo);
   }, [globalTo]);
-
-  useEffect(() => {
-    if (!isSingleDay && globalGranularity !== "daily") {
-      setGlobalGranularity("daily");
-    } else if (isSingleDay && globalGranularity === "daily") {
-      setGlobalGranularity("5min");
-    }
-  }, [isSingleDay, globalGranularity]);
   const [batteryRows, setBatteryRows] = useState<BatteryReportRecord[]>([]);
   const [curveData, setCurveData] = useState<any[]>([]);
   const comparing = activeDateTab === "Day" && selectedSn === "All" && (selectedPlant !== "All" || selectedInverter !== "All");
@@ -763,14 +754,9 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
           onChange={(e) => setGlobalGranularity(e.target.value as "5min" | "hourly" | "daily")}
           className="text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
         >
-          {isSingleDay ? (
-            <>
-              <option value="5min">5 min</option>
-              <option value="hourly">Hourly</option>
-            </>
-          ) : (
-            <option value="daily">Daily</option>
-          )}
+          <option value="5min">5 min</option>
+          <option value="hourly">Hourly</option>
+          <option value="daily">Daily</option>
         </select>
       </div>
 
