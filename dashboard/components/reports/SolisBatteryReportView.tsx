@@ -655,14 +655,40 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
       </div>
 
       {/* Global Report Filters Bar */}
-      <div className="bg-slate-900 rounded-xl border border-slate-700/80 px-4 py-2.5 flex flex-wrap items-center gap-3 shadow-2xs">
-        <div className="flex items-center gap-2">
-          <Cpu className="w-4 h-4 text-slate-400 shrink-0" />
+      <div className="bg-white rounded-2xl border border-gray-200 px-4 py-3 flex flex-wrap items-center gap-3 shadow-2xs">
+        {/* Plant Filter */}
+        <div className="flex items-center gap-1.5">
+          <Building2 className="w-4 h-4 text-slate-500 shrink-0" />
+          <select
+            aria-label="Global Plant Filter"
+            value={selectedPlant}
+            onChange={(e) => {
+              setSelectedPlant(e.target.value);
+              setSelectedInverter("All");
+              setSelectedSn("All");
+            }}
+            className="text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
+          >
+            <option value="All">All Plants ({plantOptions.length})</option>
+            {plantOptions.map((plant) => (
+              <option key={plant} value={plant}>
+                {plant}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Inverter Filter */}
+        <div className="flex items-center gap-1.5">
+          <Cpu className="w-4 h-4 text-slate-500 shrink-0" />
           <select
             aria-label="Global Inverter Filter"
             value={selectedInverter}
-            onChange={(e) => setSelectedInverter(e.target.value)}
-            className="text-xs bg-slate-800 text-slate-100 border border-slate-700 rounded-md px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
+            onChange={(e) => {
+              setSelectedInverter(e.target.value);
+              setSelectedSn("All");
+            }}
+            className="text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
           >
             <option value="All">All Inverters ({availableInverters.length})</option>
             {availableInverters.map((inv) => (
@@ -673,35 +699,56 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
           </select>
         </div>
 
+        {/* Battery Pack Filter */}
         <div className="flex items-center gap-1.5">
-          <label className="text-xs text-slate-400">From</label>
+          <BatteryCharging className="w-4 h-4 text-slate-500 shrink-0" />
+          <select
+            aria-label="Global Battery Filter"
+            value={selectedSn}
+            onChange={(e) => setSelectedSn(e.target.value)}
+            className="text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
+          >
+            <option value="All">All Batteries ({availableBatteryPacks.length})</option>
+            {availableBatteryPacks.map((b) => (
+              <option key={b.sn} value={b.sn}>
+                {b.sn}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* From Date */}
+        <div className="flex items-center gap-1.5">
+          <label className="text-xs font-medium text-slate-500">From</label>
           <input
             type="date"
             aria-label="Global From Date"
             value={globalFrom}
             max={globalTo}
             onChange={(e) => setGlobalFrom(e.target.value)}
-            className="text-xs bg-slate-800 text-slate-100 border border-slate-700 rounded-md px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500"
+            className="text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500"
           />
         </div>
 
+        {/* To Date */}
         <div className="flex items-center gap-1.5">
-          <label className="text-xs text-slate-400">To</label>
+          <label className="text-xs font-medium text-slate-500">To</label>
           <input
             type="date"
             aria-label="Global To Date"
             value={globalTo}
             min={globalFrom}
             onChange={(e) => setGlobalTo(e.target.value)}
-            className="text-xs bg-slate-800 text-slate-100 border border-slate-700 rounded-md px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500"
+            className="text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500"
           />
         </div>
 
+        {/* Granularity */}
         <select
           aria-label="Global Granularity"
           value={globalGranularity}
           onChange={(e) => setGlobalGranularity(e.target.value as "5min" | "hourly" | "daily")}
-          className="text-xs bg-slate-800 text-slate-100 border border-slate-700 rounded-md px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
+          className="text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
         >
           <option value="5min">5 min</option>
           <option value="hourly">Hourly</option>
