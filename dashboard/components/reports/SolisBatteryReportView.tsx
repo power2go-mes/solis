@@ -96,6 +96,10 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
   const isSingleDay = globalFrom === globalTo;
 
   useEffect(() => {
+    if (globalTo) setReportDate(globalTo);
+  }, [globalTo]);
+
+  useEffect(() => {
     if (!isSingleDay && globalGranularity !== "daily") {
       setGlobalGranularity("daily");
     } else if (isSingleDay && globalGranularity === "daily") {
