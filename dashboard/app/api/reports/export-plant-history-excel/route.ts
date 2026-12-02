@@ -9,6 +9,8 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const plantId = searchParams.get("plantId");
     const plantName = searchParams.get("plantName") || "Plant";
+    const startDate = searchParams.get("startDate") || "";
+    const endDate = searchParams.get("endDate") || "";
 
     if (!plantId) {
       return NextResponse.json({ error: "plantId is required" }, { status: 400 });
@@ -68,6 +70,8 @@ export async function GET(request: NextRequest) {
           for (const d of mRes.data) {
             const dateVal = d.dateStr || d.timeStr;
             if (!dateVal) continue;
+            if (startDate && dateVal < startDate) continue;
+            if (endDate && dateVal > endDate) continue;
             allDays.push({
               Date: dateVal,
               "PV Generation (kWh)": Number(d.energy || 0),

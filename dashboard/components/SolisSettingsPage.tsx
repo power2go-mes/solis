@@ -23,6 +23,15 @@ const AUTHORIZED_PLANTS: PlantOption[] = [
 
 export default function SolisSettingsPage() {
   const [selectedPlantId, setSelectedPlantId] = useState<string>("1298491919450797504");
+  const [dateMode, setDateMode] = useState<"dayOne" | "custom">("dayOne");
+  const [startDate, setStartDate] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 7);
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(d);
+  });
+  const [endDate, setEndDate] = useState<string>(() => {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+  });
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isExportingPlantExcel, setIsExportingPlantExcel] = useState<boolean>(false);
   const [isExportingTemp, setIsExportingTemp] = useState<boolean>(false);
@@ -34,6 +43,10 @@ export default function SolisSettingsPage() {
   const [exportError, setExportError] = useState<string | null>(null);
 
   const selectedPlant = AUTHORIZED_PLANTS.find((p) => p.id === selectedPlantId) || AUTHORIZED_PLANTS[0];
+  const dateQuerySuffix =
+    dateMode === "custom" && startDate && endDate
+      ? `&startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`
+      : "";
 
   const handleExportDayOneReport = async () => {
     setIsExporting(true);
@@ -41,7 +54,7 @@ export default function SolisSettingsPage() {
     setExportError(null);
 
     try {
-      const response = await fetch(`/api/reports/export-day-one?plantId=${encodeURIComponent(selectedPlantId)}`);
+      const response = await fetch(`/api/reports/export-day-one?plantId=${encodeURIComponent(selectedPlantId)}${dateQuerySuffix}`);
 
       if (!response.ok) {
         const errJson = await response.json().catch(() => ({}));
@@ -74,7 +87,7 @@ export default function SolisSettingsPage() {
 
     try {
       const response = await fetch(
-        `/api/reports/export-plant-history-excel?plantId=${encodeURIComponent(selectedPlantId)}&plantName=${encodeURIComponent(selectedPlant.name)}`
+        `/api/reports/export-plant-history-excel?plantId=${encodeURIComponent(selectedPlantId)}&plantName=${encodeURIComponent(selectedPlant.name)}${dateQuerySuffix}`
       );
 
       if (!response.ok) {
@@ -107,7 +120,7 @@ export default function SolisSettingsPage() {
     setExportError(null);
 
     try {
-      const response = await fetch(`/api/reports/export-temperature?plantId=${encodeURIComponent(selectedPlantId)}`);
+      const response = await fetch(`/api/reports/export-temperature?plantId=${encodeURIComponent(selectedPlantId)}${dateQuerySuffix}`);
 
       if (!response.ok) {
         const errJson = await response.json().catch(() => ({}));
@@ -139,7 +152,7 @@ export default function SolisSettingsPage() {
     setExportError(null);
 
     try {
-      const response = await fetch(`/api/reports/export-temperature-excel?plantId=${encodeURIComponent(selectedPlantId)}`);
+      const response = await fetch(`/api/reports/export-temperature-excel?plantId=${encodeURIComponent(selectedPlantId)}${dateQuerySuffix}`);
 
       if (!response.ok) {
         const errJson = await response.json().catch(() => ({}));
@@ -171,7 +184,7 @@ export default function SolisSettingsPage() {
     setExportError(null);
 
     try {
-      const response = await fetch(`/api/reports/export-battery-temperature?plantId=${encodeURIComponent(selectedPlantId)}`);
+      const response = await fetch(`/api/reports/export-battery-temperature?plantId=${encodeURIComponent(selectedPlantId)}${dateQuerySuffix}`);
 
       if (!response.ok) {
         const errJson = await response.json().catch(() => ({}));
@@ -203,7 +216,7 @@ export default function SolisSettingsPage() {
     setExportError(null);
 
     try {
-      const response = await fetch(`/api/reports/export-battery-temperature-excel?plantId=${encodeURIComponent(selectedPlantId)}`);
+      const response = await fetch(`/api/reports/export-battery-temperature-excel?plantId=${encodeURIComponent(selectedPlantId)}${dateQuerySuffix}`);
 
       if (!response.ok) {
         const errJson = await response.json().catch(() => ({}));
@@ -235,7 +248,7 @@ export default function SolisSettingsPage() {
     setExportError(null);
 
     try {
-      const response = await fetch(`/api/reports/export-forensic-audit?plantId=${encodeURIComponent(selectedPlantId)}`);
+      const response = await fetch(`/api/reports/export-forensic-audit?plantId=${encodeURIComponent(selectedPlantId)}${dateQuerySuffix}`);
 
       if (!response.ok) {
         const errJson = await response.json().catch(() => ({}));
@@ -336,9 +349,72 @@ export default function SolisSettingsPage() {
                 <span>Export Horizon:</span>
                 <span className="font-semibold text-emerald-600 flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5" />
-                  Compulsory From Day One
+                  {dateMode === "custom" ? `${startDate} → ${endDate}` : "Compulsory From Day One"}
                 </span>
               </div>
+            </div>
+          </div>
+
+          {/* Date Range Filter (Day One vs Custom Date) */}
+          <div className="p-4 bg-slate-50/80 border border-slate-200 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-emerald-600 shrink-0" />
+              <div>
+                <div className="text-xs font-bold text-slate-800">Report Date Range</div>
+                <div className="text-[11px] text-slate-500">Applies to all PDF &amp; Excel exports below</div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center bg-white p-1 rounded-lg border border-slate-200 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => setDateMode("dayOne")}
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${
+                    dateMode === "dayOne"
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  From Day One
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDateMode("custom")}
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${
+                    dateMode === "custom"
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Custom Date
+                </button>
+              </div>
+
+              {dateMode === "custom" && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
+                    <span className="text-slate-400 font-medium">From:</span>
+                    <input
+                      type="date"
+                      aria-label="From Date"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      className="bg-transparent outline-none text-slate-800 font-semibold cursor-pointer"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs">
+                    <span className="text-slate-400 font-medium">To:</span>
+                    <input
+                      type="date"
+                      aria-label="To Date"
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="bg-transparent outline-none text-slate-800 font-semibold cursor-pointer"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
