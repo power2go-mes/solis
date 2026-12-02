@@ -614,35 +614,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         </div>
 
         {/* Action Controls */}
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Day / Month / Year Pills */}
-          <div className="flex items-center bg-gray-100/80 p-0.5 rounded-lg border border-gray-200/60 shadow-2xs">
-            {(["Day", "Month", "Year"] as const).map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setActiveDateTab(tab)}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                  activeDateTab === tab
-                    ? "bg-white text-slate-800 shadow-2xs"
-                    : "text-slate-500 hover:text-slate-700"
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-medium text-slate-700 shadow-2xs">
-            <Calendar className="w-4 h-4 text-slate-400" />
-            <input
-              type="date"
-              aria-label="Report Date"
-              value={reportDate}
-              onChange={(e) => setReportDate(e.target.value)}
-              className="bg-transparent outline-none text-slate-700 font-medium cursor-pointer"
-            />
-          </div>
-
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             onClick={handleExportExcel}
             className="flex items-center gap-1.5 px-3.5 py-1.5 bg-white border border-emerald-200 rounded-lg text-xs font-semibold text-emerald-700 hover:bg-emerald-50 active:scale-95 transition-all shadow-2xs"
