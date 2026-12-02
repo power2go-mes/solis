@@ -23,6 +23,7 @@ import BmsTempHistoryChart from "@/components/BmsTempHistoryChart";
 import BmsCollectorHealth from "@/components/BmsCollectorHealth";
 import InverterPhaseMetricChart from "@/components/InverterPhaseMetricChart";
 import InverterAcComparisonChart from "@/components/InverterAcComparisonChart";
+import MultiDaySocProfileChart from "@/components/MultiDaySocProfileChart";
 
 // Plant → Inverter mapping (Authoritative)
 const PLANT_INVERTER_MAP: Record<string, { sn: string; label: string }[]> = {
@@ -841,7 +842,8 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         </div>
       </div>
 
-      {/* 3. Hierarchical Filtration Bar: Plant -> Inverter -> Battery Pack */}
+      {/* 3. Single-Day Battery Profile vs Multi-Day SOC/Charge/Discharge Profile */}
+      {globalFrom === globalTo ? (
       <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-2xs space-y-4">
         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
           <div>
@@ -958,6 +960,15 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         </div>}
         <div ref={chartRef} className="w-full h-80" />
       </div>
+      ) : (
+        <MultiDaySocProfileChart
+          plantName={selectedPlant === "All" ? "All Plants" : selectedPlant}
+          stationId={selectedPlant !== "All" ? station : undefined}
+          dateFrom={globalFrom}
+          dateTo={globalTo}
+          granularity={globalGranularity}
+        />
+      )}
 
       {/* 4. Alarms & Alerts Box (Synced with Page Filter) */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-2xs overflow-hidden transition-all">

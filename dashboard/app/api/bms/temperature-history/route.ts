@@ -131,6 +131,39 @@ export async function GET(request: NextRequest) {
     const granularity = searchParams.get("granularity") || "5min"; // "5min" | "hourly" | "daily"
 
     const source = searchParams.get("source");
+    if (source === "soc-profile") {
+      if (!dateFrom || !dateTo || dateFrom > dateTo) {
+        return NextResponse.json({ success: false, error: "Invalid date range" }, { status: 400 });
+      }
+      const stations = [...new Set(searchParams.getAll("stationId").filter(Boolean))];
+      const bucketExpr = granularity === "daily"
+        ? "date_trunc('day', (curve_date + time_str::time))"
+        : granularity === "hourly"
+          ? "date_trunc('hour', (curve_date + time_str::time))"
+          : "date_bin(interval '5 minutes', (curve_date + time_str::time), timestamp '2000-01-01')";
+
+      const params: any[] = [dateFrom, dateTo];
+      const stationFilter = stations.length ? `AND station_id = ANY($3::text[])` : "";
+      if (stations.length) params.push(stations);
+
+      const result = await pool.query(
+        `SELECT ${bucketExpr} AT TIME ZONE 'Asia/Karachi' AS bucket,
+                ROUND(AVG(battery_soc)::numeric, 1)::float AS avg_soc,
+                ROUND(AVG(GREATEST(battery_power_kw, 0))::numeric, 2)::float AS charge_kw,
+                ROUND(AVG(ABS(LEAST(battery_power_kw, 0)))::numeric, 2)::float AS discharge_kw,
+                COUNT(*)::int AS sample_count
+         FROM solis_battery_power_curve
+         WHERE curve_date >= $1::date
+           AND curve_date <= $2::date
+           AND (curve_date + time_str::time) <= CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Karachi'
+           ${stationFilter}
+         GROUP BY bucket
+         ORDER BY bucket`,
+        params
+      );
+      return NextResponse.json({ success: true, data: result.rows });
+    }
+
     if (source === "cell" || source === "inverter" || source === "load" || source === "inverter-load" || source === "phase-load" || source === "ac-parameters") {
       if (!dateFrom || !dateTo || dateFrom > dateTo) {
         return NextResponse.json({ success: false, error: "Invalid date range" }, { status: 400 });
