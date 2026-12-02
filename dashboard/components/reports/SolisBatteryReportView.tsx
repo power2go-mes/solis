@@ -640,8 +640,8 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         </div>
       </div>
 
-      {/* Global Report Filters Bar (Sticky under navbar on scroll) */}
-      <div className="sticky top-16 z-30 bg-white/95 backdrop-blur-md rounded-2xl border border-gray-200 px-4 py-3 flex flex-wrap items-center gap-3 shadow-sm transition-all duration-300">
+      {/* Global Report Filters Bar (Sticky flush under navbar on scroll) */}
+      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur-md rounded-2xl border border-gray-200 px-4 py-3 flex flex-wrap items-center gap-3 shadow-sm transition-all duration-300">
         {/* Plant Filter */}
         <div className="flex items-center gap-1.5">
           <Building2 className="w-4 h-4 text-slate-500 shrink-0" />
