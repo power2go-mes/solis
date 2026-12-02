@@ -669,8 +669,8 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
             }}
             className="text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
           >
-            <option value="All">All Plants ({plantOptions.length})</option>
-            {plantOptions.map((plant) => (
+            <option value="All">All Plants ({uniquePlants.length})</option>
+            {uniquePlants.map((plant) => (
               <option key={plant} value={plant}>
                 {plant}
               </option>
