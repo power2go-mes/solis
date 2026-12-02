@@ -24,6 +24,7 @@ const AUTHORIZED_PLANTS: PlantOption[] = [
 export default function SolisSettingsPage() {
   const [selectedPlantId, setSelectedPlantId] = useState<string>("1298491919450797504");
   const [isExporting, setIsExporting] = useState<boolean>(false);
+  const [isExportingPlantExcel, setIsExportingPlantExcel] = useState<boolean>(false);
   const [isExportingTemp, setIsExportingTemp] = useState<boolean>(false);
   const [isExportingTempExcel, setIsExportingTempExcel] = useState<boolean>(false);
   const [isExportingBatteryTemp, setIsExportingBatteryTemp] = useState<boolean>(false);
@@ -63,6 +64,40 @@ export default function SolisSettingsPage() {
       setExportError(err.message || "Failed to download day-one report.");
     } finally {
       setIsExporting(false);
+    }
+  };
+
+  const handleExportPlantHistoryExcel = async () => {
+    setIsExportingPlantExcel(true);
+    setExportSuccess(null);
+    setExportError(null);
+
+    try {
+      const response = await fetch(
+        `/api/reports/export-plant-history-excel?plantId=${encodeURIComponent(selectedPlantId)}&plantName=${encodeURIComponent(selectedPlant.name)}`
+      );
+
+      if (!response.ok) {
+        const errJson = await response.json().catch(() => ({}));
+        throw new Error(errJson.error || `HTTP ${response.status}: Failed to export Excel report`);
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `P2G_${selectedPlant.name.replace(/\s+/g, "_")}_DayOne_Energy_Report.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+
+      setExportSuccess(`Successfully exported Day-One Energy Excel (PV, Import, Export, Consumption, Charge, Discharge) for ${selectedPlant.name}!`);
+    } catch (err: any) {
+      console.error("Plant Excel export error:", err);
+      setExportError(err.message || "Failed to download Day-One Energy Excel report.");
+    } finally {
+      setIsExportingPlantExcel(false);
     }
   };
 
@@ -342,6 +377,28 @@ export default function SolisSettingsPage() {
                 <>
                   <Download className="w-4 h-4" />
                   <span>Export Report (From Day One)</span>
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={handleExportPlantHistoryExcel}
+              disabled={isExporting || isExportingPlantExcel || isExportingTemp || isExportingForensic}
+              className={`w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm border transition-all ${
+                isExportingPlantExcel
+                  ? "bg-emerald-100 text-emerald-700 border-emerald-300 cursor-not-allowed"
+                  : "bg-white hover:bg-emerald-50 active:scale-98 text-emerald-700 border-emerald-300 shadow-emerald-500/10"
+              }`}
+            >
+              {isExportingPlantExcel ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+                  <span>Generating Day-One Excel...</span>
+                </>
+              ) : (
+                <>
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                  <span>Export Day-One Energy Excel</span>
                 </>
               )}
             </button>
