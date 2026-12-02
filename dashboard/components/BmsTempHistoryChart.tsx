@@ -217,21 +217,39 @@ export default function BmsTempHistoryChart({
       } else {
         const snShort = load && pt.estimated ? `${pt.station_id}:estimated`
           : load ? pt.station_id : cell ? pt.battery_sn : pt.inverter_sn;
-        entry[`min_${snShort}`] = pt.min_temp_c;
-        entry[`avg_${snShort}`] = power ? pt.avg_load_kw : pt.avg_temp_c;
-        entry[`max_${snShort}`] = pt.max_temp_c;
         if (cell) {
-          entry[`location_min_${snShort}`] = pt.min_temp_location;
-          entry[`location_max_${snShort}`] = pt.max_temp_location;
+          const minValid = pt.min_temp_c != null && pt.min_temp_c > -100 && cellLabel(pt.min_temp_location) !== "Cell unavailable";
+          const maxValid = pt.max_temp_c != null && pt.max_temp_c > -100 && cellLabel(pt.max_temp_location) !== "Cell unavailable";
+          if (minValid) {
+            entry[`min_${snShort}`] = pt.min_temp_c;
+            entry[`location_min_${snShort}`] = pt.min_temp_location;
+          }
+          if (maxValid) {
+            entry[`max_${snShort}`] = pt.max_temp_c;
+            entry[`location_max_${snShort}`] = pt.max_temp_location;
+          }
+        } else {
+          entry[`min_${snShort}`] = pt.min_temp_c;
+          entry[`avg_${snShort}`] = power ? pt.avg_load_kw : pt.avg_temp_c;
+          entry[`max_${snShort}`] = pt.max_temp_c;
         }
       }
     });
     return Array.from(map.values()).sort((a, b) => a.bucket.localeCompare(b.bucket));
   }, [data, granularity, cell, load, power, phaseLoad]);
 
-  // Unique inverter SNs in result
-  const seriesIds = [...new Set(data.map(d => load && d.estimated ? `${d.station_id}:estimated`
-    : load ? d.station_id : cell ? d.battery_sn : d.inverter_sn))].filter((id): id is string => !!id);
+  // Unique inverter SNs in result (excluding batteries with only unavailable cell temps)
+  const seriesIds = [...new Set(
+    data
+      .filter((d) => {
+        if (!cell) return true;
+        const minValid = d.min_temp_c != null && d.min_temp_c > -100 && cellLabel(d.min_temp_location) !== "Cell unavailable";
+        const maxValid = d.max_temp_c != null && d.max_temp_c > -100 && cellLabel(d.max_temp_location) !== "Cell unavailable";
+        return minValid || maxValid;
+      })
+      .map(d => load && d.estimated ? `${d.station_id}:estimated`
+        : load ? d.station_id : cell ? d.battery_sn : d.inverter_sn)
+  )].filter((id): id is string => !!id);
   const batteryLabel = (sn: string) => {
     const inv = batteries.find(b => b.sn === sn)?.inverterSn;
     return inv ? `${availableInverters?.find(i => i.sn === inv)?.label || inv} · ${sn.startsWith(inv) ? sn.slice(inv.length) : sn}` : sn;
