@@ -21,6 +21,9 @@ interface InverterPhaseMetricChartProps {
   availableInverters?: { sn: string; label: string }[];
   plantName?: string;
   defaultInverterSn?: string;
+  globalDateFrom?: string;
+  globalDateTo?: string;
+  globalGranularity?: "5min" | "hourly" | "daily";
 }
 
 function formatBucket(bucket: string, granularity: string) {
@@ -39,6 +42,9 @@ export default function InverterPhaseMetricChart({
   ],
   plantName = "Menu Karachi Office",
   defaultInverterSn = "1053050258180057",
+  globalDateFrom,
+  globalDateTo,
+  globalGranularity,
 }: InverterPhaseMetricChartProps) {
   const isVoltage = type === "voltage";
   const unit = isVoltage ? "V" : "A";
@@ -56,6 +62,18 @@ export default function InverterPhaseMetricChart({
   useEffect(() => {
     setSelectedInverter(defaultInverterSn);
   }, [defaultInverterSn]);
+
+  useEffect(() => {
+    if (globalDateFrom) setDateFrom(globalDateFrom);
+  }, [globalDateFrom]);
+
+  useEffect(() => {
+    if (globalDateTo) setDateTo(globalDateTo);
+  }, [globalDateTo]);
+
+  useEffect(() => {
+    if (globalGranularity) setGranularity(globalGranularity);
+  }, [globalGranularity]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rawData, setRawData] = useState<AcParamsPoint[]>([]);

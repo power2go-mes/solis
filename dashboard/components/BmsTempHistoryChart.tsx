@@ -43,6 +43,9 @@ interface BmsTempHistoryChartProps {
   batterySn?: string;
   availableInverters?: { sn: string; label: string }[];
   loadPlants?: { id: string; name: string }[];
+  globalDateFrom?: string;
+  globalDateTo?: string;
+  globalGranularity?: "5min" | "hourly" | "daily";
 }
 
 const INVERTER_COLORS: Record<string, { min: string; avg: string; max: string }> = {
@@ -94,6 +97,9 @@ export default function BmsTempHistoryChart({
   batteries,
   availableInverters,
   loadPlants,
+  globalDateFrom,
+  globalDateTo,
+  globalGranularity,
 }: BmsTempHistoryChartProps) {
   const [data, setData] = useState<BmsTempPoint[]>([]);
   const cell = source === "cell";
@@ -133,6 +139,18 @@ export default function BmsTempHistoryChart({
   useEffect(() => {
     setSelectedInverter(inverterSn || "all");
   }, [inverterSn, plantName]);
+
+  useEffect(() => {
+    if (globalDateFrom) setDateFrom(globalDateFrom);
+  }, [globalDateFrom]);
+
+  useEffect(() => {
+    if (globalDateTo) setDateTo(globalDateTo);
+  }, [globalDateTo]);
+
+  useEffect(() => {
+    if (globalGranularity) setGranularity(globalGranularity);
+  }, [globalGranularity]);
 
   const fetchData = useCallback(async (background = false) => {
     const id = ++request.current;

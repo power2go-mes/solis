@@ -20,6 +20,9 @@ interface InverterAcComparisonChartProps {
   plantName?: string;
   inverter1?: { sn: string; label: string };
   inverter2?: { sn: string; label: string };
+  globalDateFrom?: string;
+  globalDateTo?: string;
+  globalGranularity?: "5min" | "hourly" | "daily";
 }
 
 function formatBucket(bucket: string, granularity: string) {
@@ -34,6 +37,9 @@ export default function InverterAcComparisonChart({
   plantName = "Menu Karachi Office",
   inverter1 = { sn: "1053050258180057", label: "INV1 (Master)" },
   inverter2 = { sn: "1053050258140015", label: "INV2 (Slave)" },
+  globalDateFrom,
+  globalDateTo,
+  globalGranularity,
 }: InverterAcComparisonChartProps) {
   const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" });
   const today = dayFormat.format(new Date());
@@ -44,6 +50,18 @@ export default function InverterAcComparisonChart({
   const [error, setError] = useState<string | null>(null);
   const [rawData, setRawData] = useState<AcParamsPoint[]>([]);
   const request = useRef(0);
+
+  useEffect(() => {
+    if (globalDateFrom) setDateFrom(globalDateFrom);
+  }, [globalDateFrom]);
+
+  useEffect(() => {
+    if (globalDateTo) setDateTo(globalDateTo);
+  }, [globalDateTo]);
+
+  useEffect(() => {
+    if (globalGranularity) setGranularity(globalGranularity);
+  }, [globalGranularity]);
 
   // Parameter Group to compare: 'current' (A) | 'voltage' (V) | 'power' (kW) | 'all'
   const [paramMode, setParamMode] = useState<"current" | "voltage" | "power" | "all">("current");

@@ -86,6 +86,13 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
   const [reportDate, setReportDate] = useState(() => {
     return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
   });
+  const [globalFrom, setGlobalFrom] = useState(() => {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+  });
+  const [globalTo, setGlobalTo] = useState(() => {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+  });
+  const [globalGranularity, setGlobalGranularity] = useState<"5min" | "hourly" | "daily">("5min");
   const [batteryRows, setBatteryRows] = useState<BatteryReportRecord[]>([]);
   const [curveData, setCurveData] = useState<any[]>([]);
   const comparing = activeDateTab === "Day" && selectedSn === "All" && (selectedPlant !== "All" || selectedInverter !== "All");
@@ -647,6 +654,61 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         </div>
       </div>
 
+      {/* Global Report Filters Bar */}
+      <div className="bg-slate-900 rounded-xl border border-slate-700/80 px-4 py-2.5 flex flex-wrap items-center gap-3 shadow-2xs">
+        <div className="flex items-center gap-2">
+          <Cpu className="w-4 h-4 text-slate-400 shrink-0" />
+          <select
+            aria-label="Global Inverter Filter"
+            value={selectedInverter}
+            onChange={(e) => setSelectedInverter(e.target.value)}
+            className="text-xs bg-slate-800 text-slate-100 border border-slate-700 rounded-md px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
+          >
+            <option value="All">All Inverters ({availableInverters.length})</option>
+            {availableInverters.map((inv) => (
+              <option key={inv.sn} value={inv.sn}>
+                {inv.label} ({inv.sn})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <label className="text-xs text-slate-400">From</label>
+          <input
+            type="date"
+            aria-label="Global From Date"
+            value={globalFrom}
+            max={globalTo}
+            onChange={(e) => setGlobalFrom(e.target.value)}
+            className="text-xs bg-slate-800 text-slate-100 border border-slate-700 rounded-md px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500"
+          />
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <label className="text-xs text-slate-400">To</label>
+          <input
+            type="date"
+            aria-label="Global To Date"
+            value={globalTo}
+            min={globalFrom}
+            onChange={(e) => setGlobalTo(e.target.value)}
+            className="text-xs bg-slate-800 text-slate-100 border border-slate-700 rounded-md px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500"
+          />
+        </div>
+
+        <select
+          aria-label="Global Granularity"
+          value={globalGranularity}
+          onChange={(e) => setGlobalGranularity(e.target.value as "5min" | "hourly" | "daily")}
+          className="text-xs bg-slate-800 text-slate-100 border border-slate-700 rounded-md px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
+        >
+          <option value="5min">5 min</option>
+          <option value="hourly">Hourly</option>
+          <option value="daily">Daily</option>
+        </select>
+      </div>
+
       {/* 2. Top Summary KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* KPI 1: Fleet Daily Charge */}
@@ -930,6 +992,9 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
           batteries={availableBatteryPacks}
           availableInverters={availableInverters}
           loadPlants={source === "load" ? loadPlants : undefined}
+          globalDateFrom={globalFrom}
+          globalDateTo={globalTo}
+          globalGranularity={globalGranularity}
         />
       ))}
 
@@ -939,6 +1004,9 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         availableInverters={availableInverters.length ? availableInverters : undefined}
         plantName={selectedPlant === "All" ? "Menu Karachi Office" : selectedPlant}
         defaultInverterSn={selectedInverter !== "All" ? selectedInverter : (availableInverters[0]?.sn || "1053050258180057")}
+        globalDateFrom={globalFrom}
+        globalDateTo={globalTo}
+        globalGranularity={globalGranularity}
       />
 
       {/* 5c. Inverter AC Current Chart (L1 / L2 / L3) */}
@@ -947,6 +1015,9 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         availableInverters={availableInverters.length ? availableInverters : undefined}
         plantName={selectedPlant === "All" ? "Menu Karachi Office" : selectedPlant}
         defaultInverterSn={selectedInverter !== "All" ? selectedInverter : (availableInverters[0]?.sn || "1053050258180057")}
+        globalDateFrom={globalFrom}
+        globalDateTo={globalTo}
+        globalGranularity={globalGranularity}
       />
 
       {/* 5d. Dual Inverter 6-Parameter Comparison Chart (only when plant has 2+ inverters) */}
@@ -955,6 +1026,9 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
           plantName={selectedPlant === "All" ? "Menu Karachi Office" : selectedPlant}
           inverter1={{ sn: availableInverters[0].sn, label: availableInverters[0].label }}
           inverter2={{ sn: availableInverters[1].sn, label: availableInverters[1].label }}
+          globalDateFrom={globalFrom}
+          globalDateTo={globalTo}
+          globalGranularity={globalGranularity}
         />
       )}
 
