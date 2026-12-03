@@ -131,6 +131,16 @@ export const AUTHORIZED_PLANTS: PlantInfo[] = [
     dataloggerSn: "7A12541606D04928",
     hasDataInDb: true,
   },
+  {
+    id: "1298491919451011621",
+    name: "Najeeb omar",
+    location: "Defence Housing Authority, Karachi, Pakistan",
+    capacityKwp: 12.0,
+    inverterCount: 1,
+    batteryInstalled: true,
+    dataloggerSn: "36404A",
+    hasDataInDb: true,
+  },
 ];
 
 export async function getAuthorizedPlants(): Promise<PlantInfo[]> {
@@ -1390,6 +1400,20 @@ export const ALL_SOLIS_OVERVIEW_PLANTS = [
     installer: "--",
     installerContact: "--",
     plantType: "Commercial & Industrial",
+    investmentType: "Self-owned",
+  },
+  {
+    id: "1298491919451011621",
+    name: "Najeeb omar",
+    address: "4, Sunset Commercial Street #1, DHA, Karachi",
+    defaultCapacity: 12.0,
+    inverterTotal: 1,
+    defaultStatus: "Online" as const,
+    owner: "Najeebomar123",
+    ownerContact: "najeebomar001@hotmail.com",
+    installer: "Maxgreen Energy",
+    installerContact: "--",
+    plantType: "Residential",
     investmentType: "Self-owned",
   },
 ];

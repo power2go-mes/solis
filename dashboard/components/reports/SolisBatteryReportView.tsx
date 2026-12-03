@@ -38,6 +38,7 @@ const PLANT_INVERTER_MAP: Record<string, { sn: string; label: string }[]> = {
   "1298491919450840394": [{ sn: "1031731257050184", label: "P2G 1ST 6kw INV" }],
   "1298491919450851319": [{ sn: "1033161256090193", label: "P2G 20kw INV" }],
   "1298491919450734544": [{ sn: "1033320253150969", label: "P2G 15KW INV" }],
+  "1298491919451011621": [{ sn: "1033310268130488", label: "Najeeb omar INV" }],
 };
 
 const ALL_INVERTERS = Object.values(PLANT_INVERTER_MAP).flat();
