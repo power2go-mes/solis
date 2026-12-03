@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Settings, Download, Calendar, ShieldCheck, CheckCircle2, AlertCircle, FileText, Loader2, Building2, ThermometerSun, Activity, FileSpreadsheet, BatteryCharging } from "lucide-react";
+import { exportPlantReportToPdf } from "@/lib/pdfReportExport";
 
 interface PlantOption {
   id: string;
@@ -39,6 +40,7 @@ export default function SolisSettingsPage() {
   const [isExportingBatteryTemp, setIsExportingBatteryTemp] = useState<boolean>(false);
   const [isExportingBatteryExcel, setIsExportingBatteryExcel] = useState<boolean>(false);
   const [isExportingForensic, setIsExportingForensic] = useState<boolean>(false);
+  const [isExportingYesterdayBattery, setIsExportingYesterdayBattery] = useState<boolean>(false);
   const [exportSuccess, setExportSuccess] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -47,6 +49,39 @@ export default function SolisSettingsPage() {
     dateMode === "custom" && startDate && endDate
       ? `&startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`
       : "";
+
+  const handleExportYesterdayBatteryReport = async () => {
+    setIsExportingYesterdayBattery(true);
+    setExportSuccess(null);
+    setExportError(null);
+
+    try {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      const yesterdayDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(d);
+
+      const response = await fetch(`/api/reports?type=plant&period=day&date=${yesterdayDate}`);
+      if (!response.ok) {
+        const errJson = await response.json().catch(() => ({}));
+        throw new Error(errJson.error || `HTTP ${response.status}: Failed to fetch yesterday's plant report`);
+      }
+
+      const data = await response.json();
+      exportPlantReportToPdf({
+        period: "Day",
+        reportDate: yesterdayDate,
+        selectedStationName: "All Plants",
+        rows: data.rows || [],
+      });
+
+      setExportSuccess(`Successfully downloaded Yesterday's Plant Report (${yesterdayDate})!`);
+    } catch (err: any) {
+      console.error("Yesterday battery report export error:", err);
+      setExportError(err.message || "Failed to download yesterday's battery report.");
+    } finally {
+      setIsExportingYesterdayBattery(false);
+    }
+  };
 
   const handleExportDayOneReport = async () => {
     setIsExporting(true);
@@ -588,6 +623,29 @@ export default function SolisSettingsPage() {
                 <>
                   <Activity className="w-4 h-4 text-blue-600" />
                   <span>Export Technical & Cell Forensic Audit</span>
+                </>
+              )}
+            </button>
+
+            {/* Yesterday's Battery Report (PDF) */}
+            <button
+              onClick={handleExportYesterdayBatteryReport}
+              disabled={isExporting || isExportingTemp || isExportingTempExcel || isExportingBatteryTemp || isExportingBatteryExcel || isExportingForensic || isExportingYesterdayBattery}
+              className={`w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm border transition-all ${
+                isExportingYesterdayBattery
+                  ? "bg-emerald-100 text-emerald-700 border-emerald-300 cursor-not-allowed"
+                  : "bg-white hover:bg-emerald-50 active:scale-98 text-emerald-700 border-emerald-300 shadow-emerald-500/10"
+              }`}
+            >
+              {isExportingYesterdayBattery ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+                  <span>Generating Yesterday's Report...</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-4 h-4 text-emerald-600" />
+                  <span>Yesterday's Plant Report (PDF)</span>
                 </>
               )}
             </button>
