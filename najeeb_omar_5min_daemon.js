@@ -15,6 +15,7 @@ const USERNAME = process.env.SOLIS_USERNAME || "najeebomar123";
 const PASSWORD = process.env.SOLIS_PASSWORD || "maxgreen@123";
 const PLANT_ID = "1298491919451011621";
 const PLANT_NAME = "Najeeb omar";
+const INVERTER_SN = "1033310268130488";
 const START_DATE = "2026-11-17";
 const INTERVAL_MS = 5 * 60 * 1000;
 
@@ -214,6 +215,64 @@ async function saveCurveForDate(dateStr) {
   return saved;
 }
 
+let INVERTER_ID = "";
+
+async function saveInverterDayCurve(dateStr) {
+  if (!INVERTER_ID) {
+    const listRes = await postRequest("/api/inverter/list", {
+      pageNo: 1,
+      pageSize: 10,
+      stationId: PLANT_ID,
+    });
+    const inv = (listRes.json?.data?.page?.records || listRes.json?.data?.records || [])[0];
+    if (inv?.id) INVERTER_ID = String(inv.id);
+  }
+
+  const res = await postRequest("/api/chart/inverter/day", {
+    id: INVERTER_ID || undefined,
+    sn: INVERTER_SN,
+    time: dateStr,
+    timeZone: TIME_ZONE,
+  });
+  const rows = Array.isArray(res.json?.data) ? res.json.data : [];
+  let saved = 0;
+  for (const r of rows) {
+    let t = r.timeStr || r.dataTimestampStr || "";
+    if (!t && r.dataTimestamp) {
+      t = new Date((Number(r.dataTimestamp) / 1000 + TIME_ZONE * 3600) * 1000).toISOString().slice(11, 19);
+    }
+    if (t.length === 5) t += ":00";
+    if (!t) continue;
+    await pool.query(
+      `INSERT INTO solis_inverter_day_curve (
+         inverter_sn, curve_date, time_str, pac_kw,
+         battery_power_kw, battery_soc, battery_voltage,
+         inverter_temp_c, e_today
+       ) VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (inverter_sn, curve_date, time_str) DO UPDATE SET
+         pac_kw = EXCLUDED.pac_kw,
+         battery_power_kw = EXCLUDED.battery_power_kw,
+         battery_soc = EXCLUDED.battery_soc,
+         battery_voltage = EXCLUDED.battery_voltage,
+         inverter_temp_c = EXCLUDED.inverter_temp_c,
+         e_today = EXCLUDED.e_today`,
+      [
+        INVERTER_SN,
+        dateStr,
+        t,
+        Number(r.pac ?? 0) / 1000,
+        Number(r.batteryPower ?? 0) / 1000,
+        Number(r.batteryCapacitySoc ?? 0),
+        Number(r.batteryVoltage ?? 0),
+        Number(r.inverterTemperature ?? 0),
+        Number(r.eToday ?? 0),
+      ]
+    );
+    saved++;
+  }
+  return saved;
+}
+
 async function saveMonthEnergy(monthStr) {
   const res = await postRequest("/api/chart/station/month", {
     id: PLANT_ID,
@@ -299,8 +358,62 @@ async function syncLive() {
 
   const today = getTodayPkt();
   const curveCount = await saveCurveForDate(today);
+  const invCurveCount = await saveInverterDayCurve(today);
   const energyCount = await saveMonthEnergy(today.slice(0, 7));
-  console.log(`[${new Date().toLocaleTimeString()}] Synced ${PLANT_NAME}: PV ${d.power} kW, Yield ${d.dayEnergy} kWh, Curve ${curveCount} pts, Month ${energyCount} days`);
+
+  let bmsCount = 0;
+  try {
+    const bmsRes = await postRequest("/api/battery/detailList", {
+      pageNo: 1,
+      pageSize: 50,
+      stationId: PLANT_ID,
+    });
+    const records = bmsRes.json?.data?.records || bmsRes.json?.data?.page?.records || [];
+    for (const b of records) {
+      await pool.query(
+        `INSERT INTO solis_bms_telemetry
+          (station_id, inverter_sn, battery_sn, soc, soh, voltage_v, current_a, power_w, temp_c, raw_data, recorded_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())`,
+        [
+          PLANT_ID,
+          b.inverterSn || INVERTER_SN,
+          b.batterySn || b.sn || `${INVERTER_SN}-BAT`,
+          Number(b.soc ?? b.batteryCapacitySoc ?? 0),
+          Number(b.soh ?? b.batteryHealthSoh ?? 100),
+          Number(b.voltage ?? b.batteryVoltage ?? 0),
+          Number(b.current ?? b.batteryCurrent ?? 0),
+          Number(b.power ?? b.batteryPower ?? 0),
+          Number(b.temp ?? b.batteryTemp ?? 0),
+          JSON.stringify(b),
+        ]
+      );
+      bmsCount++;
+    }
+    if (bmsCount === 0) {
+      await pool.query(
+        `INSERT INTO solis_bms_telemetry
+          (station_id, inverter_sn, battery_sn, recorded_at, soc_percent, soh_percent, bms_state, battery_voltage, battery_current, bms_power_kw, raw)
+         VALUES ($1, $2, $3, NOW(), $4, $5, $6, $7, $8, $9, $10)`,
+        [
+          PLANT_ID,
+          INVERTER_SN,
+          `${INVERTER_SN}-INV-BAT`,
+          Number(d.batteryPercent || 0),
+          100,
+          batKw > 0.05 ? 1 : batKw < -0.05 ? 2 : 0,
+          0,
+          0,
+          batKw,
+          JSON.stringify({ source: "inverter_fallback", batteryPercent: d.batteryPercent, batteryPower: d.batteryPower }),
+        ]
+      );
+      bmsCount = 1;
+    }
+  } catch (e) {
+    console.error("[BMS Fetch Error]", e.message);
+  }
+
+  console.log(`[${new Date().toLocaleTimeString()}] Synced ${PLANT_NAME}: PV ${d.power} kW, Yield ${d.dayEnergy} kWh, Curve ${curveCount} pts, Month ${energyCount} days, BMS ${bmsCount} packs`);
 }
 
 async function backfillAll() {
@@ -313,7 +426,8 @@ async function backfillAll() {
     const dateStr = cur.toISOString().slice(0, 10);
     months.add(dateStr.slice(0, 7));
     const n = await saveCurveForDate(dateStr);
-    console.log(`  -> ${dateStr}: ${n} curve intervals saved`);
+    const invN = await saveInverterDayCurve(dateStr);
+    console.log(`  -> ${dateStr}: ${n} station curve + ${invN} inverter curve intervals saved`);
     cur.setUTCDate(cur.getUTCDate() + 1);
   }
 

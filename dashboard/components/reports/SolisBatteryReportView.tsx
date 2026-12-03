@@ -237,16 +237,19 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
     };
   }, [selectedSn, selectedInverter, selectedPlant, station]);
 
+  const [plantDirectory, setPlantDirectory] = useState<{id: string; name: string}[]>([]);
+
   // Distinct plants list
   const uniquePlants = useMemo(() => {
     const set = new Set<string>();
     batteryRows.forEach((r) => {
       if (r.plantName) set.add(r.plantName);
     });
+    plantDirectory.forEach((p) => {
+      if (p.name) set.add(p.name);
+    });
     return Array.from(set).sort();
-  }, [batteryRows]);
-
-  const [plantDirectory, setPlantDirectory] = useState<{id: string; name: string}[]>([]);
+  }, [batteryRows, plantDirectory]);
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/plants", {signal: controller.signal})
@@ -1153,19 +1156,35 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
                     {row.packVoltageV} V
                   </td>
                   <td className="py-3.5 px-3 text-slate-600">
-                    <span className="font-mono text-blue-600">{row.minCellV ?? 3.32}V</span>
-                    <span className="text-slate-300 mx-1">/</span>
-                    <span className="font-mono text-red-500">{row.maxCellV ?? 3.39}V</span>
-                    <div className="text-[10px] text-slate-400">{row.minCellLoc || "Cell 1"} ↔ {row.maxCellLoc || "Cell 16"}</div>
+                    {row.minCellV != null && row.maxCellV != null ? (
+                      <>
+                        <span className="font-mono text-blue-600">{row.minCellV}V</span>
+                        <span className="text-slate-300 mx-1">/</span>
+                        <span className="font-mono text-red-500">{row.maxCellV}V</span>
+                        {(row.minCellLoc || row.maxCellLoc) && (
+                          <div className="text-[10px] text-slate-400">{row.minCellLoc || "--"} ↔ {row.maxCellLoc || "--"}</div>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-slate-400">--</span>
+                    )}
                   </td>
                   <td className="py-3.5 px-3 text-slate-600 font-medium">
-                    {row.cellDeltaMv} mV
+                    {row.cellDeltaMv != null ? `${row.cellDeltaMv} mV` : "--"}
                   </td>
                   <td className="py-3.5 px-3 text-slate-600">
-                    <span className="font-mono text-blue-600">{row.minTempC ?? 23}°C</span>
-                    <span className="text-slate-300 mx-1">/</span>
-                    <span className="font-mono text-orange-500">{row.maxTempC ?? 28}°C</span>
-                    <div className="text-[10px] text-slate-400">{row.minTempLoc || "Cell 1"} ↔ {row.maxTempLoc || "Cell 16"}</div>
+                    {row.minTempC != null && row.maxTempC != null ? (
+                      <>
+                        <span className="font-mono text-blue-600">{row.minTempC}°C</span>
+                        <span className="text-slate-300 mx-1">/</span>
+                        <span className="font-mono text-orange-500">{row.maxTempC}°C</span>
+                        {(row.minTempLoc || row.maxTempLoc) && (
+                          <div className="text-[10px] text-slate-400">{row.minTempLoc || "--"} ↔ {row.maxTempLoc || "--"}</div>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-slate-400">--</span>
+                    )}
                   </td>
                   <td className="py-3.5 px-3 text-slate-600">
                     {row.cycles}
