@@ -6,6 +6,7 @@ import Image from "next/image";
 import * as echarts from "echarts";
 import { fetchDashboardData } from "@/lib/fetchDashboardData";
 import { useBackgroundRefresh } from "@/lib/useBackgroundRefresh";
+import { useLivePlantCurve } from "@/lib/useLivePlantCurve";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -65,6 +66,11 @@ interface PlantMeta {
 }
 
 const PLANT_METAS: Record<string, PlantMeta> = {
+  "1298491919450021639": {
+    displayId: "1298491919450021639", name: "Adnan home", guestSuffix: "", address: "Pakistan",
+    gps: "—", capacityKwp: 46.2, owner: "—", temp: "—", sunriseSunset: "—",
+    wind: "—", humidity: "—", trees: 0, co2Tons: 0, coalTons: 0,
+  },
   // 36 Chenab (Primary screenshot reference)
   "1298491919450873747": {
     displayId: "34200F",
@@ -619,6 +625,7 @@ export default function SolisClientDashboard({
   }, [selectedPlantId]);
 
   // Load Day Curve Data and Day Energy Totals
+  const {remember: rememberDayCurve, refresh: refreshLiveDayCurve} = useLivePlantCurve(selectedPlantId, currentDate, setDayCurveData);
   const loadDayCurve = useCallback(async () => {
     try {
       const ttl = currentDate === getPktDateStr() ? 45_000 : 600_000;
@@ -645,7 +652,7 @@ export default function SolisClientDashboard({
       if (curveRes.ok) {
         const cData = await curveRes.json();
         if (cData.success && cData.chartData && cData.chartData.timeLabels && cData.chartData.timeLabels.length > 0) {
-          setDayCurveData(cData.chartData);
+          rememberDayCurve(cData.chartData);
           return;
         }
       }
@@ -654,7 +661,7 @@ export default function SolisClientDashboard({
       console.error("Error loading day curves:", err);
       setDayCurveData(getFallbackDayCurve(currentDate));
     }
-  }, [selectedPlantId, currentDate, getFallbackDayCurve]);
+  }, [selectedPlantId, currentDate, getFallbackDayCurve, rememberDayCurve]);
 
   // Load Month Breakdown Data
   const loadMonthData = useCallback(async () => {
@@ -766,8 +773,8 @@ export default function SolisClientDashboard({
     if (viewingOverview) await loadTelemetry();
   }, [viewingOverview, loadTelemetry]);
   const refreshDay = useCallback(async () => {
-    if (viewingOverview && activeTab === "Day" && currentDate === getPktDateStr()) await loadDayCurve();
-  }, [viewingOverview, activeTab, currentDate, loadDayCurve]);
+    if (viewingOverview && activeTab === "Day" && currentDate === getPktDateStr()) await refreshLiveDayCurve(loadDayCurve);
+  }, [viewingOverview, activeTab, currentDate, loadDayCurve, refreshLiveDayCurve]);
   useBackgroundRefresh(refreshTelemetry, 15_000);
   useBackgroundRefresh(refreshDay, 60_000);
   const refreshPlantDetails = useCallback(async () => {

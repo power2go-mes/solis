@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchDashboardData } from "@/lib/fetchDashboardData";
 import { readChartResponse } from "@/lib/readChartResponse";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
@@ -23,6 +24,7 @@ interface InverterPhaseMetricChartProps {
   availableInverters?: { sn: string; label: string }[];
   plantName?: string;
   defaultInverterSn?: string;
+  sharedInverters?: string[];
   globalDateFrom?: string;
   globalDateTo?: string;
   globalGranularity?: "5min" | "hourly" | "daily";
@@ -44,6 +46,7 @@ export default function InverterPhaseMetricChart({
     { sn: "1053050258140015", label: "Menu Karachi INV2 (Slave)" },
   ],
   plantName = "Menu Karachi Office",
+  sharedInverters,
   defaultInverterSn = "1053050258180057",
   globalDateFrom,
   globalDateTo,
@@ -94,7 +97,8 @@ export default function InverterPhaseMetricChart({
     setActivePhases(prev => ({ ...prev, [phase]: !prev[phase] }));
   };
 
-  const fetchData = useCallback(async (background = false) => {
+  const requestScope = (sharedInverters?.includes(selectedInverter) ? [...sharedInverters].sort() : [selectedInverter]).join(",");
+  const fetchData = useCallback(async (background = false, force = false) => {
     const id = ++request.current;
     if (!background) setLoading(true);
     try {
@@ -103,9 +107,9 @@ export default function InverterPhaseMetricChart({
         dateFrom,
         dateTo,
         granularity,
-        sn: selectedInverter,
       });
-      const res = await fetch(`/api/bms/temperature-history?${params.toString()}`, { cache: "no-store" });
+      for (const sn of requestScope.split(",")) params.append("sn", sn);
+      const res = await fetchDashboardData(`/api/bms/temperature-history?${params.toString()}`, force ? 0 : 90_000);
       const json = await readChartResponse(res);
       if (!json.success) throw new Error(json.error || `Failed to fetch AC ${type}`);
       if (id === request.current) {
@@ -119,7 +123,7 @@ export default function InverterPhaseMetricChart({
     } finally {
       if (id === request.current) setLoading(false);
     }
-  }, [dateFrom, dateTo, granularity, selectedInverter, type]);
+  }, [dateFrom, dateTo, granularity, requestScope, type]);
 
   useEffect(() => {
     fetchData();
@@ -154,7 +158,7 @@ export default function InverterPhaseMetricChart({
           <span className="text-gray-400 text-xs">— {inverterLabel}</span>
         </div>
         <button
-          onClick={() => fetchData()}
+          onClick={() => fetchData(false, true)}
           disabled={loading}
           className="flex items-center gap-1 text-xs text-gray-400 hover:text-white px-2 py-1 rounded-md bg-gray-800 hover:bg-gray-700 transition"
         >

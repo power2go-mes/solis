@@ -52,6 +52,7 @@ function packColor(index: number) {
 const INVERTER_LABELS: Record<string, string> = Object.fromEntries(
   ALL_INVERTERS.map(({ sn, label }) => [sn, label])
 );
+const MENU_KARACHI_AC_INVERTERS = ["1053050258180057", "1053050258140015"];
 
 interface BatteryReportRecord {
   sn: string;
@@ -1068,6 +1069,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
       {/* 5b. Inverter AC Voltage Chart (L1 / L2 / L3) */}
       <InverterPhaseMetricChart
         type="voltage"
+        sharedInverters={selectedPlant === "Menu Karachi Office" ? MENU_KARACHI_AC_INVERTERS : undefined}
         availableInverters={availableInverters.length ? availableInverters : undefined}
         plantName={selectedPlant}
         defaultInverterSn={selectedInverter !== "All" ? selectedInverter : (availableInverters[0]?.sn || "1053050258180057")}
@@ -1080,6 +1082,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
       {/* 5c. Inverter AC Current Chart (L1 / L2 / L3) */}
       <InverterPhaseMetricChart
         type="current"
+        sharedInverters={selectedPlant === "Menu Karachi Office" ? MENU_KARACHI_AC_INVERTERS : undefined}
         availableInverters={availableInverters.length ? availableInverters : undefined}
         plantName={selectedPlant}
         defaultInverterSn={selectedInverter !== "All" ? selectedInverter : (availableInverters[0]?.sn || "1053050258180057")}

@@ -5,6 +5,7 @@ import Image from "next/image";
 import * as echarts from "echarts";
 import { fetchDashboardData } from "@/lib/fetchDashboardData";
 import { useBackgroundRefresh } from "@/lib/useBackgroundRefresh";
+import { useLivePlantCurve } from "@/lib/useLivePlantCurve";
 import {
   ChevronLeft,
   ChevronRight,
@@ -64,6 +65,12 @@ interface MobilePlantMeta {
 }
 
 const MOBILE_METAS: Record<string, MobilePlantMeta> = {
+  "1298491919450021639": {
+    displayId: "1298491919450021639", name: "Adnan home", address: "Pakistan",
+    capacityKwp: 46.2, temp: "—", defaultYieldKwh: 0, defaultConsumptionKwh: 0,
+    defaultDischargeKwh: 0, defaultChargeKwh: 0, defaultImportKwh: 0, defaultExportKwh: 0,
+    toConsumptionKwh: 0, toConsumptionPercent: 0, toGridKwh: 0, toGridPercent: 0,
+  },
   // P2G 50KW (Exact mobile reference plant from screenshots!)
   "1298491919450740581": {
     displayId: "3212F1",
@@ -241,7 +248,7 @@ export default function SolisMobilePlantDetail({
       displayId: "3212F1",
       name: plantsList.find((p) => p.id === selectedPlantId)?.name || "P2G 50KW",
       address: "Karachi, Pakistan",
-      capacityKwp: 32.0,
+      capacityKwp: plantsList.find((p) => p.id === selectedPlantId)?.capacityKwp || 32.0,
       temp: "21/29℃",
       defaultYieldKwh: 105.0,
       defaultConsumptionKwh: 77.5,
@@ -269,6 +276,7 @@ export default function SolisMobilePlantDetail({
   }, [selectedPlantId]);
 
   // Fetch the selected chart range and daily energy totals for the KPI cards.
+  const {remember: rememberDayCurve, refresh: refreshLiveDayCurve} = useLivePlantCurve(selectedPlantId, currentDate, setDayCurveData);
   const loadCurve = useCallback(async () => {
     try {
       const ttl = currentDate === getPktDateStr() ? 45_000 : 600_000;
@@ -297,7 +305,7 @@ export default function SolisMobilePlantDetail({
       if (curveRes?.ok) {
         const data = await curveRes.json();
         if (data.success && data.chartData) {
-          setDayCurveData(data.chartData);
+          rememberDayCurve(data.chartData);
         }
       } else if (granularity !== "Day") {
         setDayCurveData(null);
@@ -305,7 +313,7 @@ export default function SolisMobilePlantDetail({
     } catch (err) {
       console.error("Error loading mobile curves:", err);
     }
-  }, [selectedPlantId, currentDate, granularity]);
+  }, [selectedPlantId, currentDate, granularity, rememberDayCurve]);
 
   // Fetch plant details (inverters, batteries, alarms, plant info)
   const loadPlantDetails = useCallback(async (background = false) => {
@@ -340,8 +348,8 @@ export default function SolisMobilePlantDetail({
     if (viewingOverview) await loadTelemetry();
   }, [viewingOverview, loadTelemetry]);
   const refreshCurve = useCallback(async () => {
-    if (viewingOverview && granularity === "Day" && currentDate === getPktDateStr()) await loadCurve();
-  }, [viewingOverview, granularity, currentDate, loadCurve]);
+    if (viewingOverview && granularity === "Day" && currentDate === getPktDateStr()) await refreshLiveDayCurve(loadCurve);
+  }, [viewingOverview, granularity, currentDate, loadCurve, refreshLiveDayCurve]);
   useBackgroundRefresh(refreshTelemetry, 15_000);
   useBackgroundRefresh(refreshCurve, 60_000);
   const refreshPlantDetails = useCallback(async () => {

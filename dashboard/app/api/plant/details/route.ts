@@ -235,7 +235,12 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const stationId = searchParams.get("stationId") || "1298491919450797504";
-    const defaultMeta = PLANT_REGISTRY[stationId] || PLANT_REGISTRY["1298491919450797504"];
+    const defaultMeta = stationId === "1298491919450021639" ? {
+      name: "Adnan home", sno: stationId, address: "Pakistan", country: "Pakistan",
+      capacityKwp: 46.2, plantType: "Residential Plant", inverterCount: 1, batteryCount: 0,
+      inverterSn: "1053050256160016", inverterModel: "—", collectorSn: "—", collectorModel: "—",
+      batteryCapacityKwh: 0,
+    } : PLANT_REGISTRY[stationId] || PLANT_REGISTRY["1298491919450797504"];
 
     // Fetch live data directly from Supabase tables
     const [telemetry, alarmLogsResult, bmsTelemetry, inverterList] = await Promise.all([
@@ -297,7 +302,7 @@ export async function GET(request: NextRequest) {
       // Detailed SolisCloud Info Fields (Exact replication of Info tab screenshot)
       modulesCount: defaultMeta.modulesCount || 46,
       modulePowerW: defaultMeta.modulePowerW || 645,
-      batteryCapacityKwh: defaultMeta.batteryCapacityKwh || (stationId === "1298491919450797504" ? 100 : stationId === "1298491919450740581" ? 50 : 52),
+      batteryCapacityKwh: defaultMeta.batteryCapacityKwh ?? (defaultMeta.batteryCount === 0 ? 0 : stationId === "1298491919450797504" ? 100 : stationId === "1298491919450740581" ? 50 : 52),
       platformConnectDate: defaultMeta.platformConnectDate || "18/11/2026",
       gridConnectDate: defaultMeta.connectTimeStr || "19/11/2026",
       plantCreationTime: defaultMeta.plantCreationTime || "18/11/2026 16:01:24 (UTC +05:00)",
@@ -402,7 +407,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 3. COMPILE BATTERY STORAGE FROM SUPABASE BMS
-    const batteries = [
+    const batteries = defaultMeta.batteryCount === 0 ? [] : [
       {
         id: "bat-1",
         name: "High Voltage LiFePO4 Storage Unit",
@@ -535,7 +540,7 @@ export async function GET(request: NextRequest) {
         category: "Generation",
         deviceSn: inverters[0].sn,
       },
-      {
+      ...(batteries[0] ? [{
         id: "alert-2",
         title: "Battery Health Inspection",
         message: `BMS cell voltage delta is ${batteries[0].cellDeltaMv} mV (well within 20 mV optimal threshold). Battery SOH verified at ${batteries[0].sohPercent}%.`,
@@ -543,7 +548,7 @@ export async function GET(request: NextRequest) {
         timestamp: "Today 10:00 PKT",
         category: "Storage",
         deviceSn: batteries[0].sn,
-      },
+      }] : []),
       {
         id: "alert-3",
         title: "Collector Firmware Current",

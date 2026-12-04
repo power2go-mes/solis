@@ -2,6 +2,12 @@
 
 const https = require("https");
 const crypto = require("crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+for (const name of [".env.collector.local", ".env.local"]) {
+  const file = path.join(__dirname, name);
+  if (fs.existsSync(file)) process.loadEnvFile(file);
+}
 let Pool;
 try {
   ({ Pool } = require("pg"));
@@ -48,6 +54,26 @@ const ACCOUNTS = [
     ],
   },
 ];
+const adnanUsername = process.env.SOLIS_ADNAN_USERNAME;
+const adnanPassword = process.env.SOLIS_ADNAN_PASSWORD;
+if (Boolean(adnanUsername) !== Boolean(adnanPassword)) {
+  throw new Error("Set both SOLIS_ADNAN_USERNAME and SOLIS_ADNAN_PASSWORD.");
+}
+if (adnanUsername && adnanPassword) {
+  ACCOUNTS.push({
+    label: "ADNAN",
+    username: adnanUsername,
+    password: adnanPassword,
+    plants: [{
+      id: "1298491919450021639",
+      name: "Adnan home",
+      location: "Pakistan",
+      capacityKwp: 46.2,
+      hasBattery: false,
+      inverters: [{sn: "1053050256160016", id: "1308675217950224152"}],
+    }],
+  });
+}
 
 function md5Hex(v) {
   return crypto.createHash("md5").update(v, "utf8").digest("hex");
@@ -331,7 +357,7 @@ async function syncPlant(session, plant) {
 
   // 4. BMS Telemetry (/api/battery/detailList + inverter fallback)
   let bmsSaved = 0;
-  try {
+  if (plant.hasBattery !== false) try {
     const bmsRes = await session.post("/api/battery/detailList", {
       pageNo: 1,
       pageSize: 100,
@@ -481,31 +507,52 @@ async function syncPlant(session, plant) {
   console.log(`[${new Date().toLocaleTimeString()}] Synced ${plant.name}: PV ${d?.power ?? 0} kW, Curve ${curveSaved} pts, BMS ${bmsSaved}, InvCurve ${invCurveSaved}`);
 }
 
-async function runCycle() {
+async function runCycle(targetPlant) {
+  let failed = false;
   for (const account of ACCOUNTS) {
+    const plants = targetPlant ? account.plants.filter(plant => plant.id === targetPlant) : account.plants;
+    if (!plants.length) continue;
     const session = createSession(account);
     try {
       await session.login();
-      for (const plant of account.plants) {
+      for (const plant of plants) {
         try {
           await syncPlant(session, plant);
         } catch (err) {
+          failed = true;
           console.error(`[${account.label}] Error syncing ${plant.name}:`, err.message);
         }
       }
     } catch (err) {
+      failed = true;
       console.error(`[${account.label}] Account error:`, err.message);
     }
   }
   isFirstCycle = false;
+  return !failed;
 }
 
 async function main() {
   console.log("=================================================================");
   console.log("   POWER2GO NOC — STANDALONE ALL-PLANTS 5-MIN COLLECTOR");
   console.log("=================================================================");
-  await runCycle();
-  setInterval(runCycle, INTERVAL_MS);
+  const plantArg = process.argv.find(arg => arg.startsWith("--plant="));
+  const targetPlant = plantArg?.slice("--plant=".length);
+  if (plantArg && !ACCOUNTS.some(account => account.plants.some(plant => plant.id === targetPlant))) {
+    throw new Error("Plant is not configured in the collector.");
+  }
+  if (process.argv.includes("--once")) {
+    try {
+      if (!await runCycle(targetPlant)) process.exitCode = 1;
+    } finally {
+      await pool.end();
+    }
+    return;
+  }
+  while (true) {
+    await runCycle(targetPlant);
+    await new Promise(resolve => setTimeout(resolve, INTERVAL_MS));
+  }
 }
 
 main().catch((err) => {

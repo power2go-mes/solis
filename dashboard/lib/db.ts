@@ -141,6 +141,16 @@ export const AUTHORIZED_PLANTS: PlantInfo[] = [
     dataloggerSn: "36404A",
     hasDataInDb: true,
   },
+  {
+    id: "1298491919450021639",
+    name: "Adnan home",
+    location: "Pakistan",
+    capacityKwp: 46.2,
+    inverterCount: 1,
+    batteryInstalled: false,
+    dataloggerSn: "",
+    hasDataInDb: true,
+  },
 ];
 
 export async function getAuthorizedPlants(): Promise<PlantInfo[]> {
@@ -332,7 +342,8 @@ export interface ChartSeriesData {
 export async function getPlantPowerCurve(
   stationId: string,
   dateStr?: string,
-  includeEmptyBaseline = true
+  includeEmptyBaseline = true,
+  fromTime?: string
 ): Promise<PowerCurvePoint[]> {
   try {
     let targetDate = dateStr;
@@ -357,16 +368,23 @@ export async function getPlantPowerCurve(
               battery_power_kw, battery_state, battery_soc,
               solar_power_kw, grid_power_kw, load_power_kw,
               (to_jsonb(curve)->>'resolution_minutes')::int AS resolution_minutes,
-              (to_jsonb(curve)->>'sample_count')::int AS sample_count
+              (to_jsonb(curve)->>'sample_count')::int AS sample_count,
+              (SELECT NOT EXISTS (
+                 SELECT 1 FROM solis_battery_power_curve
+                 WHERE station_id = $1 AND curve_date = $2 AND load_power_kw <> 0
+               ) AND EXISTS (
+                 SELECT 1 FROM solis_battery_power_curve
+                 WHERE station_id = $1 AND curve_date = $2 AND solar_power_kw > 0
+               )) AS load_missing_for_day
        FROM solis_battery_power_curve AS curve
        WHERE station_id = $1 AND curve_date = $2
+         AND ($3::text IS NULL OR time_str >= $3)
        ORDER BY time_str ASC`,
-      [stationId, targetDate]
+      [stationId, targetDate, fromTime ?? null]
     );
 
     if (res.rows.length > 0) {
-      const missingLoadSeries = res.rows.every(row => !Number(row.load_power_kw))
-        && res.rows.some(row => Number(row.solar_power_kw) > 0);
+      const missingLoadSeries = res.rows[0].load_missing_for_day;
       const today = new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Karachi"}).format(new Date());
       const live = targetDate === today ? await getLatestTelemetry(stationId) : null;
       const measured = live?.raw_data?.totalLoadPower;
@@ -435,13 +453,14 @@ export async function getAggregatedChartData(
   range: "day" | "week" | "month" | "year" | "custom",
   dateStr?: string,
   startDate?: string,
-  endDate?: string
+  endDate?: string,
+  fromTime?: string
 ): Promise<ChartSeriesData> {
   const defaultTariffPurchase = 4.5;
   const defaultTariffFeedIn = 2.2;
 
   if (range === "day") {
-    const points = await getPlantPowerCurve(stationId, dateStr);
+    const points = await getPlantPowerCurve(stationId, dateStr, !fromTime, fromTime);
     const times: string[] = [];
     const pv: (number | null)[] = [];
     const grid: (number | null)[] = [];
@@ -1433,6 +1452,20 @@ export const ALL_SOLIS_OVERVIEW_PLANTS = [
     ownerContact: "najeebomar001@hotmail.com",
     installer: "Maxgreen Energy",
     installerContact: "--",
+    plantType: "Residential",
+    investmentType: "Self-owned",
+  },
+  {
+    id: "1298491919450021639",
+    name: "Adnan home",
+    address: "Pakistan",
+    defaultCapacity: 46.2,
+    inverterTotal: 1,
+    defaultStatus: "Online" as const,
+    owner: "—",
+    ownerContact: "—",
+    installer: "—",
+    installerContact: "—",
     plantType: "Residential",
     investmentType: "Self-owned",
   },

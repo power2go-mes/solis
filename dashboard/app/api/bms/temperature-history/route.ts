@@ -16,7 +16,35 @@ function localCurveStamp(date: string, value: unknown): string | null {
   return `${date} ${match[2]}:${match[3] ?? "00"}`;
 }
 
-async function getPhaseLoadSamples(inverter: string, date: string) {
+async function readInverterCurves(
+  inverters: string[], from: string, to: string, type: "phase" | "bypass"
+) {
+  const grouped = new Map<string, Record<string, unknown>[]>();
+  if (!inverters.length) return grouped;
+  const phase = type === "phase";
+  try {
+    const { rows } = await pool.query(
+      `SELECT inverter_sn, curve_date::text AS day, time_str,
+              ${phase ? "u_ac1, u_ac2, u_ac3, i_ac1, i_ac2, i_ac3" : "bypass_load_kw"}
+       FROM solis_inverter_day_curve
+       WHERE inverter_sn = ANY($1::text[]) AND curve_date BETWEEN $2::date AND $3::date
+         AND ${phase ? "(u_ac1 IS NOT NULL OR i_ac1 IS NOT NULL)" : "bypass_load_kw IS NOT NULL"}
+       ORDER BY inverter_sn, curve_date, time_str`,
+      [inverters, from, to]
+    );
+    for (const row of rows) {
+      const key = row.inverter_sn + ":" + row.day;
+      const points = grouped.get(key);
+      if (points) points.push(row);
+      else grouped.set(key, [row]);
+    }
+  } catch (error) {
+    console.warn("Stored inverter curve lookup failed:", error instanceof Error ? error.message : String(error));
+  }
+  return grouped;
+}
+
+async function getPhaseLoadSamples(inverter: string, date: string, rows: Record<string, unknown>[] = []) {
   // Map of stamp -> { u1, u2, u3, i1, i2, i3, l1, l2, l3 }
   const samples = new Map<string, {
     u1: number; u2: number; u3: number;
@@ -24,34 +52,21 @@ async function getPhaseLoadSamples(inverter: string, date: string) {
     l1: number; l2: number; l3: number;
   }>();
 
-  // 1. Try reading from Supabase solis_inverter_day_curve first
-  try {
-    const dbRes = await pool.query(
-      `SELECT time_str, u_ac1, u_ac2, u_ac3, i_ac1, i_ac2, i_ac3
-       FROM solis_inverter_day_curve
-       WHERE inverter_sn = $1 AND curve_date = $2::date
-         AND (u_ac1 IS NOT NULL OR i_ac1 IS NOT NULL)
-       ORDER BY time_str`,
-      [inverter, date]
-    );
-    for (const row of dbRes.rows) {
-      const stamp = localCurveStamp(date, row.time_str);
-      if (!stamp) continue;
-      const u1 = Math.round(Number(row.u_ac1 || 0) * 10) / 10;
-      const i1 = Math.round(Number(row.i_ac1 || 0) * 100) / 100;
-      const u2 = Math.round(Number(row.u_ac2 || 0) * 10) / 10;
-      const i2 = Math.round(Number(row.i_ac2 || 0) * 100) / 100;
-      const u3 = Math.round(Number(row.u_ac3 || 0) * 10) / 10;
-      const i3 = Math.round(Number(row.i_ac3 || 0) * 100) / 100;
-      const pL1 = Math.round((u1 * i1 / 1000) * 100) / 100;
-      const pL2 = Math.round((u2 * i2 / 1000) * 100) / 100;
-      const pL3 = Math.round((u3 * i3 / 1000) * 100) / 100;
-      samples.set(stamp, { u1, u2, u3, i1, i2, i3, l1: pL1, l2: pL2, l3: pL3 });
-    }
-    if (samples.size > 0) return samples;
-  } catch (dbErr: any) {
-    console.warn("DB phase curve lookup skipped:", dbErr.message);
+  for (const row of rows) {
+    const stamp = localCurveStamp(date, row.time_str);
+    if (!stamp) continue;
+    const u1 = Math.round(Number(row.u_ac1 || 0) * 10) / 10;
+    const i1 = Math.round(Number(row.i_ac1 || 0) * 100) / 100;
+    const u2 = Math.round(Number(row.u_ac2 || 0) * 10) / 10;
+    const i2 = Math.round(Number(row.i_ac2 || 0) * 100) / 100;
+    const u3 = Math.round(Number(row.u_ac3 || 0) * 10) / 10;
+    const i3 = Math.round(Number(row.i_ac3 || 0) * 100) / 100;
+    const pL1 = Math.round((u1 * i1 / 1000) * 100) / 100;
+    const pL2 = Math.round((u2 * i2 / 1000) * 100) / 100;
+    const pL3 = Math.round((u3 * i3 / 1000) * 100) / 100;
+    samples.set(stamp, { u1, u2, u3, i1, i2, i3, l1: pL1, l2: pL2, l3: pL3 });
   }
+  if (samples.size > 0) return samples;
 
   // 2. Fallback to live SolisCloud API if DB has no rows
   const curve = await fetchInverterDayCurve(inverter, date).catch(error => {
@@ -86,28 +101,15 @@ async function getPhaseLoadSamples(inverter: string, date: string) {
   return samples;
 }
 
-async function getBypassSamples(inverter: string, date: string) {
+async function getBypassSamples(inverter: string, date: string, rows: Record<string, unknown>[] = []) {
   const samples = new Map<string, number>();
 
-  // 1. Try reading from Supabase solis_inverter_day_curve first
-  try {
-    const dbRes = await pool.query(
-      `SELECT time_str, bypass_load_kw
-       FROM solis_inverter_day_curve
-       WHERE inverter_sn = $1 AND curve_date = $2::date
-         AND bypass_load_kw IS NOT NULL
-       ORDER BY time_str`,
-      [inverter, date]
-    );
-    for (const row of dbRes.rows) {
-      const stamp = localCurveStamp(date, row.time_str);
-      if (!stamp) continue;
-      samples.set(stamp, Number(row.bypass_load_kw));
-    }
-    if (samples.size > 0) return samples;
-  } catch (dbErr: any) {
-    console.warn("DB bypass load lookup skipped:", dbErr.message);
+  for (const row of rows) {
+    const stamp = localCurveStamp(date, row.time_str);
+    if (!stamp) continue;
+    samples.set(stamp, Number(row.bypass_load_kw));
   }
+  if (samples.size > 0) return samples;
 
   // 2. Fallback to live SolisCloud API if DB has no rows
   const curve = await fetchInverterDayCurve(inverter, date).catch(error => {
@@ -208,6 +210,7 @@ export async function GET(request: NextRequest) {
         }
         const ids = [...new Set(inverterScope.filter(Boolean))];
         const targetInverters = ids.length ? ids : MENU_KARACHI_INVERTERS;
+        const storedCurves = await readInverterCurves(targetInverters, dateFrom, dateTo, "phase");
         const readings: {
           local_time: string;
           device_id: string;
@@ -225,7 +228,7 @@ export async function GET(request: NextRequest) {
         for (let day = first; day <= last; day += 86400000) {
           const date = new Date(day).toISOString().slice(0, 10);
           for (const id of targetInverters) {
-            const samples = await getPhaseLoadSamples(id, date);
+            const samples = await getPhaseLoadSamples(id, date, storedCurves.get(id + ":" + date));
             for (const [stamp, p] of samples) {
               readings.push({
                 local_time: stamp,
@@ -330,11 +333,13 @@ export async function GET(request: NextRequest) {
         if (!ids.length) return NextResponse.json({ success: true, data: [] });
         const readings: { local_time: string; device_id: string; kw: number; estimated?: boolean }[] = [];
         const unavailableInverters = new Set<string>();
+        const bypassInverters = inverterLoad ? ids : ids.includes(MENU_KARACHI_STATION) ? MENU_KARACHI_INVERTERS : [];
+        const storedCurves = await readInverterCurves(bypassInverters, dateFrom, dateTo, "bypass");
         for (let day = first; day <= last; day += 86400000) {
           const date = new Date(day).toISOString().slice(0, 10);
           for (const id of ids) {
             if (inverterLoad) {
-              const samples = await getBypassSamples(id, date);
+              const samples = await getBypassSamples(id, date, storedCurves.get(id + ":" + date));
               for (const [stamp, kw] of samples) {
                 readings.push({ local_time: stamp, device_id: id, kw });
               }
@@ -395,7 +400,7 @@ export async function GET(request: NextRequest) {
               // SolisCloud requests share the same login session.
               for (const inverter of MENU_KARACHI_INVERTERS) {
                 const buckets = new Map<number, { sum: number; count: number }>();
-                for (const [stamp, kw] of await getBypassSamples(inverter, date)) {
+                for (const [stamp, kw] of await getBypassSamples(inverter, date, storedCurves.get(inverter + ":" + date))) {
                   const index = slot(stamp.slice(11, 16));
                   const bucket = buckets.get(index) ?? { sum: 0, count: 0 };
                   bucket.sum += kw;

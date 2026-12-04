@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchDashboardData } from "@/lib/fetchDashboardData";
 import { readChartResponse } from "@/lib/readChartResponse";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
@@ -88,7 +89,7 @@ export default function InverterAcParamsChart({
     setActiveParams(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const fetchData = useCallback(async (background = false) => {
+  const fetchData = useCallback(async (background = false, force = false) => {
     const id = ++request.current;
     if (!background) setLoading(true);
     try {
@@ -99,7 +100,7 @@ export default function InverterAcParamsChart({
         granularity,
         sn: selectedInverter,
       });
-      const res = await fetch(`/api/bms/temperature-history?${params.toString()}`, { cache: "no-store" });
+      const res = await fetchDashboardData(`/api/bms/temperature-history?${params.toString()}`, force ? 0 : 90_000);
       const json = await readChartResponse(res);
       if (!json.success) throw new Error(json.error || "Failed to fetch AC parameters");
       if (id === request.current) {
@@ -147,7 +148,7 @@ export default function InverterAcParamsChart({
           <span className="text-gray-400 text-xs">— {inverterLabel}</span>
         </div>
         <button
-          onClick={() => fetchData()}
+          onClick={() => fetchData(false, true)}
           disabled={loading}
           className="flex items-center gap-1 text-xs text-gray-400 hover:text-white px-2 py-1 rounded-md bg-gray-800 hover:bg-gray-700 transition"
         >

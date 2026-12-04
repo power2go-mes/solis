@@ -17,13 +17,20 @@ export async function GET(request: NextRequest) {
     const dateStr = searchParams.get("date") || undefined;
     const startDate = searchParams.get("startDate") || undefined;
     const endDate = searchParams.get("endDate") || undefined;
+    const fromTime = searchParams.get("fromTime") ?? undefined;
+    const today = new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Karachi"}).format(new Date());
+    if (fromTime !== undefined && (range !== "day" || dateStr !== today ||
+        !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(fromTime))) {
+      return NextResponse.json({success: false, error: "Invalid live curve cursor."}, {status: 400});
+    }
 
     const chartData = await getAggregatedChartData(
       stationId,
       range,
       dateStr,
       startDate,
-      endDate
+      endDate,
+      fromTime
     );
 
     return NextResponse.json(
