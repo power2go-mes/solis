@@ -86,6 +86,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
   const [selectedPlant, setSelectedPlant] = useState<string>("All");
   const [selectedInverter, setSelectedInverter] = useState<string>("All");
   const [selectedSn, setSelectedSn] = useState<string>("All");
+  const [plantDirectory, setPlantDirectory] = useState<{id: string; name: string; batteryInstalled?: boolean}[]>([]);
   const [globalFrom, setGlobalFrom] = useState(() => {
     return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
   });
@@ -105,7 +106,9 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
   const [batteryRows, setBatteryRows] = useState<BatteryReportRecord[]>([]);
   const [curveData, setCurveData] = useState<any[]>([]);
   const comparing = isSingleDay && selectedSn === "All" && (selectedPlant !== "All" || selectedInverter !== "All");
-  const station = batteryRows.find(row => row.plantName === selectedPlant)?.stationId || "";
+  const selectedPlantInfo = plantDirectory.find(plant => plant.name === selectedPlant);
+  const station = selectedPlantInfo?.id || batteryRows.find(row => row.plantName === selectedPlant)?.stationId || "";
+  const batterylessPlant = selectedPlantInfo?.batteryInstalled === false && !batteryRows.some(row => row.stationId === selectedPlantInfo.id);
   const scope = new URLSearchParams();
   if (comparing && station) scope.set("compareStation", station);
   if (comparing && selectedInverter !== "All") scope.set("compareInverter", selectedInverter);
@@ -241,7 +244,6 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
     };
   }, [selectedSn, selectedInverter, selectedPlant, station]);
 
-  const [plantDirectory, setPlantDirectory] = useState<{id: string; name: string}[]>([]);
 
   // Distinct plants list
   const uniquePlants = useMemo(() => {
@@ -289,8 +291,11 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
       const label = INVERTER_LABELS[r.inverterSn] || r.inverterSn;
       invertersMap.set(r.inverterSn, { sn: r.inverterSn, label, plantName: r.plantName });
     });
+    if (selectedPlantInfo?.id === "1298491919450021639") {
+      invertersMap.set("1053050256160016", {sn: "1053050256160016", label: "Adnan home INV1", plantName: selectedPlantInfo.name});
+    }
     return Array.from(invertersMap.values()).sort((a, b) => a.label.localeCompare(b.label));
-  }, [batteryRows, selectedPlant]);
+  }, [batteryRows, selectedPlant, selectedPlantInfo]);
 
   // Available battery packs (filtered by plant & inverter)
   const availableBatteryPacks = useMemo(() => {
@@ -846,7 +851,11 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
       </div>
 
       {/* 3. Single-Day Battery Profile vs Multi-Day SOC/Charge/Discharge Profile */}
-      {globalFrom === globalTo ? (
+      {batterylessPlant ? (
+        <p className="rounded-xl border border-gray-100 bg-white p-4 text-sm text-slate-600">
+          No battery packs are installed at {selectedPlant}.
+        </p>
+      ) : globalFrom === globalTo ? (
       <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-2xs space-y-4">
         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
           <div>

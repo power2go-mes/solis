@@ -21,6 +21,7 @@ const AUTHORIZED_PLANTS: PlantOption[] = [
   { id: "1298491919450851319", name: "P2G 20kw", capacityKwp: 18.0, location: "Karachi, Pakistan" },
   { id: "1298491919450734544", name: "P2G 15KW", capacityKwp: 20.0, location: "Karachi, Pakistan" },
   { id: "1298491919451011621", name: "Najeeb omar", capacityKwp: 12.0, location: "Karachi, Pakistan" },
+  { id: "1298491919450021639", name: "Adnan home", capacityKwp: 46.2, location: "Pakistan" },
 ];
 
 export default function SolisSettingsPage() {

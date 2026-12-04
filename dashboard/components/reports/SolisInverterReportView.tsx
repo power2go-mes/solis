@@ -23,10 +23,10 @@ interface InverterReportRecord {
   model: string;
   ratedPowerKw: number;
   dailyYieldKwh: number;
-  pv1Voltage: number;
-  pv2Voltage: number;
-  temperatureC: number;
-  efficiencyPct: number;
+  pv1Voltage: number | null;
+  pv2Voltage: number | null;
+  temperatureC: number | null;
+  efficiencyPct: number | null;
   status: "Normal" | "Warning" | "Alarm";
 }
 
@@ -187,14 +187,14 @@ export default function SolisInverterReportView({ onSelectInverter }: SolisInver
     const totalYield = filteredInverters.reduce((acc, inv) => acc + inv.dailyYieldKwh, 0);
     const maxPower = Math.max(...filteredInverters.map((inv) => inv.ratedPowerKw), 50);
     const avgTemp = (
-      filteredInverters.reduce((acc, inv) => acc + inv.temperatureC, 0) /
-      Math.max(filteredInverters.length, 1)
+      filteredInverters.reduce((acc, inv) => acc + (inv.temperatureC ?? 0), 0) /
+      Math.max(filteredInverters.filter(inv => inv.temperatureC != null).length, 1)
     ).toFixed(1);
 
     return {
       activeYield: `${Math.round(totalYield)}`,
       maxAcPower: `${Math.round(maxPower)}`,
-      avgEfficiency: "98.2%",
+      avgEfficiency: filteredInverters.some(inv => inv.efficiencyPct != null) ? `${(filteredInverters.reduce((total, inv) => total + (inv.efficiencyPct ?? 0), 0) / filteredInverters.filter(inv => inv.efficiencyPct != null).length).toFixed(1)}%` : "—",
       peakThermal: `${avgTemp}°C`,
     };
   }, [filteredInverters]);
@@ -331,7 +331,7 @@ export default function SolisInverterReportView({ onSelectInverter }: SolisInver
       "PV1 Voltage (V)": r.pv1Voltage,
       "PV2 Voltage (V)": r.pv2Voltage,
       "Internal Temp (°C)": r.temperatureC,
-      "Efficiency (%)": `${r.efficiencyPct}%`,
+      "Efficiency (%)": r.efficiencyPct == null ? "—" : `${r.efficiencyPct}%`,
       "Status": r.status,
     }));
 
@@ -595,11 +595,11 @@ export default function SolisInverterReportView({ onSelectInverter }: SolisInver
                       ? `${(row.dailyYieldKwh / 1000).toFixed(2)} MWh`
                       : `${Math.round(row.dailyYieldKwh)} kWh`}
                   </td>
-                  <td className="py-3.5 px-3 text-slate-600">{row.pv1Voltage} V</td>
-                  <td className="py-3.5 px-3 text-slate-600">{row.pv2Voltage} V</td>
-                  <td className="py-3.5 px-3 text-slate-600">{row.temperatureC}°C</td>
+                  <td className="py-3.5 px-3 text-slate-600">{row.pv1Voltage == null ? "—" : `${row.pv1Voltage} V`}</td>
+                  <td className="py-3.5 px-3 text-slate-600">{row.pv2Voltage == null ? "—" : `${row.pv2Voltage} V`}</td>
+                  <td className="py-3.5 px-3 text-slate-600">{row.temperatureC == null ? "—" : `${row.temperatureC}°C`}</td>
                   <td className="py-3.5 px-3 font-semibold text-emerald-600">
-                    {row.efficiencyPct}%
+                    {row.efficiencyPct == null ? "—" : `${row.efficiencyPct}%`}
                   </td>
                   <td className="py-3.5 px-3">
                     <span

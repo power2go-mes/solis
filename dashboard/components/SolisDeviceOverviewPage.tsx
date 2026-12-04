@@ -97,6 +97,11 @@ type DeviceCategoryTab =
 // Exact inverters from SolisCloud reference UI (media_1795195322999_3fbd10a1.jpg)
 const INITIAL_INVERTERS: DeviceInverterItem[] = [
   {
+    status: "Online", name: "Inverter", sn: "1053050256160016", ratedPowerKw: 50,
+    powerKw: 0, dailyYieldKwh: 0, totalYieldMwh: 0, plantName: "Adnan home",
+    plantId: "1298491919450021639", warrantyExpiry: "—", updateTime: "—", commissioningDate: "—",
+  },
+  {
     status: "Online",
     name: "Inverter",
     sn: "1053050259280019",

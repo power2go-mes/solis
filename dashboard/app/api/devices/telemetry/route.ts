@@ -10,11 +10,20 @@ export async function GET(request: NextRequest) {
   try {
     const [inverters, batteries] = await Promise.all([
       pool.query(`
+        WITH readings AS (
         SELECT DISTINCT ON (inverter_sn) inverter_sn AS sn,
                inverter_pac_output_kw::float AS "powerKw", recorded_at AS "recordedAt"
         FROM solis_telemetry
         WHERE inverter_sn = ANY($1::text[])
         ORDER BY inverter_sn, recorded_at DESC
+        )
+        SELECT * FROM readings
+        UNION ALL
+        SELECT '1053050256160016', solar_power_kw::float, updated_at
+        FROM solis_telemetry_latest
+        WHERE station_id = '1298491919450021639'
+          AND '1053050256160016' = ANY($1::text[])
+          AND NOT EXISTS (SELECT 1 FROM readings WHERE sn = '1053050256160016')
       `, [serials]),
       pool.query(`
         SELECT DISTINCT ON (battery_sn) battery_sn AS sn, bms_power_kw::float AS "powerKw",

@@ -200,10 +200,10 @@ export interface InverterPdfRow {
   model: string;
   ratedPowerKw: number;
   yieldKwh: number;
-  pv1Voltage: number;
-  pv2Voltage: number;
-  temperatureC: number;
-  efficiencyPct: number;
+  pv1Voltage: number | null;
+  pv2Voltage: number | null;
+  temperatureC: number | null;
+  efficiencyPct: number | null;
   status: string;
 }
 
@@ -273,10 +273,10 @@ export function exportInverterReportToPdf({
     period === "Month" || period === "Year"
       ? `${(r.yieldKwh / 1000).toFixed(2)} MWh`
       : `${Math.round(r.yieldKwh)} kWh`,
-    `${r.pv1Voltage} V`,
-    `${r.pv2Voltage} V`,
-    `${r.temperatureC}°C`,
-    `${r.efficiencyPct}%`,
+    r.pv1Voltage == null ? "—" : `${r.pv1Voltage} V`,
+    r.pv2Voltage == null ? "—" : `${r.pv2Voltage} V`,
+    r.temperatureC == null ? "—" : `${r.temperatureC}°C`,
+    r.efficiencyPct == null ? "—" : `${r.efficiencyPct}%`,
     r.status,
   ]);
 

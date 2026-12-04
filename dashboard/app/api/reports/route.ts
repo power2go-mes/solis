@@ -140,7 +140,7 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      const [invRows, curveResult] = await Promise.all([
+      const [invRows, curveResult, adnan] = await Promise.all([
         pool.query(`
           SELECT 
             t.inverter_sn,
@@ -217,10 +217,18 @@ export async function GET(request: NextRequest) {
               WHERE energy_date >= $1::date AND energy_date <= $2::date ${invStationFilter}
               GROUP BY energy_date
               ORDER BY energy_date
-            `, [fromDate, toDate])
+        `, [fromDate, toDate]),
+        (!deviceSn || deviceSn === "All" || deviceSn === "1053050256160016") ? pool.query(`
+          SELECT l.station_name, l.raw_data->>'inverterPower' AS rated_kw,
+            (SELECT SUM(solar_pv_kwh) FROM solis_daily_energy
+              WHERE station_id = l.station_id AND energy_date BETWEEN $1::date AND $2::date) AS yield_kwh,
+            (SELECT AVG(inverter_temp_c) FROM solis_inverter_day_curve
+              WHERE inverter_sn = '1053050256160016' AND curve_date BETWEEN $1::date AND $2::date) AS temperature_c
+          FROM solis_telemetry_latest l WHERE l.station_id = '1298491919450021639'
+        `, [fromDate, toDate]) : Promise.resolve({rows: []})
       ]);
 
-      const rows = invRows.rows.map((r, idx) => {
+      const rows = invRows.rows.filter(r => r.inverter_sn !== "1053050256160016").map((r, idx) => {
         // Daily yield from daily_energy proportional share or standard
         const multiplier = period === "year" ? 365 : period === "month" ? 30 : 1;
         const baseYield = (r.inverter_sn.includes("50") ? 105 : 55) * (multiplier * (0.85 + (idx % 3) * 0.1));
@@ -238,13 +246,21 @@ export async function GET(request: NextRequest) {
         };
       });
 
+      const adnanRow = adnan.rows[0];
       return NextResponse.json({
         success: true,
         period,
         date,
         fromDate,
         toDate,
-        rows,
+        rows: adnanRow ? [...rows, {
+          sn: "1053050256160016", plantName: adnanRow.station_name, model: "—",
+          ratedPowerKw: Number(adnanRow.rated_kw) || 50,
+          yieldKwh: Number(adnanRow.yield_kwh ?? 0),
+          pv1Voltage: null, pv2Voltage: null, efficiencyPct: null,
+          tempC: adnanRow.temperature_c == null ? null : Number(Number(adnanRow.temperature_c).toFixed(1)),
+          status: "—",
+        }] : rows,
         curve: curveResult.rows,
       });
     }
