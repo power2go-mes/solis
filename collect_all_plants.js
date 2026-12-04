@@ -69,7 +69,7 @@ if (adnanUsername && adnanPassword) {
       name: "Adnan home",
       location: "Pakistan",
       capacityKwp: 46.2,
-      hasBattery: false,
+      readBatteryFromInverter: true,
       inverters: [{sn: "1053050256160016", id: "1308675217950224152"}],
     }],
   });
@@ -186,6 +186,66 @@ function createSession(account) {
   return { post, login };
 }
 
+async function saveInverterBatteries(session, plant) {
+  const numberOrNull = (value) =>
+    value != null && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
+  let saved = 0;
+  for (const { sn } of plant.inverters) {
+    const response = await session.post("/api/inverter/detail", { sn });
+    const detail = response.json?.data;
+    const at = numberOrNull(detail?.dataTimestamp);
+    if (!at || !Array.isArray(detail?.batteryList) || !detail.batteryList.length) {
+      throw new Error(`SolisCloud returned no timestamped battery readings (HTTP ${response.status})`);
+    }
+    for (const battery of detail.batteryList) {
+      if (!battery.batterySn) continue;
+      const powerW = numberOrNull(battery.batteryPowerBms);
+      const minV = numberOrNull(battery.bmsMinU);
+      const maxV = numberOrNull(battery.bmsMaxU);
+      const result = await pool.query(
+        `INSERT INTO solis_bms_telemetry (
+           station_id, inverter_sn, battery_sn, recorded_at,
+           soc_percent, soh_percent, battery_voltage, battery_current, bms_power_kw,
+           min_cell_voltage, max_cell_voltage, cell_voltage_delta_mv,
+           min_cell_location, max_cell_location, avg_temp_c, min_temp_c, max_temp_c,
+           min_temp_location, max_temp_location, loop_cycles, battery_type, raw
+         )
+         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+                $13, $14, $15, $16, $17, $18, $19, $20, $21, $22
+         WHERE NOT EXISTS (
+           SELECT 1 FROM solis_bms_telemetry
+           WHERE station_id = $1 AND inverter_sn = $2 AND battery_sn = $3 AND recorded_at = $4
+         )`,
+        [
+          plant.id, sn, battery.batterySn, new Date(at),
+          numberOrNull(battery.batteryCapacitySoc), numberOrNull(battery.batteryHealthSoh),
+          numberOrNull(battery.storageBatteryVoltage ?? battery.batteryVoltage),
+          numberOrNull(battery.bstteryCurrent ?? battery.storageBatteryCurrent),
+          powerW == null ? null : powerW / 1000,
+          minV, maxV, minV == null || maxV == null ? null : Math.round(Math.abs(maxV - minV) * 1000),
+          battery.bmsMinuLocStr ?? null, battery.bmsMaxuLocStr ?? null,
+          numberOrNull(battery.bmsTemp), numberOrNull(battery.bmsMinTemp), numberOrNull(battery.bmsMaxTemp),
+          battery.bmsMintempLocStr ?? null, battery.bmsMaxtempLocStr ?? null,
+          numberOrNull(battery.bmsLoopNum), battery.batteryTypeName ?? null, JSON.stringify(battery),
+        ]
+      );
+      saved += result.rowCount;
+    }
+  }
+  return saved;
+}
+
+function curveBatch(points) {
+  const rows = [...points.values()];
+  const width = rows[0].length;
+  return {
+    placeholders: rows.map((row, index) =>
+      `(${row.map((_, column) => `$${index * width + column + 1}`).join(", ")})`
+    ).join(", "),
+    values: rows.flat(),
+  };
+}
+
 async function syncPlant(session, plant) {
   const today = getTodayPkt();
 
@@ -263,6 +323,7 @@ async function syncPlant(session, plant) {
               : [];
       const soc = cd.batteryCapacitySocList || [];
 
+      const points = new Map();
       for (let i = 0; i < cd.time.length; i++) {
         let epoch = Number(cd.time[i]);
         if (epoch > 1000000000000) epoch = Math.floor(epoch / 1000);
@@ -274,13 +335,17 @@ async function syncPlant(session, plant) {
         const ldW = load[i] != null ? Number(load[i]) : Math.max(0, solW - grdW - batW);
         const batState = batW > 50 ? "Charging" : batW < -50 ? "Discharging" : "Idle";
 
-        await pool.query(
+        points.set(t, [plant.id, targetDate, epoch, t, batW, batW / 1000, batState, Number(soc[i] ?? 0), solW, solW / 1000, grdW, grdW / 1000, ldW, ldW / 1000]);
+      }
+      if (points.size) {
+        const batch = curveBatch(points);
+        const result = await pool.query(
           `INSERT INTO solis_battery_power_curve
             (station_id, curve_date, timestamp_epoch, time_str,
              battery_power_w, battery_power_kw, battery_state,
              battery_soc, solar_power_w, solar_power_kw,
              grid_power_w, grid_power_kw, load_power_w, load_power_kw)
-           VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+           VALUES ${batch.placeholders}
            ON CONFLICT (station_id, curve_date, time_str) DO UPDATE SET
              timestamp_epoch = EXCLUDED.timestamp_epoch,
              battery_power_w = EXCLUDED.battery_power_w,
@@ -306,9 +371,9 @@ async function syncPlant(session, plant) {
              EXCLUDED.load_power_w,
              EXCLUDED.battery_soc
            )`,
-          [plant.id, targetDate, epoch, t, batW, batW / 1000, batState, Number(soc[i] ?? 0), solW, solW / 1000, grdW, grdW / 1000, ldW, ldW / 1000]
+          batch.values
         );
-        curveSaved++;
+        curveSaved += result.rowCount;
       }
     }
   }
@@ -357,7 +422,9 @@ async function syncPlant(session, plant) {
 
   // 4. BMS Telemetry (/api/battery/detailList + inverter fallback)
   let bmsSaved = 0;
-  if (plant.hasBattery !== false) try {
+  if (plant.readBatteryFromInverter) {
+    bmsSaved = await saveInverterBatteries(session, plant);
+  } else if (plant.hasBattery !== false) try {
     const bmsRes = await session.post("/api/battery/detailList", {
       pageNo: 1,
       pageSize: 100,
@@ -431,6 +498,7 @@ async function syncPlant(session, plant) {
         timeZone: TIME_ZONE,
       });
       const invRows = Array.isArray(invDayRes.json?.data) ? invDayRes.json.data : [];
+      const points = new Map();
       for (const r of invRows) {
         let t = r.timeStr || r.dataTimestampStr || "";
         if (!t && r.dataTimestamp) {
@@ -438,13 +506,34 @@ async function syncPlant(session, plant) {
         }
         if (t.length === 5) t += ":00";
         if (!t) continue;
-        await pool.query(
+        points.set(t, [
+          inv.sn,
+          today,
+          t,
+          Number(r.pac ?? 0) / 1000,
+          Number(r.batteryPower ?? 0) / 1000,
+          Number(r.batteryCapacitySoc ?? 0),
+          Number(r.batteryVoltage ?? 0),
+          Number(r.inverterTemperature ?? 0),
+          Number(r.eToday ?? 0),
+          r.bypassLoadPower != null ? Number(r.bypassLoadPower) / 1000 : null,
+          r.uAc1 != null ? Number(r.uAc1) : null,
+          r.uAc2 != null ? Number(r.uAc2) : null,
+          r.uAc3 != null ? Number(r.uAc3) : null,
+          r.iAc1 != null ? Number(r.iAc1) : null,
+          r.iAc2 != null ? Number(r.iAc2) : null,
+          r.iAc3 != null ? Number(r.iAc3) : null,
+        ]);
+      }
+      if (points.size) {
+        const batch = curveBatch(points);
+        const result = await pool.query(
           `INSERT INTO solis_inverter_day_curve (
              inverter_sn, curve_date, time_str, pac_kw,
              battery_power_kw, battery_soc, battery_voltage,
              inverter_temp_c, e_today,
              bypass_load_kw, u_ac1, u_ac2, u_ac3, i_ac1, i_ac2, i_ac3
-           ) VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+           ) VALUES ${batch.placeholders}
            ON CONFLICT (inverter_sn, curve_date, time_str) DO UPDATE SET
              pac_kw = EXCLUDED.pac_kw,
              battery_power_kw = EXCLUDED.battery_power_kw,
@@ -478,26 +567,9 @@ async function syncPlant(session, plant) {
              EXCLUDED.u_ac1,
              EXCLUDED.i_ac1
            )`,
-          [
-            inv.sn,
-            today,
-            t,
-            Number(r.pac ?? 0) / 1000,
-            Number(r.batteryPower ?? 0) / 1000,
-            Number(r.batteryCapacitySoc ?? 0),
-            Number(r.batteryVoltage ?? 0),
-            Number(r.inverterTemperature ?? 0),
-            Number(r.eToday ?? 0),
-            r.bypassLoadPower != null ? Number(r.bypassLoadPower) / 1000 : null,
-            r.uAc1 != null ? Number(r.uAc1) : null,
-            r.uAc2 != null ? Number(r.uAc2) : null,
-            r.uAc3 != null ? Number(r.uAc3) : null,
-            r.iAc1 != null ? Number(r.iAc1) : null,
-            r.iAc2 != null ? Number(r.iAc2) : null,
-            r.iAc3 != null ? Number(r.iAc3) : null,
-          ]
+          batch.values
         );
-        invCurveSaved++;
+        invCurveSaved += result.rowCount;
       }
     }
   } catch (e) {

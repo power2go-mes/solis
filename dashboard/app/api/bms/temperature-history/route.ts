@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPlantPowerCurve, pool } from "@/lib/db";
-import { directionJoin, packPower } from "@/lib/batteryReportPower";
+import { directionJoin, inverterDirections, packPower } from "@/lib/batteryReportPower";
 import { fetchInverterDayCurve, fetchPlantDayCurve } from "@/lib/inverterCurveFetcher";
 
 export const dynamic = "force-dynamic";
@@ -155,7 +155,7 @@ export async function GET(request: NextRequest) {
           : "slot";
 
       const result = await pool.query(
-        `WITH packs AS (
+        `WITH ${inverterDirections("$2")}, packs AS (
            SELECT date_bin(interval '5 minutes', b.recorded_at AT TIME ZONE 'Asia/Karachi',
                            timestamp '2000-01-01') AS slot,
                   AVG(b.soc_percent) AS soc, AVG(${packPower}) AS kw

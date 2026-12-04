@@ -490,19 +490,20 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         const label = `${INVERTER_LABELS[inverter] || inverter} · ${pack.sn.replace(inverter, "") || pack.sn}`;
         for (const metric of ["SOC", "Charge", "Discharge"] as const) {
           if (!metrics[metric]) continue;
+          const data = values.map(p => {
+            if (metric === "SOC") return p?.soc_pct == null ? null : Number(p.soc_pct);
+            if (p?.power_kw == null) return null;
+            const kw = Number(p.power_kw);
+            return metric === "Charge" ? Math.max(kw, 0) : Math.min(kw, 0);
+          });
           series.push({
             name: `${label} · ${metric}`, type: "line", yAxisIndex: metric === "SOC" ? 1 : 0,
-            showSymbol: false, connectNulls: false, itemStyle: {color},
+            showSymbol: data.filter(value => value !== null).length === 1,
+            connectNulls: false, itemStyle: {color},
             lineStyle: {color, width: 2.5, type: "solid"},
             emphasis: {focus: "series"},
             tooltip: {valueFormatter: value => value == null ? "—" : `${value} ${metric === "SOC" ? "%" : "kW"}`},
-            data: values.map(p => {
-              if (metric === "SOC") return p?.soc_pct == null ? null : Number(p.soc_pct);
-              if (p?.power_kw == null) return null;
-              const kw = Number(p.power_kw);
-              if (kw === 0) return 0;
-              return metric === "Charge" ? Math.max(kw, 0) : Math.min(kw, 0);
-            }),
+            data,
           });
         }
       });

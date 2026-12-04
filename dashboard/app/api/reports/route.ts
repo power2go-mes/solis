@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
-import { directionJoin, packPower } from "@/lib/batteryReportPower";
+import { directionJoin, inverterDirections, packPower } from "@/lib/batteryReportPower";
 import { fetchAndSaveInverterDayCurve } from "@/lib/inverterCurveFetcher";
 
 export const dynamic = "force-dynamic";
@@ -295,7 +295,7 @@ export async function GET(request: NextRequest) {
 
       // 1. Fetch Latest Battery Rows for Specs Table & KPIs
       const batRowsPromise = pool.query(`
-        WITH samples AS (
+        WITH ${inverterDirections("$2")}, samples AS (
           SELECT battery_sn, recorded_at, ${packPower} AS bms_power_kw,
                  LEAD(recorded_at) OVER (PARTITION BY battery_sn ORDER BY recorded_at) AS next_at
           FROM solis_bms_telemetry b
@@ -358,7 +358,7 @@ export async function GET(request: NextRequest) {
       } else if (period === "day" && (comparing || inverterOnly || (deviceSn && deviceSn !== "All"))) {
         // Both views project the same stored curve for each selected pack.
         curvePromise = pool.query(`
-          WITH packs AS (
+          WITH ${inverterDirections("$1")}, packs AS (
             SELECT DISTINCT ON (battery_sn) battery_sn, inverter_sn, station_id
             FROM solis_bms_telemetry
             WHERE ($2::text = '' OR battery_sn = $2) AND battery_sn NOT LIKE '%-INV-BAT'

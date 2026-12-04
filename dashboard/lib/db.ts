@@ -147,7 +147,7 @@ export const AUTHORIZED_PLANTS: PlantInfo[] = [
     location: "Pakistan",
     capacityKwp: 46.2,
     inverterCount: 1,
-    batteryInstalled: false,
+    batteryInstalled: true,
     dataloggerSn: "",
     hasDataInDb: true,
   },
