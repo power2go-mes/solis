@@ -172,6 +172,31 @@ async function uploadCurveBatch(rows: any[]) {
         grid_power_kw = EXCLUDED.grid_power_kw,
         load_power_w = EXCLUDED.load_power_w,
         load_power_kw = EXCLUDED.load_power_kw
+      WHERE (
+        solis_battery_power_curve.timestamp_epoch,
+        solis_battery_power_curve.battery_power_w,
+        solis_battery_power_curve.battery_power_kw,
+        solis_battery_power_curve.battery_state,
+        solis_battery_power_curve.battery_soc,
+        solis_battery_power_curve.solar_power_w,
+        solis_battery_power_curve.solar_power_kw,
+        solis_battery_power_curve.grid_power_w,
+        solis_battery_power_curve.grid_power_kw,
+        solis_battery_power_curve.load_power_w,
+        solis_battery_power_curve.load_power_kw
+      ) IS DISTINCT FROM (
+        EXCLUDED.timestamp_epoch,
+        EXCLUDED.battery_power_w,
+        EXCLUDED.battery_power_kw,
+        EXCLUDED.battery_state,
+        EXCLUDED.battery_soc,
+        EXCLUDED.solar_power_w,
+        EXCLUDED.solar_power_kw,
+        EXCLUDED.grid_power_w,
+        EXCLUDED.grid_power_kw,
+        EXCLUDED.load_power_w,
+        EXCLUDED.load_power_kw
+      )
     `;
 
     await pool.query(batchSql, params);

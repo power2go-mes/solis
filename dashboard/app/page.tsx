@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState, Suspense, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import { fetchDashboardData } from "@/lib/fetchDashboardData";
+import { useBackgroundRefresh } from "@/lib/useBackgroundRefresh";
 import { ArrowLeft, Clock, MapPin, Zap } from "lucide-react";
 
 // SolisCloud Replicated Components
@@ -24,6 +26,7 @@ import SolisOMAlarmsPage from "@/components/SolisOMAlarmsPage";
 import SolisPlantReportView from "@/components/reports/SolisPlantReportView";
 import SolisInverterReportView from "@/components/reports/SolisInverterReportView";
 import SolisBatteryReportView from "@/components/reports/SolisBatteryReportView";
+import SolisPvReportView from "@/components/reports/SolisPvReportView";
 import SolisDeviceOverviewPage from "@/components/SolisDeviceOverviewPage";
 import SolisAlarmDetailsView, { AlarmDetailRecord } from "@/components/SolisAlarmDetailsView";
 import SolisSettingsPage from "@/components/SolisSettingsPage";
@@ -42,6 +45,14 @@ import {
 } from "@/lib/types";
 
 function SolisCloudDashboard() {
+  const [desktop, setDesktop] = useState<boolean | null>(null);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 768px)");
+    const update = () => setDesktop(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const searchParams = useSearchParams();
   const stationIdParam = searchParams.get("stationId") || searchParams.get("plant") || "";
   const tabParam = searchParams.get("tab") || "Overview";
@@ -110,7 +121,7 @@ function SolisCloudDashboard() {
   const loadOverviewData = useCallback(async (isManualRefresh = false) => {
     if (isManualRefresh) setIsRefreshing(true);
     try {
-      const res = await fetch("/api/overview", { cache: "no-store" });
+      const res = await fetchDashboardData("/api/overview", isManualRefresh ? 0 : 10_000);
       const data = await res.json();
       if (data.success) {
         setOverviewSummary(data.summary);
@@ -129,7 +140,7 @@ function SolisCloudDashboard() {
   // Load plants list for detail view
   const loadPlantsList = useCallback(async () => {
     try {
-      const res = await fetch("/api/plants", { cache: "no-store" });
+      const res = await fetchDashboardData("/api/plants", 300_000);
       const data = await res.json();
       if (data.success && Array.isArray(data.plants)) {
         setPlantsList(data.plants);
@@ -143,9 +154,7 @@ function SolisCloudDashboard() {
   const loadTelemetry = useCallback(async (stationId: string) => {
     if (!stationId) return;
     try {
-      const res = await fetch(`/api/telemetry/latest?stationId=${stationId}`, {
-        cache: "no-store",
-      });
+      const res = await fetchDashboardData(`/api/telemetry/latest?stationId=${stationId}&fields=dashboard`, 10_000);
       const data = await res.json();
       if (data.success && data.telemetry) {
         setTelemetry(data.telemetry);
@@ -159,23 +168,17 @@ function SolisCloudDashboard() {
 
   // Initial load
   useEffect(() => {
-    loadOverviewData();
+    if (activeView === "plant_overview") loadOverviewData();
+  }, [activeView, loadOverviewData]);
+  useEffect(() => {
     loadPlantsList();
-    if (selectedPlantId) {
-      loadTelemetry(selectedPlantId);
-    }
-  }, [loadOverviewData, loadPlantsList, loadTelemetry, selectedPlantId]);
+  }, [loadPlantsList]);
 
   // Periodic silent background refresh every 15 seconds to fetch latest live values from database
-  useEffect(() => {
-    const interval = setInterval(() => {
-      loadOverviewData();
-      if ((activeView === "device_overview" || activeView === "plant_detail") && selectedPlantId) {
-        loadTelemetry(selectedPlantId);
-      }
-    }, 15_000);
-    return () => clearInterval(interval);
-  }, [loadOverviewData, loadTelemetry, activeView, selectedPlantId]);
+  const refreshOverview = useCallback(async () => {
+    if (activeView === "plant_overview") await loadOverviewData();
+  }, [activeView, loadOverviewData]);
+  useBackgroundRefresh(refreshOverview, 15_000);
 
   // Handle Plant Row Click -> Navigate to detailed plant dashboard
   const handleSelectPlant = (plantId: string) => {
@@ -224,7 +227,7 @@ function SolisCloudDashboard() {
       {/* ============================================================== */}
       {/* 1. DESKTOP / TABLET VIEW (md: breakpoint >= 768px)             */}
       {/* ============================================================== */}
-      <div className="hidden md:flex flex-1 overflow-hidden z-10">
+      {desktop === true && <div className="hidden md:flex flex-1 overflow-hidden z-10">
         {/* Left Sidebar (Exact SolisCloud Navigation with Power2Go branding) */}
         <SolisSidebar
           activeView={activeView}
@@ -354,6 +357,8 @@ function SolisCloudDashboard() {
                   setActiveView("device_overview");
                 }}
               />
+            ) : activeView === "report_pv" ? (
+              <SolisPvReportView />
             ) : activeView === "report_battery" ? (
               /* ============================================================== */
               /* BATTERY STORAGE & HEALTH REPORT                                */
@@ -416,13 +421,13 @@ function SolisCloudDashboard() {
             )}
           </main>
         </div>
-      </div>
+      </div>}
 
       {/* ============================================================== */}
       {/* 2. DEDICATED NATIVE MOBILE VIEW (< md breakpoint < 768px)      */}
       {/*    100% Strict Visual & Functional Parity with Mobile Images   */}
       {/* ============================================================== */}
-      <div className="block md:hidden z-10 w-full min-h-screen">
+      {desktop === false && <div className="block md:hidden z-10 w-full min-h-screen">
         <div key={`mobile-content-${activeView}`} className="w-full min-h-screen view-transition">
           {activeView === "plant_overview" ? (
             <SolisMobilePlantList
@@ -486,6 +491,18 @@ function SolisCloudDashboard() {
                   navigateToView("device_overview");
                 }}
               />
+            </div>
+          ) : activeView === "report_pv" ? (
+            <div className="p-3 bg-[#f7f9fa] min-h-screen pb-24">
+              <div className="mb-3 flex items-center justify-between">
+                <button
+                  onClick={() => navigateToView("plant_overview")}
+                  className="px-3.5 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-bold text-slate-700 shadow-2xs hover:bg-gray-50 flex items-center gap-1.5"
+                >
+                  ← Back to Overview
+                </button>
+              </div>
+              <SolisPvReportView />
             </div>
           ) : activeView === "report_battery" ? (
             <div className="p-3 bg-[#f7f9fa] min-h-screen pb-24">
@@ -561,7 +578,7 @@ function SolisCloudDashboard() {
             onNavigateTab={(tab) => navigateToView(tab as any)}
           />
         )}
-      </div>
+      </div>}
 
       {/* Create Plant Information Modal */}
       <CreatePlantModal

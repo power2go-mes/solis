@@ -21,6 +21,7 @@ export type SidebarViewType =
   | "report_plant"
   | "report_inverter"
   | "report_battery"
+  | "report_pv"
   | "settings";
 
 interface SolisSidebarProps {
@@ -451,6 +452,19 @@ export default function SolisSidebar({
                   >
                     Battery Report
                   </button>
+                  <button
+                    onClick={() => {
+                      onSelectView("report_pv");
+                      setActiveFlyout(null);
+                    }}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition-all ${
+                      activeView === "report_pv"
+                        ? "border border-orange-300 bg-gradient-to-b from-white to-orange-50/40 text-[#10b981] font-semibold shadow-[0_2px_8px_rgba(243,112,33,0.12)]"
+                        : "text-slate-700 hover:text-slate-900 hover:bg-slate-50 font-normal"
+                    }`}
+                  >
+                    PV
+                  </button>
                 </div>
               )}
             </div>
@@ -507,6 +521,16 @@ export default function SolisSidebar({
                     }`}
                   >
                     Battery Report
+                  </button>
+                  <button
+                    onClick={() => onSelectView("report_pv")}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-all font-medium ${
+                      activeView === "report_pv"
+                        ? "border border-orange-200 bg-orange-50 text-[#10b981] font-bold shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-gray-50"
+                    }`}
+                  >
+                    PV
                   </button>
                 </div>
               )}
