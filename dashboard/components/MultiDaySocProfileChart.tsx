@@ -1,5 +1,7 @@
 "use client";
 
+import { readChartResponse } from "@/lib/readChartResponse";
+
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   ComposedChart,
@@ -26,6 +28,8 @@ interface MultiDaySocPoint {
 interface MultiDaySocProfileChartProps {
   plantName: string;
   stationId?: string;
+  inverterSn?: string;
+  batterySn?: string;
   dateFrom: string;
   dateTo: string;
   granularity: "5min" | "hourly" | "daily";
@@ -48,6 +52,8 @@ function formatBucket(bucket: string, granularity: string) {
 export default function MultiDaySocProfileChart({
   plantName,
   stationId,
+  inverterSn,
+  batterySn,
   dateFrom,
   dateTo,
   granularity,
@@ -71,9 +77,11 @@ export default function MultiDaySocProfileChart({
         granularity,
       });
       if (stationId) params.append("stationId", stationId);
+      if (inverterSn) params.set("inverterSn", inverterSn);
+      if (batterySn) params.set("batterySn", batterySn);
 
       const res = await fetch(`/api/bms/temperature-history?${params.toString()}`, { cache: "no-store" });
-      const json = await res.json();
+      const json = await readChartResponse(res);
       if (!json.success) throw new Error(json.error || "Failed to load multi-day SOC profile");
       if (id === requestRef.current) {
         setError(null);
@@ -84,7 +92,7 @@ export default function MultiDaySocProfileChart({
     } finally {
       if (id === requestRef.current) setLoading(false);
     }
-  }, [stationId, dateFrom, dateTo, granularity]);
+  }, [stationId, inverterSn, batterySn, dateFrom, dateTo, granularity]);
 
   useEffect(() => {
     fetchData();

@@ -9,6 +9,16 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const batterySn = searchParams.get("batterySn");
     const hours = parseInt(searchParams.get("hours") || "24", 10);
+    const from = searchParams.get("dateFrom");
+    const to = searchParams.get("dateTo");
+    const valid = (value: string | null) => value && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+    if ((from !== null || to !== null) && (!valid(from) || !valid(to) || from! > to!)) {
+      return NextResponse.json({success: false, error: "Invalid export date range."}, {status: 400});
+    }
+    if (!Number.isSafeInteger(hours) || hours <= 0) {
+      return NextResponse.json({success: false, error: "Invalid export hours."}, {status: 400});
+    }
 
     if (!batterySn) {
       return NextResponse.json({ success: false, error: "batterySn parameter is required" }, { status: 400 });
@@ -17,7 +27,7 @@ export async function GET(request: NextRequest) {
     // Query BMS telemetry points for this battery
     const bmsRes = await pool.query(`
       SELECT 
-        recorded_at AT TIME ZONE 'Asia/Karachi' as time_pkt,
+        to_char(recorded_at AT TIME ZONE 'Asia/Karachi', 'YYYY-MM-DD HH24:MI:SS') AS time_pkt,
         station_id,
         inverter_sn,
         battery_sn,
@@ -43,9 +53,10 @@ export async function GET(request: NextRequest) {
         loop_cycles
       FROM solis_bms_telemetry
       WHERE battery_sn = $1
-        AND recorded_at >= NOW() - ($2 || ' hours')::interval
+        AND recorded_at >= COALESCE($3::date::timestamp AT TIME ZONE 'Asia/Karachi', now() - make_interval(hours => $2))
+        AND recorded_at < LEAST(now(), ($4::date + 1)::timestamp AT TIME ZONE 'Asia/Karachi')
       ORDER BY recorded_at DESC
-    `, [batterySn, hours]);
+    `, [batterySn, hours, from, to]);
 
     // Also get alarms for connected inverter or battery
     const alarmsRes = await pool.query(`
@@ -53,41 +64,42 @@ export async function GET(request: NextRequest) {
         alarm_code,
         alarm_msg,
         alarm_level,
-        alarm_begin_time AT TIME ZONE 'Asia/Karachi' as begin_pkt,
-        alarm_end_time AT TIME ZONE 'Asia/Karachi' as end_pkt,
+        to_char(alarm_begin_time AT TIME ZONE 'Asia/Karachi', 'YYYY-MM-DD HH24:MI:SS') AS begin_pkt,
+        to_char(alarm_end_time AT TIME ZONE 'Asia/Karachi', 'YYYY-MM-DD HH24:MI:SS') AS end_pkt,
         alarm_duration_str,
         state_str,
         advice
       FROM solis_alarm_logs
       WHERE (device_sn = (SELECT inverter_sn FROM solis_bms_telemetry WHERE battery_sn = $1 LIMIT 1)
          OR concat_ws(' ', alarm_msg, protection_desc) ILIKE '%' || $1 || '%')
-        AND alarm_begin_time >= NOW() - ($2 || ' hours')::interval
+        AND alarm_begin_time >= COALESCE($3::date::timestamp AT TIME ZONE 'Asia/Karachi', now() - make_interval(hours => $2))
+        AND alarm_begin_time < LEAST(now(), ($4::date + 1)::timestamp AT TIME ZONE 'Asia/Karachi')
       ORDER BY alarm_begin_time DESC
-    `, [batterySn, hours]);
+    `, [batterySn, hours, from, to]);
 
     const wb = XLSX.utils.book_new();
 
     // Sheet 1: Telemetry (sampled up to 500 records)
     const telemetryRows = bmsRes.rows.map((r, i) => ({
       "Record #": i + 1,
-      "Timestamp (PKT)": r.time_pkt ? new Date(r.time_pkt).toISOString().replace("T", " ").slice(0, 19) : "",
+      "Timestamp (PKT)": r.time_pkt ?? "",
       "Battery Pack S/N": r.battery_sn,
       "Connected Inverter": r.inverter_sn,
-      "SOC (%)": Number(r.soc_percent),
-      "SOH (%)": Number(r.soh_percent),
-      "Pack Voltage (V)": Number(r.battery_voltage),
-      "Current (A)": Number(r.battery_current),
-      "Power (kW)": Number(r.bms_power_kw),
-      "Operating State": Number(r.battery_current) > 1 ? "Charging" : Number(r.battery_current) < -1 ? "Discharging" : "Standby / Float",
-      "Avg Cell Temp (°C)": Number(r.avg_temp_c),
-      "Min Cell Temp (°C)": Number(r.min_temp_c),
-      "Max Cell Temp (°C)": Number(r.max_temp_c),
+      "SOC (%)": r.soc_percent == null ? null : Number(r.soc_percent),
+      "SOH (%)": r.soh_percent == null ? null : Number(r.soh_percent),
+      "Pack Voltage (V)": r.battery_voltage == null ? null : Number(r.battery_voltage),
+      "Current (A)": r.battery_current == null ? null : Number(r.battery_current),
+      "Power (kW)": r.bms_power_kw == null ? null : Number(r.bms_power_kw),
+      "Operating State": r.bms_state ?? null,
+      "Avg Cell Temp (°C)": r.avg_temp_c == null ? null : Number(r.avg_temp_c),
+      "Min Cell Temp (°C)": r.min_temp_c == null ? null : Number(r.min_temp_c),
+      "Max Cell Temp (°C)": r.max_temp_c == null ? null : Number(r.max_temp_c),
       "Min Temp Location": r.min_temp_location,
       "Max Temp Location": r.max_temp_location,
-      "Cell Voltage Delta (mV)": Number(r.cell_voltage_delta_mv),
-      "Min Cell Voltage (V)": Number(r.min_cell_voltage),
+      "Cell Voltage Delta (mV)": r.cell_voltage_delta_mv == null ? null : Number(r.cell_voltage_delta_mv),
+      "Min Cell Voltage (V)": r.min_cell_voltage == null ? null : Number(r.min_cell_voltage),
       "Min Cell Location": r.min_cell_location,
-      "Max Cell Voltage (V)": Number(r.max_cell_voltage),
+      "Max Cell Voltage (V)": r.max_cell_voltage == null ? null : Number(r.max_cell_voltage),
       "Max Cell Location": r.max_cell_location,
       "BMS Alarm Code": r.bms_alarm,
       "Cycle Count": r.loop_cycles
@@ -102,8 +114,8 @@ export async function GET(request: NextRequest) {
       "Alarm Code": r.alarm_code,
       "Message": r.alarm_msg,
       "Severity Level": r.alarm_level,
-      "Start Time (PKT)": r.begin_pkt ? new Date(r.begin_pkt).toISOString().replace("T", " ").slice(0, 19) : "",
-      "Resolved Time (PKT)": r.end_pkt ? new Date(r.end_pkt).toISOString().replace("T", " ").slice(0, 19) : "",
+      "Start Time (PKT)": r.begin_pkt ?? "",
+      "Resolved Time (PKT)": r.end_pkt ?? "",
       "Duration": r.alarm_duration_str,
       "Status": r.state_str,
       "Advice / Treatment": r.advice
@@ -121,7 +133,7 @@ export async function GET(request: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="${batterySn}_${hours}h_report.xlsx"`,
+        "Content-Disposition": `attachment; filename="${encodeURIComponent(batterySn)}_${from ? `${from}_${to}` : `${hours}h`}_report.xlsx"`,
       },
     });
   } catch (err: any) {

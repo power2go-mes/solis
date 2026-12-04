@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPlantPowerCurve, pool } from "@/lib/db";
+import { directionJoin, packPower } from "@/lib/batteryReportPower";
 import { fetchInverterDayCurve, fetchPlantDayCurve } from "@/lib/inverterCurveFetcher";
 
 export const dynamic = "force-dynamic";
@@ -7,6 +8,13 @@ export const revalidate = 0;
 
 const MENU_KARACHI_STATION = "1298491919450797504";
 const MENU_KARACHI_INVERTERS = ["1053050258180057", "1053050258140015"];
+
+function localCurveStamp(date: string, value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const match = /^(?:(\d{4}-\d{2}-\d{2})[ T])?((?:[01]\d|2[0-3]):[0-5]\d)(?::([0-5]\d))?$/.exec(value.trim());
+  if (!match || (match[1] && match[1] !== date)) return null;
+  return `${date} ${match[2]}:${match[3] ?? "00"}`;
+}
 
 async function getPhaseLoadSamples(inverter: string, date: string) {
   // Map of stamp -> { u1, u2, u3, i1, i2, i3, l1, l2, l3 }
@@ -27,7 +35,8 @@ async function getPhaseLoadSamples(inverter: string, date: string) {
       [inverter, date]
     );
     for (const row of dbRes.rows) {
-      const stamp = `${date} ${String(row.time_str).slice(0, 8)}`;
+      const stamp = localCurveStamp(date, row.time_str);
+      if (!stamp) continue;
       const u1 = Math.round(Number(row.u_ac1 || 0) * 10) / 10;
       const i1 = Math.round(Number(row.i_ac1 || 0) * 100) / 100;
       const u2 = Math.round(Number(row.u_ac2 || 0) * 10) / 10;
@@ -91,7 +100,8 @@ async function getBypassSamples(inverter: string, date: string) {
       [inverter, date]
     );
     for (const row of dbRes.rows) {
-      const stamp = `${date} ${String(row.time_str).slice(0, 8)}`;
+      const stamp = localCurveStamp(date, row.time_str);
+      if (!stamp) continue;
       samples.set(stamp, Number(row.bypass_load_kw));
     }
     if (samples.size > 0) return samples;
@@ -137,29 +147,40 @@ export async function GET(request: NextRequest) {
       }
       const stations = [...new Set(searchParams.getAll("stationId").filter(Boolean))];
       const bucketExpr = granularity === "daily"
-        ? "date_trunc('day', (curve_date + time_str::time))"
+        ? "date_trunc('day', slot)"
         : granularity === "hourly"
-          ? "date_trunc('hour', (curve_date + time_str::time))"
-          : "date_bin(interval '5 minutes', (curve_date + time_str::time), timestamp '2000-01-01')";
-
-      const params: any[] = [dateFrom, dateTo];
-      const stationFilter = stations.length ? `AND station_id = ANY($3::text[])` : "";
-      if (stations.length) params.push(stations);
+          ? "date_trunc('hour', slot)"
+          : "slot";
 
       const result = await pool.query(
-        `SELECT ${bucketExpr} AT TIME ZONE 'Asia/Karachi' AS bucket,
-                ROUND(AVG(battery_soc)::numeric, 1)::float AS avg_soc,
-                ROUND(AVG(GREATEST(battery_power_kw, 0))::numeric, 2)::float AS charge_kw,
-                ROUND(AVG(ABS(LEAST(battery_power_kw, 0)))::numeric, 2)::float AS discharge_kw,
+        `WITH packs AS (
+           SELECT date_bin(interval '5 minutes', b.recorded_at AT TIME ZONE 'Asia/Karachi',
+                           timestamp '2000-01-01') AS slot,
+                  AVG(b.soc_percent) AS soc, AVG(${packPower}) AS kw
+           FROM solis_bms_telemetry b
+           ${directionJoin}
+           WHERE b.recorded_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Karachi')
+             AND b.recorded_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Karachi')
+             AND b.recorded_at <= now() AND b.battery_sn NOT LIKE '%-INV-BAT'
+             AND (cardinality($3::text[]) = 0 OR b.station_id = ANY($3::text[]))
+             AND ($4::text IS NULL OR b.inverter_sn = $4)
+             AND ($5::text IS NULL OR b.battery_sn = $5)
+           GROUP BY slot, b.battery_sn
+         ), totals AS (
+           SELECT slot, AVG(soc) AS soc,
+                  SUM(GREATEST(kw, 0)) FILTER (WHERE kw IS NOT NULL) AS charge_kw,
+                  SUM(GREATEST(-kw, 0)) FILTER (WHERE kw IS NOT NULL) AS discharge_kw
+           FROM packs GROUP BY slot
+         )
+         SELECT ${bucketExpr} AT TIME ZONE 'Asia/Karachi' AS bucket,
+                ROUND(AVG(soc)::numeric, 1)::float AS avg_soc,
+                ROUND(AVG(charge_kw)::numeric, 2)::float AS charge_kw,
+                ROUND(AVG(discharge_kw)::numeric, 2)::float AS discharge_kw,
                 COUNT(*)::int AS sample_count
-         FROM solis_battery_power_curve
-         WHERE curve_date >= $1::date
-           AND curve_date <= $2::date
-           AND (curve_date + time_str::time) <= CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Karachi'
-           ${stationFilter}
+         FROM totals
          GROUP BY bucket
          ORDER BY bucket`,
-        params
+        [dateFrom, dateTo, stations, inverterSn, batterySn]
       );
       return NextResponse.json({ success: true, data: result.rows });
     }
@@ -320,19 +341,27 @@ export async function GET(request: NextRequest) {
               if (!samples.size) unavailableInverters.add(id);
               continue;
             }
-            const [stored, curve] = await Promise.all([
-              getPlantPowerCurve(id, date, false),
-              fetchPlantDayCurve(id, date).catch(error => {
-                console.warn("Unable to refresh SolisCloud Total Load:", error.message);
-                return null;
-              }),
-            ]);
+            const stored = await getPlantPowerCurve(id, date, false);
             const useBypassEstimate = id === MENU_KARACHI_STATION;
+            if (stored.some(point => (point.resolution_minutes ?? 5) > 5)) {
+              for (const point of stored) {
+                if (point.load_unavailable || point.load_power_kw === 0) continue;
+                const stamp = localCurveStamp(date, point.time_str);
+                if (stamp) readings.push({local_time: stamp, device_id: id,
+                  kw: point.load_power_kw, estimated: useBypassEstimate});
+              }
+              continue;
+            }
+            const curve = await fetchPlantDayCurve(id, date).catch(error => {
+              console.warn("Unable to refresh SolisCloud Total Load:", error.message);
+              return null;
+            });
             const byMinute = new Map<string, number>();
             for (const point of stored) {
               // The sync also stores zero when SolisCloud supplies no load value.
               if (point.load_from_live || (!useBypassEstimate && !point.load_unavailable && point.load_power_kw !== 0)) {
-                byMinute.set(point.time_str.slice(0, 5), point.load_power_kw);
+                const stamp = localCurveStamp(date, point.time_str);
+                if (stamp) byMinute.set(stamp.slice(11, 16), point.load_power_kw);
               }
             }
             const series = (useBypassEstimate ? [curve?.totalAndSmartLoadPowerList] : [
@@ -345,11 +374,11 @@ export async function GET(request: NextRequest) {
               if (value == null || value === "" || !Number.isFinite(Number(value))) continue;
               const time = curve.timeStr?.[index];
               const epoch = Number(curve.time?.[index]);
-              const minute = typeof time === "string" && /^\d{2}:\d{2}/.test(time)
-                ? time.slice(0, 5)
-                : epoch > 0
-                  ? new Date((epoch > 1e12 ? epoch : epoch * 1000) + 5 * 3600000).toISOString().slice(11, 16)
-                  : null;
+              const stamp = localCurveStamp(date, time)
+                ?? (Number.isFinite(epoch) && epoch > 0
+                  ? new Date((epoch > 1e12 ? epoch : epoch * 1000) + 5 * 3600000).toISOString().slice(0, 19).replace("T", " ")
+                  : null);
+              const minute = stamp?.startsWith(date) ? stamp.slice(11, 16) : null;
               // Plant Overview already has a reading for this minute. Use SolisCloud to fill gaps.
               if (minute && !byMinute.has(minute)) byMinute.set(minute, Number(value) / 1000);
             }
@@ -387,7 +416,9 @@ export async function GET(request: NextRequest) {
               continue;
             }
             for (const point of stored) {
-              const minute = point.time_str.slice(0, 5);
+              const stamp = localCurveStamp(date, point.time_str);
+              if (!stamp) continue;
+              const minute = stamp.slice(11, 16);
               if (recordedSlots.has(slot(minute))) continue;
               const { solar_power_kw: pv, battery_power_kw: battery, grid_power_kw: grid } = point;
               if (pv === 0 && battery === 0 && grid === 0) continue;
@@ -543,8 +574,9 @@ export async function GET(request: NextRequest) {
       data: result.rows,
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
 
-  } catch (error: any) {
-    console.error("BMS Temperature History API error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`BMS Temperature History API error: ${message}`);
+    return NextResponse.json({ success: false, error: "Unable to load chart history." }, { status: 500 });
   }
 }

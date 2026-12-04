@@ -16,10 +16,8 @@ const LANGUAGE = "2";
 const SOLIS_VERSION = "5.3.001";
 const INTERVAL_MS = 5 * 60 * 1000;
 
-const DATABASE_URL =
-  process.env.DATABASE_URL ||
-  "postgresql://postgres.jimlvgbbgomrhaqrzllx:Abdul1367453390@aws-1-ap-south-1.pooler.supabase.com:6543/postgres";
-
+const DATABASE_URL = process.env.DATABASE_URL;
+if (!DATABASE_URL) throw new Error("DATABASE_URL is required.");
 const pool = new Pool({
   connectionString: DATABASE_URL,
   ssl: { rejectUnauthorized: false },

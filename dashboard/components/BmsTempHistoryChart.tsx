@@ -1,7 +1,10 @@
 "use client";
 
+import { readChartResponse } from "@/lib/readChartResponse";
+
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useBackgroundRefresh } from "@/lib/useBackgroundRefresh";
+import { fetchDashboardData } from "@/lib/fetchDashboardData";
 import {
   LineChart,
   Line,
@@ -109,7 +112,7 @@ export default function BmsTempHistoryChart({
   const inverterLoad = source === "inverter-load";
   const phaseLoad = source === "phase-load";
   const power = load || inverterLoad || phaseLoad;
-  const unit = power ? "kW" : "°C";
+  const unit = phaseLoad ? "kVA" : power ? "kW" : "°C";
   const HistoryIcon = power ? Zap : Thermometer;
   const title = load ? "Total Load History" : inverterLoad ? "Inverter Bypass Load History"
     : phaseLoad ? "Total Phase Load Division (L1 / L2 / L3)"
@@ -154,7 +157,7 @@ export default function BmsTempHistoryChart({
     if (globalGranularity) setGranularity(globalGranularity);
   }, [globalGranularity]);
 
-  const fetchData = useCallback(async (background = false) => {
+  const fetchData = useCallback(async (background = false, force = false) => {
     const id = ++request.current;
     if (!background) {
       setLoading(true);
@@ -176,8 +179,9 @@ export default function BmsTempHistoryChart({
       for (const id of ids.split(",")) params.append(load ? "stationId" : "sn", id);
       if (cell && pack !== "all") params.set("batterySn", pack);
 
-      const res = await fetch(`/api/bms/temperature-history?${params.toString()}`, { cache: "no-store" });
-      const json = await res.json();
+      const ttl = dateTo === today ? 90_000 : 600_000;
+      const res = await fetchDashboardData(`/api/bms/temperature-history?${params.toString()}`, force ? 0 : ttl);
+      const json = await readChartResponse(res);
       if (!json.success) throw new Error(json.error || "API error");
       if (id === request.current) {
         setError(null);
@@ -191,15 +195,15 @@ export default function BmsTempHistoryChart({
     } finally {
       if (id === request.current) setLoading(false);
     }
-  }, [source, cell, load, plantIds, inverterIds, pack, granularity, dateFrom, dateTo]);
+  }, [source, cell, load, plantIds, inverterIds, pack, granularity, dateFrom, dateTo, today]);
 
   useEffect(() => {
     fetchData();
     return () => { request.current++; };
   }, [fetchData]);
   const refreshHistory = useCallback(async () => {
-    if (hasScope && !loading) await fetchData(true);
-  }, [fetchData, hasScope, loading]);
+    if (hasScope && !loading && dateTo === today) await fetchData(true);
+  }, [fetchData, hasScope, loading, dateTo, today]);
   useBackgroundRefresh(refreshHistory, 120_000);
 
   // Pivot: group by bucket, merge inverter series
@@ -269,7 +273,7 @@ export default function BmsTempHistoryChart({
           {plantName && <span className="text-gray-400 text-xs">— {plantName}</span>}
         </div>
         <button
-          onClick={() => fetchData()}
+          onClick={() => fetchData(false, true)}
           disabled={loading}
           className="flex items-center gap-1 text-xs text-gray-400 hover:text-white px-2 py-1 rounded-md bg-gray-800 hover:bg-gray-700 transition"
         >
@@ -409,7 +413,7 @@ export default function BmsTempHistoryChart({
                     key="l1"
                     type="monotone"
                     dataKey="l1"
-                    name="Phase A (L1 Load kW)"
+                    name="Phase A (L1 Apparent Power kVA)"
                     stroke="#ef4444"
                     strokeWidth={2}
                     dot={false}
@@ -419,7 +423,7 @@ export default function BmsTempHistoryChart({
                     key="l2"
                     type="monotone"
                     dataKey="l2"
-                    name="Phase B (L2 Load kW)"
+                    name="Phase B (L2 Apparent Power kVA)"
                     stroke="#eab308"
                     strokeWidth={2}
                     dot={false}
@@ -429,7 +433,7 @@ export default function BmsTempHistoryChart({
                     key="l3"
                     type="monotone"
                     dataKey="l3"
-                    name="Phase C (L3 Load kW)"
+                    name="Phase C (L3 Apparent Power kVA)"
                     stroke="#3b82f6"
                     strokeWidth={2}
                     dot={false}
@@ -439,7 +443,7 @@ export default function BmsTempHistoryChart({
                     key="total"
                     type="monotone"
                     dataKey="total"
-                    name="Total 3-Phase Load (kW)"
+                    name="Total apparent power (kVA)"
                     stroke="#10b981"
                     strokeWidth={2.5}
                     strokeDasharray="4 3"
@@ -507,8 +511,8 @@ export default function BmsTempHistoryChart({
 
       {/* Footer note */}
       <p className="text-[10px] text-gray-600 text-right">
-        {phaseLoad ? "Total site 3-phase load division calculated across all parallel inverters (P = V × I / 1000 per phase). L1 (Red), L2 (Yellow), L3 (Blue), and Total load (Dashed green)."
-          : load ? "Dashed values are estimates. At Menu Karachi they sum both inverters’ bypass load for the same interval."
+        {phaseLoad ? "Apparent power (kVA) from voltage × current. The dashed line shows the sum of the three displayed phases."
+          : load ? "Dashed values are estimates from inverter readings or archived plant curves."
           : inverterLoad ? "SolisCloud bypass load in kW. Five-minute intervals appear five minutes after they close. Inverters can report at different times."
             : cell ? "Lowest and highest cell sensor temperatures reported by the battery BMS."
               : "Inverter sensor temperature in °C. Each line shows one inverter’s average temperature for the selected interval."}

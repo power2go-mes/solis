@@ -1,4 +1,5 @@
 "use client";
+import { fetchDashboardData } from "@/lib/fetchDashboardData";
 
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import * as echarts from "echarts";
@@ -129,7 +130,7 @@ export default function SolisInverterReportView({ onSelectInverter }: SolisInver
       const periodParam = activeDateTab.toLowerCase();
       const invParam = selectedSn !== "All" ? `&deviceSn=${encodeURIComponent(selectedSn)}` : "";
 
-      fetch(`/api/reports?type=inverter&period=${periodParam}&date=${reportDate}${invParam}`)
+      fetchDashboardData(`/api/reports?type=inverter&period=${periodParam}&date=${reportDate}${invParam}`, 60_000)
         .then((res) => res.json())
         .then((data) => {
           if (!active || (!showLoading && !data.success)) return;

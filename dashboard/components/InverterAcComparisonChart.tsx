@@ -1,5 +1,7 @@
 "use client";
 
+import { readChartResponse } from "@/lib/readChartResponse";
+
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   LineChart,
@@ -65,7 +67,7 @@ export default function InverterAcComparisonChart({
     if (globalGranularity) setGranularity(globalGranularity);
   }, [globalGranularity]);
 
-  // Parameter Group to compare: 'current' (A) | 'voltage' (V) | 'power' (kW) | 'all'
+  // Parameter Group to compare: 'current' (A) | 'voltage' (V) | 'power' (kVA) | 'all'
   const [paramMode, setParamMode] = useState<"current" | "voltage" | "power" | "all">("current");
 
   const fetchData = useCallback(async (background = false) => {
@@ -82,7 +84,7 @@ export default function InverterAcComparisonChart({
       params.append("sn", inverter2.sn);
 
       const res = await fetch(`/api/bms/temperature-history?${params.toString()}`, { cache: "no-store" });
-      const json = await res.json();
+      const json = await readChartResponse(res);
       if (!json.success) throw new Error(json.error || "Failed to fetch AC telemetry comparison");
       if (id === request.current) {
         setError(null);
@@ -178,7 +180,7 @@ export default function InverterAcComparisonChart({
                 paramMode === "power" ? "bg-cyan-600 text-white font-semibold" : "text-gray-400 hover:text-white"
               }`}
             >
-              Phase Power (kW)
+              Phase apparent power (kVA)
             </button>
             <button
               onClick={() => setParamMode("all")}
@@ -276,7 +278,7 @@ export default function InverterAcComparisonChart({
                 fontSize={11}
                 tickLine={false}
                 domain={paramMode === "voltage" ? ['auto', 'auto'] : [0, 'auto']}
-                unit={paramMode === "voltage" ? " V" : paramMode === "current" ? " A" : paramMode === "power" ? " kW" : " V"}
+                unit={paramMode === "voltage" ? " V" : paramMode === "current" ? " A" : paramMode === "power" ? " kVA" : " V"}
                 width={50}
               />
 
@@ -466,14 +468,14 @@ export default function InverterAcComparisonChart({
                 </>
               )}
 
-              {/* PHASE POWER COMPARISON (kW) */}
+              {/* PHASE POWER COMPARISON (kVA) */}
               {paramMode === "power" && (
                 <>
                   <Line
                     yAxisId="primary"
                     type="monotone"
                     dataKey="inv1_p1"
-                    name="INV1 Power L1 (kW)"
+                    name="INV1 Power L1 (kVA)"
                     stroke="#ef4444"
                     strokeWidth={2}
                     dot={false}
@@ -483,7 +485,7 @@ export default function InverterAcComparisonChart({
                     yAxisId="primary"
                     type="monotone"
                     dataKey="inv2_p1"
-                    name="INV2 Power L1 (kW)"
+                    name="INV2 Power L1 (kVA)"
                     stroke="#ef4444"
                     strokeWidth={2}
                     strokeDasharray="4 3"
@@ -495,7 +497,7 @@ export default function InverterAcComparisonChart({
                     yAxisId="primary"
                     type="monotone"
                     dataKey="inv1_p2"
-                    name="INV1 Power L2 (kW)"
+                    name="INV1 Power L2 (kVA)"
                     stroke="#eab308"
                     strokeWidth={2}
                     dot={false}
@@ -505,7 +507,7 @@ export default function InverterAcComparisonChart({
                     yAxisId="primary"
                     type="monotone"
                     dataKey="inv2_p2"
-                    name="INV2 Power L2 (kW)"
+                    name="INV2 Power L2 (kVA)"
                     stroke="#eab308"
                     strokeWidth={2}
                     strokeDasharray="4 3"
@@ -517,7 +519,7 @@ export default function InverterAcComparisonChart({
                     yAxisId="primary"
                     type="monotone"
                     dataKey="inv1_p3"
-                    name="INV1 Power L3 (kW)"
+                    name="INV1 Power L3 (kVA)"
                     stroke="#3b82f6"
                     strokeWidth={2}
                     dot={false}
@@ -527,7 +529,7 @@ export default function InverterAcComparisonChart({
                     yAxisId="primary"
                     type="monotone"
                     dataKey="inv2_p3"
-                    name="INV2 Power L3 (kW)"
+                    name="INV2 Power L3 (kVA)"
                     stroke="#3b82f6"
                     strokeWidth={2}
                     strokeDasharray="4 3"

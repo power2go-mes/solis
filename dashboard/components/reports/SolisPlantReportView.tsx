@@ -1,4 +1,5 @@
 "use client";
+import { fetchDashboardData } from "@/lib/fetchDashboardData";
 
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import * as echarts from "echarts";
@@ -143,7 +144,7 @@ export default function SolisPlantReportView({ onSelectPlant }: SolisPlantReport
       const periodParam = activeDateTab.toLowerCase();
       const stParam = selectedFleetFilter !== "All" ? `&stationId=${encodeURIComponent(selectedFleetFilter)}` : "";
 
-      fetch(`/api/reports?type=plant&period=${periodParam}&date=${reportDate}${stParam}`)
+      fetchDashboardData(`/api/reports?type=plant&period=${periodParam}&date=${reportDate}${stParam}`, 60_000)
         .then((res) => res.json())
         .then((data) => {
           if (!active || (!showLoading && !data.success)) return;

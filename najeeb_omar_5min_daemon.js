@@ -153,11 +153,16 @@ async function saveCurveForDate(dateStr) {
   const solar = d.pvAndAcCoupledPowerList || d.powerList || [];
   const battery = d.batteryPower || [];
   const grid = d.psum || d.gridPowerList || [];
-  const load = d.totalAndSmartLoadPowerList?.length
+  const hasValues = (arr) => Array.isArray(arr) && arr.some((v) => v !== null && v !== undefined);
+  const load = hasValues(d.totalAndSmartLoadPowerList)
     ? d.totalAndSmartLoadPowerList
-    : d.familyLoadPowerList?.length
-      ? d.familyLoadPowerList
-      : d.bypassLoadPowerList || [];
+    : hasValues(d.totalLoadPowerList)
+      ? d.totalLoadPowerList
+      : hasValues(d.familyLoadPowerList)
+        ? d.familyLoadPowerList
+        : hasValues(d.bypassLoadPowerList)
+          ? d.bypassLoadPowerList
+          : [];
   const soc = d.batteryCapacitySocList || [];
 
   let saved = 0;
@@ -171,7 +176,7 @@ async function saveCurveForDate(dateStr) {
     const batW = Number(battery[i] ?? 0);
     const solW = Number(solar[i] ?? 0);
     const grdW = Number(grid[i] ?? 0);
-    const ldW = Number(load[i] ?? 0);
+    const ldW = load[i] != null ? Number(load[i]) : Math.max(0, solW - grdW - batW);
     const batState = batW > 50 ? "Charging" : batW < -50 ? "Discharging" : "Idle";
 
     await pool.query(
@@ -192,7 +197,20 @@ async function saveCurveForDate(dateStr) {
          grid_power_w = EXCLUDED.grid_power_w,
          grid_power_kw = EXCLUDED.grid_power_kw,
          load_power_w = EXCLUDED.load_power_w,
-         load_power_kw = EXCLUDED.load_power_kw`,
+         load_power_kw = EXCLUDED.load_power_kw
+       WHERE (
+         solis_battery_power_curve.solar_power_w,
+         solis_battery_power_curve.battery_power_w,
+         solis_battery_power_curve.grid_power_w,
+         solis_battery_power_curve.load_power_w,
+         solis_battery_power_curve.battery_soc
+       ) IS DISTINCT FROM (
+         EXCLUDED.solar_power_w,
+         EXCLUDED.battery_power_w,
+         EXCLUDED.grid_power_w,
+         EXCLUDED.load_power_w,
+         EXCLUDED.battery_soc
+       )`,
       [
         PLANT_ID,
         dateStr,
@@ -255,7 +273,22 @@ async function saveInverterDayCurve(dateStr) {
          battery_soc = EXCLUDED.battery_soc,
          battery_voltage = EXCLUDED.battery_voltage,
          inverter_temp_c = EXCLUDED.inverter_temp_c,
-         e_today = EXCLUDED.e_today`,
+         e_today = EXCLUDED.e_today
+       WHERE (
+         solis_inverter_day_curve.pac_kw,
+         solis_inverter_day_curve.battery_power_kw,
+         solis_inverter_day_curve.battery_soc,
+         solis_inverter_day_curve.battery_voltage,
+         solis_inverter_day_curve.inverter_temp_c,
+         solis_inverter_day_curve.e_today
+       ) IS DISTINCT FROM (
+         EXCLUDED.pac_kw,
+         EXCLUDED.battery_power_kw,
+         EXCLUDED.battery_soc,
+         EXCLUDED.battery_voltage,
+         EXCLUDED.inverter_temp_c,
+         EXCLUDED.e_today
+       )`,
       [
         INVERTER_SN,
         dateStr,

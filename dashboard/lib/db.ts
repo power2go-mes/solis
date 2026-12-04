@@ -257,11 +257,23 @@ export async function getAuthorizedPlants(): Promise<PlantInfo[]> {
 }
 
 export async function getLatestTelemetry(
-  stationId: string
+  stationId: string,
+  dashboardOnly = false
 ): Promise<TelemetryLatest | null> {
   try {
     const res = await pool.query(
-      `SELECT * FROM solis_telemetry_latest WHERE station_id = $1 LIMIT 1`,
+      `SELECT ${dashboardOnly ? `station_id, station_name, updated_at, solar_power_kw,
+        battery_soc, battery_power_kw, battery_direction, grid_power_kw, load_power_kw,
+        jsonb_build_object(
+          'batteryPercent', raw_data->'batteryPercent',
+          'psum', raw_data->'psum', 'psumV2', raw_data->'psumV2',
+          'dayEnergy', raw_data->'dayEnergy',
+          'doubleAmmeterStorageDayEnergy', raw_data->'doubleAmmeterStorageDayEnergy',
+          'batteryTodayChargeEnergy', raw_data->'batteryTodayChargeEnergy',
+          'batteryTodayDischargeEnergy', raw_data->'batteryTodayDischargeEnergy',
+          'batteryDischargeEnergy', raw_data->'batteryDischargeEnergy'
+        ) AS raw_data` : "*"}
+        FROM solis_telemetry_latest WHERE station_id = $1 LIMIT 1`,
       [stationId]
     );
     if (res.rows.length === 0) return null;
@@ -313,6 +325,8 @@ export interface ChartSeriesData {
   tariffUnit: string;
   rangeType: "day" | "week" | "month" | "year" | "custom";
   currentNowIndex?: number;
+  resolutionMinutes?: number;
+  sampleCounts?: number[];
 }
 
 export async function getPlantPowerCurve(
@@ -341,8 +355,10 @@ export async function getPlantPowerCurve(
     const res = await pool.query(
       `SELECT id, station_id, curve_date::text, timestamp_epoch, time_str,
               battery_power_kw, battery_state, battery_soc,
-              solar_power_kw, grid_power_kw, load_power_kw
-       FROM solis_battery_power_curve
+              solar_power_kw, grid_power_kw, load_power_kw,
+              (to_jsonb(curve)->>'resolution_minutes')::int AS resolution_minutes,
+              (to_jsonb(curve)->>'sample_count')::int AS sample_count
+       FROM solis_battery_power_curve AS curve
        WHERE station_id = $1 AND curve_date = $2
        ORDER BY time_str ASC`,
       [stationId, targetDate]
@@ -377,6 +393,8 @@ export async function getPlantPowerCurve(
           load_power_kw: useLiveLoad ? liveKw : Number(r.load_power_kw) || 0,
           load_unavailable: missingLoadSeries && !useLiveLoad,
           load_from_live: useLiveLoad,
+          resolution_minutes: Number(r.resolution_minutes) || 5,
+          sample_count: Number(r.sample_count) || 1,
         };
       });
     }
@@ -476,6 +494,8 @@ export async function getAggregatedChartData(
       socUnit: "%",
       tariffUnit: "PKR/kWh",
       rangeType: "day",
+      resolutionMinutes: Math.max(5, ...points.map(point => point.resolution_minutes ?? 5)),
+      sampleCounts: points.map(point => point.sample_count ?? 1),
       currentNowIndex: isToday ? (currentNowIndex >= 0 ? currentNowIndex : times.length - 1) : -1,
     };
   }

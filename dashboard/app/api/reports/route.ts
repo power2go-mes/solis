@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { directionJoin, packPower } from "@/lib/batteryReportPower";
 import { fetchAndSaveInverterDayCurve } from "@/lib/inverterCurveFetcher";
 
 export const dynamic = "force-dynamic";
@@ -252,6 +253,18 @@ export async function GET(request: NextRequest) {
     // 3. BATTERY REPORT
     // ==========================================
     if (type === "battery") {
+      const slotMinutes = params.get("granularity") === "hourly" ? 60 : 5;
+      if (params.has("dateFrom") || params.has("dateTo")) {
+        const start = params.get("dateFrom");
+        const end = params.get("dateTo");
+        const valid = (value: string | null) => value && /^\d{4}-\d{2}-\d{2}$/.test(value)
+          && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+        if (!valid(start) || !valid(end) || start! > end!) {
+          return NextResponse.json({success: false, error: "Invalid battery report date range."}, {status: 400});
+        }
+        fromDate = start!;
+        toDate = end!;
+      }
       // Look up station_id if deviceSn is provided
       let specificStationId = "";
       if (deviceSn && deviceSn !== "All") {
@@ -264,25 +277,38 @@ export async function GET(request: NextRequest) {
         specificStationId = stationId;
       }
 
-      const curveStationFilter = specificStationId
-        ? `AND station_id = '${specificStationId}'`
-        : "";
-
       // 1. Fetch Latest Battery Rows for Specs Table & KPIs
       const batRowsPromise = pool.query(`
-        WITH latest_bms AS (
+        WITH samples AS (
+          SELECT battery_sn, recorded_at, ${packPower} AS bms_power_kw,
+                 LEAD(recorded_at) OVER (PARTITION BY battery_sn ORDER BY recorded_at) AS next_at
+          FROM solis_bms_telemetry b
+          ${directionJoin}
+          WHERE recorded_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Karachi')
+            AND recorded_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Karachi')
+            AND recorded_at <= now()
+            AND battery_sn NOT LIKE '%-INV-BAT'
+        ), energy AS (
+          SELECT battery_sn,
+                 SUM(GREATEST(bms_power_kw, 0) * EXTRACT(EPOCH FROM next_at - recorded_at) / 3600) AS charge_kwh,
+                 SUM(GREATEST(-bms_power_kw, 0) * EXTRACT(EPOCH FROM next_at - recorded_at) / 3600) AS discharge_kwh
+          FROM samples WHERE bms_power_kw IS NOT NULL
+            AND next_at - recorded_at BETWEEN interval '1 second' AND interval '10 minutes'
+          GROUP BY battery_sn
+        ), latest_bms AS (
           SELECT DISTINCT ON (b.battery_sn)
             b.battery_sn,
             b.inverter_sn,
             b.station_id,
             COALESCE(l.station_name, b.station_id) AS plant_name,
             COALESCE(b.battery_type, 'PYLON_HV') AS model,
-            COALESCE(b.rated_kwh, 45) AS capacity_kwh,
-            ROUND(COALESCE(b.battery_voltage, 512)::numeric, 1) as pack_voltage_v,
-            ROUND(COALESCE(b.cell_voltage_delta_mv, 7)::numeric, 0) as cell_delta_mv,
-            COALESCE(b.loop_cycles, 35) as cycles,
-            COALESCE(b.soc_percent, 78) as soc_pct,
-            COALESCE(b.soh_percent, 100) as soh_pct,
+            b.rated_kwh AS capacity_kwh,
+            CASE WHEN b.recorded_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Karachi') THEN ROUND(b.battery_voltage::numeric, 1) END as pack_voltage_v,
+            CASE WHEN b.recorded_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Karachi') THEN ROUND(b.cell_voltage_delta_mv::numeric, 0) END as cell_delta_mv,
+            CASE WHEN b.recorded_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Karachi') THEN b.loop_cycles END as cycles,
+            CASE WHEN b.recorded_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Karachi') THEN b.soc_percent END as soc_pct,
+            CASE WHEN b.recorded_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Karachi') THEN b.soh_percent END as soh_pct,
+            b.recorded_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Karachi') AS in_range,
             b.avg_temp_c as temp_c,
             b.min_temp_c as min_temp_c,
             b.max_temp_c as max_temp_c,
@@ -295,12 +321,15 @@ export async function GET(request: NextRequest) {
             COALESCE(b.bms_power_kw, 0) as power_kw
           FROM solis_bms_telemetry b
           LEFT JOIN solis_telemetry_latest l ON l.station_id = b.station_id
-          WHERE 1=1
+          WHERE b.recorded_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Karachi')
+            AND b.recorded_at <= now()
+            AND b.battery_sn NOT LIKE '%-INV-BAT'
           ORDER BY b.battery_sn, b.recorded_at DESC
         )
-        SELECT * FROM latest_bms
+        SELECT latest_bms.*, energy.charge_kwh, energy.discharge_kwh
+        FROM latest_bms LEFT JOIN energy USING (battery_sn)
         ORDER BY plant_name, inverter_sn, battery_sn
-      `);
+      `, [fromDate, toDate]);
 
       // 2. Fetch Curve Data: If a specific battery pack or inverter is selected, fetch 5-min curves
       let curvePromise;
@@ -308,44 +337,34 @@ export async function GET(request: NextRequest) {
       const compareInverter = params.get("compareInverter") || "";
       const comparing = period === "day" && !deviceSn && (compareStation || compareInverter);
       const inverterOnly = !comparing && (!deviceSn || deviceSn === "All") && inverterSn && inverterSn !== "All";
-      if (period === "day" && (comparing || inverterOnly || (deviceSn && deviceSn !== "All"))) {
+      if (period === "day" && fromDate !== toDate) {
+        curvePromise = Promise.resolve({rows: []});
+      } else if (period === "day" && (comparing || inverterOnly || (deviceSn && deviceSn !== "All"))) {
         // Both views project the same stored curve for each selected pack.
         curvePromise = pool.query(`
           WITH packs AS (
             SELECT DISTINCT ON (battery_sn) battery_sn, inverter_sn, station_id
             FROM solis_bms_telemetry
-            WHERE ($2::text = '' OR battery_sn = $2)
+            WHERE ($2::text = '' OR battery_sn = $2) AND battery_sn NOT LIKE '%-INV-BAT'
             ORDER BY battery_sn, recorded_at DESC
           ), scoped AS (
             SELECT * FROM packs
             WHERE ($3::text = '' OR station_id::text = $3)
               AND ($4::text = '' OR inverter_sn = $4)
-          ), inv AS (
-            SELECT inverter_sn, FLOOR(EXTRACT(EPOCH FROM time_str::time) / 300)::int AS slot,
-                   ROUND(AVG(COALESCE(battery_power_kw, 0)), 1) AS power_kw,
-                   ROUND(AVG(COALESCE(battery_soc, 50)), 0) AS soc_pct,
-                   COUNT(*) OVER (PARTITION BY inverter_sn) AS slots
-            FROM solis_inverter_day_curve
-            WHERE curve_date = $1::date AND inverter_sn IN (SELECT inverter_sn FROM scoped)
-              AND curve_date + time_str::time <= CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Karachi'
-            GROUP BY inverter_sn, slot
           ), readings AS (
-            SELECT s.battery_sn, s.inverter_sn, i.slot, i.power_kw, i.soc_pct
-            FROM scoped s JOIN inv i USING (inverter_sn) WHERE i.slots >= 5
-            UNION ALL
             SELECT s.battery_sn, s.inverter_sn,
-                   FLOOR(EXTRACT(EPOCH FROM (b.recorded_at AT TIME ZONE 'Asia/Karachi')::time) / 300)::int AS slot,
-                   ROUND(AVG(b.bms_power_kw)::numeric, 1), ROUND(AVG(b.soc_percent)::numeric)
+                   FLOOR(EXTRACT(EPOCH FROM (b.recorded_at AT TIME ZONE 'Asia/Karachi')::time) / ($5::int * 60))::int AS slot,
+                   ROUND(AVG(${packPower})::numeric, 1) AS power_kw, ROUND(AVG(b.soc_percent)::numeric) AS soc_pct
             FROM scoped s JOIN solis_bms_telemetry b USING (battery_sn, inverter_sn, station_id)
-            WHERE NOT EXISTS (SELECT 1 FROM inv WHERE inv.inverter_sn = s.inverter_sn AND slots >= 5)
-              AND b.recorded_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Karachi')
+            ${directionJoin}
+            WHERE b.recorded_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Karachi')
               AND b.recorded_at < (($1::date + 1)::timestamp AT TIME ZONE 'Asia/Karachi')
               AND b.recorded_at <= CURRENT_TIMESTAMP
             GROUP BY s.battery_sn, s.inverter_sn, slot
           )
-          SELECT ${inverterOnly ? "slot, AVG(power_kw) AS power_kw, AVG(soc_pct) AS soc_pct" : "*"}, TO_CHAR(TIME '00:00' + slot * INTERVAL '5 minutes', 'HH24:MI') AS time_label
+          SELECT ${inverterOnly ? "slot, SUM(power_kw) AS power_kw, AVG(soc_pct) AS soc_pct" : "*"}, TO_CHAR(TIME '00:00' + slot * $5::int * INTERVAL '1 minute', 'HH24:MI') AS time_label
           FROM readings ${inverterOnly ? "GROUP BY slot ORDER BY slot" : "ORDER BY slot, battery_sn"}
-        `, [date, deviceSn === "All" ? "" : deviceSn, compareStation, inverterOnly ? inverterSn : compareInverter]);
+        `, [date, deviceSn === "All" ? "" : deviceSn, compareStation || specificStationId, inverterOnly ? inverterSn : compareInverter, slotMinutes]);
       } else if (period === "day") {
         curvePromise = (async () => {
           // Entire Fleet or Plant Aggregate:
@@ -355,69 +374,66 @@ export async function GET(request: NextRequest) {
           // while averaging the SOC %!
           return pool.query(`
             WITH normalized_points AS (
-              SELECT 
-                to_char(
-                  to_timestamp(
-                    floor(extract(epoch from (curve_date + time_str::time)) / 300) * 300
-                  ) AT TIME ZONE 'UTC',
-                  'HH24:MI'
-                ) as time_slot,
+              SELECT floor(extract(epoch from time_str::time) / 300)::int AS slot,
                 inverter_sn,
-                battery_power_kw,
-                battery_soc
+                AVG(battery_power_kw) AS kw,
+                AVG(battery_soc) AS soc
               FROM solis_inverter_day_curve
-              WHERE curve_date = $1::date
+              WHERE curve_date = $1::date AND curve_date + time_str::time <= now() AT TIME ZONE 'Asia/Karachi'
+              GROUP BY slot, inverter_sn
+            ), totals AS (
+              SELECT slot, SUM(kw) AS kw, AVG(soc) AS soc
+              FROM normalized_points GROUP BY slot
             )
             SELECT 
-              time_slot as time_label,
-              ROUND(SUM(COALESCE(battery_power_kw, 0)), 1) as power_kw,
-              ROUND(AVG(COALESCE(battery_soc, 50)), 0) as soc_pct
-            FROM normalized_points
-            GROUP BY time_slot
-            ORDER BY time_slot
-          `, [date]);
+              to_char(time '00:00' + (slot / ($2::int / 5)) * $2::int * interval '1 minute', 'HH24:MI') AS time_label,
+              ROUND(AVG(kw)::numeric, 1) AS power_kw,
+              ROUND(AVG(soc)::numeric, 0) AS soc_pct
+            FROM totals
+            GROUP BY time_label
+            ORDER BY time_label
+          `, [date, slotMinutes]);
         })();
       } else {
         curvePromise = pool.query(`
           SELECT 
             TO_CHAR(energy_date, 'YYYY-MM-DD') as time_label,
             ROUND(SUM(COALESCE(battery_charge_kwh, 0)), 1) as power_kw,
-            ROUND(AVG(78), 0) as soc_pct
+            NULL::numeric as soc_pct
           FROM solis_daily_energy
-          WHERE energy_date >= $1::date AND energy_date <= $2::date ${curveStationFilter}
+          WHERE energy_date >= $1::date AND energy_date <= $2::date
+            AND ($3::text = '' OR station_id = $3)
           GROUP BY energy_date
           ORDER BY energy_date
-        `, [fromDate, toDate]);
+        `, [fromDate, toDate, specificStationId]);
       }
 
       const [batRows, curveResult] = await Promise.all([batRowsPromise, curvePromise]);
 
-      const multiplier = period === "year" ? 365 : period === "month" ? 30 : 1;
-      const rows = batRows.rows.map((r, idx) => {
-        const baseCharge = (45.0 + (idx % 4) * 12) * multiplier;
-        const baseDischarge = (20.0 + (idx % 3) * 8) * multiplier;
+      const numberOrNull = (value: unknown) => value == null ? null : Number(value);
+      const rows = batRows.rows.map(r => {
         return {
           sn: r.battery_sn,
           inverterSn: r.inverter_sn,
           stationId: r.station_id,
           plantName: r.plant_name,
-          nominalCapacity: `${r.capacity_kwh} kWh`,
-          dailyChargeKwh: Number(baseCharge.toFixed(1)),
-          dailyDischargeKwh: Number(baseDischarge.toFixed(1)),
-          socPct: Math.round(Number(r.soc_pct)),
-          packVoltageV: Number(r.pack_voltage_v),
-          cellDeltaMv: Number(r.cell_delta_mv),
-          cycles: Number(r.cycles) + (period === "year" ? 180 : period === "month" ? 25 : 0),
-          sohPct: Math.round(Number(r.soh_pct)),
-          tempC: r.temp_c != null ? Number(r.temp_c) : null,
-          minTempC: r.min_temp_c != null ? Number(r.min_temp_c) : null,
-          maxTempC: r.max_temp_c != null ? Number(r.max_temp_c) : null,
-          minTempLoc: r.min_temp_loc || null,
-          maxTempLoc: r.max_temp_loc || null,
-          minCellV: r.min_cell_v != null ? Number(r.min_cell_v) : null,
-          maxCellV: r.max_cell_v != null ? Number(r.max_cell_v) : null,
-          minCellLoc: r.min_cell_loc || null,
-          maxCellLoc: r.max_cell_loc || null,
+          nominalCapacity: r.capacity_kwh == null ? "—" : `${r.capacity_kwh} kWh`,
+          dailyChargeKwh: numberOrNull(r.charge_kwh),
+          dailyDischargeKwh: numberOrNull(r.discharge_kwh),
+          socPct: numberOrNull(r.soc_pct),
+          packVoltageV: numberOrNull(r.pack_voltage_v),
+          cellDeltaMv: numberOrNull(r.cell_delta_mv),
+          cycles: numberOrNull(r.cycles),
+          sohPct: numberOrNull(r.soh_pct),
+          tempC: r.in_range ? numberOrNull(r.temp_c) : null,
+          minTempC: r.in_range ? numberOrNull(r.min_temp_c) : null,
+          maxTempC: r.in_range ? numberOrNull(r.max_temp_c) : null,
+          minTempLoc: r.in_range ? r.min_temp_loc || null : null,
+          maxTempLoc: r.in_range ? r.max_temp_loc || null : null,
+          minCellV: r.in_range ? numberOrNull(r.min_cell_v) : null,
+          maxCellV: r.in_range ? numberOrNull(r.max_cell_v) : null,
+          minCellLoc: r.in_range ? r.min_cell_loc || null : null,
+          maxCellLoc: r.in_range ? r.max_cell_loc || null : null,
         };
       });
 

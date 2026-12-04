@@ -3,6 +3,8 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import Image from "next/image";
 import * as echarts from "echarts";
+import { fetchDashboardData } from "@/lib/fetchDashboardData";
+import { useBackgroundRefresh } from "@/lib/useBackgroundRefresh";
 import {
   ChevronLeft,
   ChevronRight,
@@ -256,9 +258,7 @@ export default function SolisMobilePlantDetail({
   // Fetch telemetry
   const loadTelemetry = useCallback(async () => {
     try {
-      const res = await fetch(`/api/telemetry/latest?stationId=${selectedPlantId}`, {
-        cache: "no-store",
-      });
+      const res = await fetchDashboardData(`/api/telemetry/latest?stationId=${selectedPlantId}&fields=dashboard`, 10_000);
       const data = await res.json();
       if (data.success && data.telemetry) {
         setTelemetry(data.telemetry);
@@ -271,16 +271,17 @@ export default function SolisMobilePlantDetail({
   // Fetch the selected chart range and daily energy totals for the KPI cards.
   const loadCurve = useCallback(async () => {
     try {
+      const ttl = currentDate === getPktDateStr() ? 45_000 : 600_000;
       const [curveRes, dailyRes] = await Promise.all([
         granularity === "Day"
-          ? fetch(
+          ? fetchDashboardData(
               `/api/telemetry/curve?stationId=${selectedPlantId}&range=day&date=${currentDate}`,
-              { cache: "no-store" }
+              ttl
             )
           : Promise.resolve(null),
-        fetch(
+        fetchDashboardData(
           `/api/energy/daily?stationId=${selectedPlantId}&startDate=${currentDate}&endDate=${currentDate}`,
-          { cache: "no-store" }
+          ttl
         ),
       ]);
 
@@ -307,12 +308,10 @@ export default function SolisMobilePlantDetail({
   }, [selectedPlantId, currentDate, granularity]);
 
   // Fetch plant details (inverters, batteries, alarms, plant info)
-  const loadPlantDetails = useCallback(async () => {
-    setIsDetailsLoading(true);
+  const loadPlantDetails = useCallback(async (background = false) => {
+    if (!background) setIsDetailsLoading(true);
     try {
-      const res = await fetch(`/api/plant/details?stationId=${selectedPlantId}`, {
-        cache: "no-store",
-      });
+      const res = await fetchDashboardData(`/api/plant/details?stationId=${selectedPlantId}`, 120_000);
       if (res.ok) {
         const data = await res.json();
         if (data.success) {
@@ -322,22 +321,33 @@ export default function SolisMobilePlantDetail({
     } catch (err) {
       console.error("Error loading mobile plant details:", err);
     } finally {
-      setIsDetailsLoading(false);
+      if (!background) setIsDetailsLoading(false);
     }
   }, [selectedPlantId]);
 
+  const viewingOverview = activeBottomNav === "Overview";
+  const needsPlantDetails = ["Device", "Alarm", "Info", "Settings"].includes(activeBottomNav);
   useEffect(() => {
-    loadTelemetry();
-    loadCurve();
-    loadPlantDetails();
-    // Auto-update live telemetry from database every 15 seconds
-    const interval = setInterval(() => {
-      loadTelemetry();
-      loadCurve();
-      loadPlantDetails();
-    }, 15_000);
-    return () => clearInterval(interval);
-  }, [loadTelemetry, loadCurve, loadPlantDetails]);
+    if (viewingOverview) loadTelemetry();
+  }, [viewingOverview, loadTelemetry]);
+  useEffect(() => {
+    if (viewingOverview) loadCurve();
+  }, [viewingOverview, loadCurve]);
+  useEffect(() => {
+    if (needsPlantDetails) loadPlantDetails();
+  }, [needsPlantDetails, loadPlantDetails]);
+  const refreshTelemetry = useCallback(async () => {
+    if (viewingOverview) await loadTelemetry();
+  }, [viewingOverview, loadTelemetry]);
+  const refreshCurve = useCallback(async () => {
+    if (viewingOverview && granularity === "Day" && currentDate === getPktDateStr()) await loadCurve();
+  }, [viewingOverview, granularity, currentDate, loadCurve]);
+  useBackgroundRefresh(refreshTelemetry, 15_000);
+  useBackgroundRefresh(refreshCurve, 60_000);
+  const refreshPlantDetails = useCallback(async () => {
+    if (needsPlantDetails) await loadPlantDetails(true);
+  }, [needsPlantDetails, loadPlantDetails]);
+  useBackgroundRefresh(refreshPlantDetails, 180_000);
 
   // Date formatted for display: "19/11/2026"
   const [y, m, d] = currentDate.split("-");
@@ -413,7 +423,7 @@ export default function SolisMobilePlantDetail({
         name: "PV",
         type: "line",
         smooth: true,
-        showSymbol: false,
+        showSymbol: dayCurveData?.resolutionMinutes === 1440,
         data: pvData,
         lineStyle: { color: "#eab308", width: 2 },
         areaStyle: {
@@ -440,7 +450,7 @@ export default function SolisMobilePlantDetail({
         name: "Grid",
         type: "line",
         smooth: true,
-        showSymbol: false,
+        showSymbol: dayCurveData?.resolutionMinutes === 1440,
         data: gridData,
         lineStyle: { color: "#3b82f6", width: 1.5 },
       });
@@ -451,7 +461,7 @@ export default function SolisMobilePlantDetail({
         name: "Battery",
         type: "line",
         smooth: true,
-        showSymbol: false,
+        showSymbol: dayCurveData?.resolutionMinutes === 1440,
         data: batData,
         lineStyle: { color: "#22c55e", width: 1.5 },
       });
@@ -462,7 +472,7 @@ export default function SolisMobilePlantDetail({
         name: "Total Load",
         type: "line",
         smooth: true,
-        showSymbol: false,
+        showSymbol: dayCurveData?.resolutionMinutes === 1440,
         data: loadData,
         lineStyle: { color: "#8b5cf6", width: 1.8 },
       });
@@ -522,13 +532,13 @@ export default function SolisMobilePlantDetail({
     const tariffFeedIn = dayCurveData.feedInTariffData || timestamps.map(() => 2.2);
     const socSeries: echarts.SeriesOption[] = [];
     if (visibleSeries.soc) {
-      socSeries.push({ name: "SOC", type: "line", smooth: true, showSymbol: false, data: socData, lineStyle: { color: "#10b981", width: 1.8 } });
+      socSeries.push({ name: "SOC", type: "line", smooth: true, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: socData, lineStyle: { color: "#10b981", width: 1.8 } });
     }
     if (visibleSeries.purchaseTariff) {
-      socSeries.push({ name: "Purchase Tariff", type: "line", yAxisIndex: 1, showSymbol: false, data: tariffPurchase, lineStyle: { color: "#38bdf8", width: 1.5 } });
+      socSeries.push({ name: "Purchase Tariff", type: "line", yAxisIndex: 1, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: tariffPurchase, lineStyle: { color: "#38bdf8", width: 1.5 } });
     }
     if (visibleSeries.feedInTariff) {
-      socSeries.push({ name: "Feed-in Tariff", type: "line", yAxisIndex: 1, showSymbol: false, data: tariffFeedIn, lineStyle: { color: "#2563eb", width: 1.5 } });
+      socSeries.push({ name: "Feed-in Tariff", type: "line", yAxisIndex: 1, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: tariffFeedIn, lineStyle: { color: "#2563eb", width: 1.5 } });
     }
 
     const socOption: echarts.EChartsOption = {
@@ -657,7 +667,7 @@ export default function SolisMobilePlantDetail({
           const yieldVal = dayDailyEnergy
             ? Number(dayDailyEnergy.solar_pv_kwh || 0)
             : pvPoints.length > 0
-            ? Number(pvPoints.reduce((acc: number, v: number | null) => acc + (Number(v) || 0) * (5 / 60), 0).toFixed(2))
+            ? Number(pvPoints.reduce((acc: number, v: number | null, idx: number) => acc + (Number(v) || 0) * ((dayCurveData?.sampleCounts?.[idx] ?? 1) / 12), 0).toFixed(2))
             : 0;
           const chargeVal = dayDailyEnergy
             ? Number(dayDailyEnergy.battery_charge_kwh || 0)
@@ -747,13 +757,13 @@ export default function SolisMobilePlantDetail({
             const dayYieldKwh = dayDailyEnergy
               ? Number(dayDailyEnergy.solar_pv_kwh || 0)
               : pvPoints.length > 0
-              ? pvPoints.reduce((acc: number, v: number | null) => acc + (Number(v) || 0) * (5 / 60), 0)
+              ? pvPoints.reduce((acc: number, v: number | null, idx: number) => acc + (Number(v) || 0) * ((dayCurveData?.sampleCounts?.[idx] ?? 1) / 12), 0)
               : "—";
 
             const dayConsumptionKwh = dayDailyEnergy
               ? Number(dayDailyEnergy.house_load_kwh || 0)
               : loadPoints.length > 0
-              ? loadPoints.reduce((acc: number, v: number | null) => acc + (Number(v) || 0) * (5 / 60), 0)
+              ? loadPoints.reduce((acc: number, v: number | null, idx: number) => acc + (Number(v) || 0) * ((dayCurveData?.sampleCounts?.[idx] ?? 1) / 12), 0)
               : "—";
 
             const dayDischargeKwh = dayDailyEnergy
@@ -893,6 +903,11 @@ export default function SolisMobilePlantDetail({
           </div>
 
           <div className={granularity === "Day" ? "space-y-3" : "hidden"}>
+            {(dayCurveData?.resolutionMinutes ?? 5) > 5 && (
+              <p className="text-xs text-slate-500">
+                {dayCurveData?.resolutionMinutes === 1440 ? "Daily average" : "Hourly averages"}
+              </p>
+            )}
               <div>
                 <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold text-slate-500">
                   <span>Power (kW)</span>

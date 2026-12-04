@@ -57,6 +57,8 @@ export interface PowerCurvePoint {
   load_power_kw: number;
   load_unavailable?: boolean;
   load_from_live?: boolean;
+  resolution_minutes?: number;
+  sample_count?: number;
 }
 
 export interface DailyEnergyRecord {

@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const stationId = searchParams.get("stationId") || "1298491919450797504";
 
-    const telemetry = await getLatestTelemetry(stationId);
+    const telemetry = await getLatestTelemetry(stationId, searchParams.get("fields") === "dashboard");
     if (!telemetry) {
       return NextResponse.json(
         {

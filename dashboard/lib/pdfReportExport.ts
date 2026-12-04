@@ -382,17 +382,17 @@ export interface BatteryPdfRow {
   sn: string;
   plantName: string;
   nominalCapacity: string;
-  dailyChargeKwh: number;
-  dailyDischargeKwh: number;
-  dailyCycles: number;
-  currentSocPct: number;
-  healthSohPct: number;
-  temperatureC: number;
+  dailyChargeKwh: number | null;
+  dailyDischargeKwh: number | null;
+  dailyCycles: number | null;
+  currentSocPct: number | null;
+  healthSohPct: number | null;
+  temperatureC: number | null;
   batteryStatus: string;
 }
 
 export interface ExportBatteryReportPdfOptions {
-  period: "Day" | "Month" | "Year";
+  period: "Day" | "Month" | "Year" | "Range";
   reportDate: string;
   selectedSn: string;
   rows: BatteryPdfRow[];
@@ -453,16 +453,12 @@ export function exportBatteryReportToPdf({
     r.sn,
     r.plantName,
     r.nominalCapacity,
-    period === "Month" || period === "Year"
-      ? `${(r.dailyChargeKwh / 1000).toFixed(2)} MWh`
-      : `${Math.round(r.dailyChargeKwh)} kWh`,
-    period === "Month" || period === "Year"
-      ? `${(r.dailyDischargeKwh / 1000).toFixed(2)} MWh`
-      : `${Math.round(r.dailyDischargeKwh)} kWh`,
-    `${r.dailyCycles}`,
-    `${Math.round(r.currentSocPct)}%`,
-    `${Math.round(r.healthSohPct)}%`,
-    `${Math.round(r.temperatureC)}°C`,
+    r.dailyChargeKwh == null ? "—" : `${r.dailyChargeKwh.toFixed(2)} kWh`,
+    r.dailyDischargeKwh == null ? "—" : `${r.dailyDischargeKwh.toFixed(2)} kWh`,
+    r.dailyCycles == null ? "—" : String(r.dailyCycles),
+    r.currentSocPct == null ? "—" : `${Math.round(r.currentSocPct)}%`,
+    r.healthSohPct == null ? "—" : `${Math.round(r.healthSohPct)}%`,
+    r.temperatureC == null ? "—" : `${Math.round(r.temperatureC)}°C`,
     r.batteryStatus,
   ]);
 
@@ -473,8 +469,8 @@ export function exportBatteryReportToPdf({
         "Battery SN",
         "Plant Name",
         "Capacity",
-        "Charge",
-        "Discharge",
+        "Est. Charge",
+        "Est. Discharge",
         "Cycles",
         "SOC %",
         "SOH %",

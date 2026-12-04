@@ -156,7 +156,9 @@ export async function fetchAndSaveInverterDayCurve(invSn: string, dateStr: strin
 
       // Clean up previous records for this inverter and date to prevent duplicate offsets
       await pool.query(
-        `DELETE FROM solis_inverter_day_curve WHERE inverter_sn = $1 AND curve_date = $2::date`,
+        `DELETE FROM solis_inverter_day_curve AS curve
+         WHERE inverter_sn = $1 AND curve_date = $2::date
+           AND COALESCE((to_jsonb(curve)->>'resolution_minutes')::int, 5) = 5`,
         [invSn, dateStr]
       );
 
