@@ -3,7 +3,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { PushNotificationManager } from "@/components/PushNotificationManager";
 import { NocAlertManager } from "@/components/NocAlertManager";
-import PwaOpeningSplash from "@/components/PwaOpeningSplash";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -55,7 +54,6 @@ export default function RootLayout({
     >
       <body suppressHydrationWarning className="min-h-full flex flex-col bg-slate-50 text-slate-900">
         {children}
-        <PwaOpeningSplash />
         <PushNotificationManager />
       </body>
     </html>

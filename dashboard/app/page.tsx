@@ -613,16 +613,7 @@ function SolisCloudDashboard() {
 
 export default function Page() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#f5f7fa] text-slate-500 text-sm">
-          <div className="flex flex-col items-center gap-3">
-            <div className="w-8 h-8 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-            <span>Loading SolisCloud Plant Overview...</span>
-          </div>
-        </div>
-      }
-    >
+    <Suspense fallback={null}>
       <SolisCloudDashboard />
     </Suspense>
   );
