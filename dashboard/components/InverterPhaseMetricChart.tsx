@@ -1,7 +1,6 @@
 "use client";
 
-import { fetchDashboardData } from "@/lib/fetchDashboardData";
-import { readChartResponse } from "@/lib/readChartResponse";
+import { fetchChartData } from "@/lib/readChartResponse";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
@@ -94,12 +93,19 @@ export default function InverterPhaseMetricChart({
   });
 
   const togglePhase = (phase: string) => {
-    setActivePhases(prev => ({ ...prev, [phase]: !prev[phase] }));
+    setActivePhases(prev => prev[phase] && Object.values(prev).filter(Boolean).length === 1
+      ? prev : { ...prev, [phase]: !prev[phase] });
   };
 
   const requestScope = (sharedInverters?.includes(selectedInverter) ? [...sharedInverters].sort() : [selectedInverter]).join(",");
   const fetchData = useCallback(async (background = false, force = false) => {
     const id = ++request.current;
+    if (!requestScope) {
+      setRawData([]);
+      setLoading(false);
+      setError(null);
+      return;
+    }
     if (!background) setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -109,9 +115,7 @@ export default function InverterPhaseMetricChart({
         granularity,
       });
       for (const sn of requestScope.split(",")) params.append("sn", sn);
-      const res = await fetchDashboardData(`/api/bms/temperature-history?${params.toString()}`, force ? 0 : 90_000);
-      const json = await readChartResponse(res);
-      if (!json.success) throw new Error(json.error || `Failed to fetch AC ${type}`);
+      const json = await fetchChartData(`/api/bms/temperature-history?${params.toString()}`, force ? 0 : 90_000);
       if (id === request.current) {
         setError(null);
         if (!background || (json.data && json.data.length > 0)) {
@@ -278,12 +282,13 @@ export default function InverterPhaseMetricChart({
           <div className="h-full flex items-center justify-center text-rose-400 text-xs">
             {error}
           </div>
-        ) : !chartData.length ? (
-          <div className="h-full flex items-center justify-center text-gray-500 text-xs">
-            No telemetry data available for this range
+        ) : !chartData.some(row => (activePhases.l1 && row.l1 != null) ||
+          (activePhases.l2 && row.l2 != null) || (activePhases.l3 && row.l3 != null)) ? (
+          <div className="flex h-full items-center justify-center px-3 text-center text-xs text-gray-400">
+            {requestScope ? "No readings for the selected phases and dates." : "No inverter is available for this selection."}
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <LineChart data={chartData} margin={{ top: 10, right: 25, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.5} />
               <XAxis

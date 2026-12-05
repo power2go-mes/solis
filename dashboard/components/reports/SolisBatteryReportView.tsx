@@ -78,7 +78,13 @@ interface BatteryReportRecord {
   maxCellLoc?: string;
 }
 
+type PreviewReport = "Battery" | "Plant" | "Inverter";
+
 interface SolisBatteryReportViewProps {
+  renderPreviewReport?: (report: Exclude<PreviewReport, "Battery">, station: string, date: string) => React.ReactNode;
+  initialPlant?: string;
+  initialStationId?: string;
+  initialDate?: string;
   onSelectBattery?: (sn: string) => void;
 }
 
@@ -86,7 +92,7 @@ function HistoryPanel({ label, children }: { label: string; children: React.Reac
   const panel = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    if (!panel.current || visible) return;
+    if (!panel.current || visible || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) setVisible(true);
     }, { rootMargin: "200px" });
@@ -94,20 +100,25 @@ function HistoryPanel({ label, children }: { label: string; children: React.Reac
     return () => observer.disconnect();
   }, [visible]);
   return <div ref={panel}>{visible ? children : (
-    <div role="status" className="rounded-xl bg-white p-4 text-sm text-slate-600">{label}</div>
+    <button type="button" onClick={() => setVisible(true)}
+      className="min-h-11 w-full rounded-xl border border-slate-200 bg-white p-3 text-left text-sm font-semibold text-slate-700">
+      Load {label}
+    </button>
   )}</div>;
 }
 
-export default function SolisBatteryReportView({ onSelectBattery }: SolisBatteryReportViewProps) {
-  const [selectedPlant, setSelectedPlant] = useState<string>("All");
+export default function SolisBatteryReportView({ onSelectBattery, initialPlant = "All", initialStationId, initialDate, renderPreviewReport }: SolisBatteryReportViewProps) {
+  const [selectedPlant, setSelectedPlant] = useState<string>(renderPreviewReport ? "" : initialPlant);
+  const [previewReport, setPreviewReport] = useState<PreviewReport>("Battery");
+  const showBattery = !renderPreviewReport || (selectedPlant !== "" && previewReport === "Battery");
   const [selectedInverter, setSelectedInverter] = useState<string>("All");
   const [selectedSn, setSelectedSn] = useState<string>("All");
   const [plantDirectory, setPlantDirectory] = useState<{id: string; name: string; batteryInstalled?: boolean}[]>([]);
   const [globalFrom, setGlobalFrom] = useState(() => {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    return initialDate || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
   });
   const [globalTo, setGlobalTo] = useState(() => {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    return initialDate || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
   });
   const [globalGranularity, setGlobalGranularity] = useState<"5min" | "hourly" | "daily">("5min");
   const isSingleDay = globalFrom === globalTo;
@@ -123,7 +134,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
   const [curveData, setCurveData] = useState<any[]>([]);
   const comparing = isSingleDay && selectedSn === "All" && (selectedPlant !== "All" || selectedInverter !== "All");
   const selectedPlantInfo = plantDirectory.find(plant => plant.name === selectedPlant);
-  const station = selectedPlantInfo?.id || batteryRows.find(row => row.plantName === selectedPlant)?.stationId || "";
+  const station = selectedPlantInfo?.id || (selectedPlant === initialPlant ? initialStationId : undefined) || batteryRows.find(row => row.plantName === selectedPlant)?.stationId || "";
   const batterylessPlant = selectedPlantInfo?.batteryInstalled === false && !batteryRows.some(row => row.stationId === selectedPlantInfo.id);
   const scope = new URLSearchParams();
   if (comparing && station) scope.set("compareStation", station);
@@ -136,6 +147,9 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
   const [metrics, setMetrics] = useState({ SOC: true, Charge: false, Discharge: false });
   const [loading, setLoading] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
+  const requestScope = JSON.stringify([selectedPlant, selectedInverter, selectedSn, scopeKey]);
+  const [loadedScope, setLoadedScope] = useState<string | null>(null);
+  const reportPending = showBattery && loadedScope !== requestScope && !reportError;
 
   // Selected Battery Alarms & Alerts
   const [batteryAlarms, setBatteryAlarms] = useState<any[]>([]);
@@ -143,6 +157,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
 
   // Fetch real data on period, sn, or date change with 2-minute auto-refresh
   useEffect(() => {
+    if (!showBattery) return;
     let active = true;
     let fetching = false;
     const fetchData = (showLoading = true) => {
@@ -159,6 +174,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         .then((data) => {
           if (!active) return;
           if (!data.success) throw new Error(data.error || "Battery report could not be loaded.");
+          setLoadedScope(requestScope);
           setComparison(Array.isArray(data.comparison) ? {key: scopeKey, points: data.comparison} : null);
           if (data.success && Array.isArray(data.rows)) {
             setBatteryRows(
@@ -218,10 +234,11 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
       active = false;
       clearInterval(interval);
     };
-  }, [globalFrom, globalTo, globalGranularity, selectedSn, scopeQuery, scopeKey]);
+  }, [globalFrom, globalTo, globalGranularity, selectedSn, scopeQuery, scopeKey, showBattery, requestScope]);
 
   // Keep alarms refreshed independently from the battery report and its loading state.
   useEffect(() => {
+    if (!showBattery) return;
     const controller = new AbortController();
     const params = new URLSearchParams();
     if (selectedSn !== "All") {
@@ -258,7 +275,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
       window.clearInterval(timer);
       controller.abort();
     };
-  }, [selectedSn, selectedInverter, selectedPlant, station]);
+  }, [selectedSn, selectedInverter, selectedPlant, station, showBattery]);
 
 
   // Distinct plants list
@@ -293,17 +310,17 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
       }
     }
     for (const plant of plantDirectory) {
-      if (plant.name === selectedPlant) plants.set(plant.id, plant.name);
+      if (selectedPlant === "All" || plant.id === station) plants.set(plant.id, plant.name);
     }
     return Array.from(plants, ([id, name]) => ({id, name}));
-  }, [batteryRows, plantDirectory, selectedPlant]);
+  }, [batteryRows, plantDirectory, selectedPlant, station]);
 
   // Distinct inverters list (filtered by selectedPlant if not "All")
   const availableInverters = useMemo(() => {
     const invertersMap = new Map<string, { sn: string; label: string; plantName: string }>();
     batteryRows.forEach((r) => {
       if (!r.inverterSn) return;
-      if (selectedPlant !== "All" && r.plantName !== selectedPlant) return;
+      if (selectedPlant !== "All" && (station ? r.stationId !== station : r.plantName !== selectedPlant)) return;
       const label = INVERTER_LABELS[r.inverterSn] || r.inverterSn;
       invertersMap.set(r.inverterSn, { sn: r.inverterSn, label, plantName: r.plantName });
     });
@@ -311,26 +328,29 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
       invertersMap.set("1053050256160016", {sn: "1053050256160016", label: "Adnan home INV1", plantName: selectedPlantInfo.name});
     }
     return Array.from(invertersMap.values()).sort((a, b) => a.label.localeCompare(b.label));
-  }, [batteryRows, selectedPlant, selectedPlantInfo]);
+  }, [batteryRows, selectedPlant, selectedPlantInfo, station]);
 
   // Available battery packs (filtered by plant & inverter)
   const availableBatteryPacks = useMemo(() => {
     return batteryRows.filter((r) => {
-      const matchPlant = selectedPlant === "All" || r.plantName === selectedPlant;
+      const matchPlant = selectedPlant === "All" || (station ? r.stationId === station : r.plantName === selectedPlant);
       const matchInv = selectedInverter === "All" || r.inverterSn === selectedInverter;
       return matchPlant && matchInv;
     });
-  }, [batteryRows, selectedPlant, selectedInverter]);
+  }, [batteryRows, selectedPlant, selectedInverter, station]);
 
   // Final filtered records for KPIs and table
   const filteredRecords = useMemo(() => {
     return batteryRows.filter((r) => {
-      const matchPlant = selectedPlant === "All" || r.plantName === selectedPlant;
+      const matchPlant = selectedPlant === "All" || (station ? r.stationId === station : r.plantName === selectedPlant);
       const matchInv = selectedInverter === "All" || r.inverterSn === selectedInverter;
       const matchSn = selectedSn === "All" || r.sn === selectedSn;
       return matchPlant && matchInv && matchSn;
     });
-  }, [selectedPlant, selectedInverter, selectedSn, batteryRows]);
+  }, [selectedPlant, selectedInverter, selectedSn, batteryRows, station]);
+  const phaseInverter = selectedInverter !== "All" ? selectedInverter
+    : selectedSn !== "All" ? filteredRecords[0]?.inverterSn
+    : availableInverters[0]?.sn;
 
   // Compute KPIs
   const kpiData = useMemo(() => {
@@ -341,7 +361,9 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
       const values = filteredRecords.flatMap(row => row[field] == null ? [] : [row[field]]);
       return values.length ? `${Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)}%` : "—";
     };
-    const coverage = `BMS estimate · ${measured.length}/${filteredRecords.length} packs with data`;
+    const coverage = !filteredRecords.length ? "No battery pack readings for this selection"
+      : !measured.length ? "Insufficient readings to estimate battery energy"
+      : `BMS estimate · ${measured.length}/${filteredRecords.length} packs with data`;
 
     return {
       dailyCharge: measured.length ? totalCharge.toFixed(2) : "—",
@@ -514,7 +536,11 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
           });
           series.push({
             name: `${label} · ${metric}`, type: "line", yAxisIndex: metric === "SOC" ? 1 : 0,
-            showSymbol: data.filter(value => value !== null).length === 1,
+            showSymbol: true,
+            symbolSize: (_value, params) => {
+              const i = params.dataIndex;
+              return data[i] != null && data[i - 1] == null && data[i + 1] == null ? 5 : 0;
+            },
             connectNulls: false, itemStyle: {color},
             lineStyle: {color, width: 2.5, type: "solid"},
             emphasis: {focus: "series"},
@@ -558,12 +584,13 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
     }
     chart.setOption(option, {notMerge: true});
 
-    const handleResize = () => chart.resize();
-    window.addEventListener("resize", handleResize);
+    const observer = new ResizeObserver(() => chart.resize());
+    observer.observe(chartRef.current);
     return () => {
-      window.removeEventListener("resize", handleResize);
+      observer.disconnect();
+      chart.dispose();
     };
-  }, [curveData, comparing, comparison, scopeKey, metrics, filteredRecords, globalGranularity]);
+  }, [curveData, comparing, comparison, scopeKey, metrics, filteredRecords, globalGranularity, showBattery, reportPending]);
 
   // Export Entire Fleet
   const handleExportExcel = () => {
@@ -650,7 +677,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         </div>
 
         {/* Action Controls */}
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        {showBattery && <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             onClick={handleExportExcel}
             disabled={loading || filteredRecords.length === 0}
@@ -675,13 +702,13 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
             inverterLabels={INVERTER_LABELS}
             refreshIntervalSeconds={60}
           />
-        </div>
+        </div>}
       </div>
 
       {/* Global Report Filters Bar (Sticky flush under navbar on scroll) */}
-      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur-md rounded-2xl border border-gray-200 px-4 py-3 flex flex-wrap items-center gap-3 shadow-sm transition-all duration-300">
+      <div className="grid grid-cols-1 min-[400px]:grid-cols-2 items-center gap-2 rounded-2xl border border-gray-200 bg-white px-3 py-3 shadow-sm sm:flex sm:flex-wrap sm:gap-3 sm:px-4 lg:sticky lg:top-0 lg:z-30">
         {/* Plant Filter */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5">
           <Building2 className="w-4 h-4 text-slate-500 shrink-0" />
           <select
             aria-label="Global Plant Filter"
@@ -691,9 +718,10 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
               setSelectedInverter("All");
               setSelectedSn("All");
             }}
-            className="text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
+            className="min-w-0 flex-1 text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
           >
-            <option value="All">All Plants ({uniquePlants.length})</option>
+            {renderPreviewReport && <option value="">Select a plant to view its report</option>}
+            <option value="All">{renderPreviewReport ? "Entire Fleet" : `All Plants (${uniquePlants.length})`}</option>
             {uniquePlants.map((plant) => (
               <option key={plant} value={plant}>
                 {plant}
@@ -703,7 +731,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         </div>
 
         {/* Inverter Filter */}
-        <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto">
+        <div className="flex min-w-0 items-center gap-1.5 min-[400px]:col-span-2 sm:w-auto">
           <Cpu className="w-4 h-4 text-slate-500 shrink-0" />
           <select
             aria-label="Global Inverter Filter"
@@ -724,13 +752,13 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         </div>
 
         {/* Battery Pack Filter */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5">
           <BatteryCharging className="w-4 h-4 text-slate-500 shrink-0" />
           <select
             aria-label="Global Battery Filter"
             value={selectedSn}
             onChange={(e) => setSelectedSn(e.target.value)}
-            className="text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
+            className="min-w-0 flex-1 text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
           >
             <option value="All">All Batteries ({availableBatteryPacks.length})</option>
             {availableBatteryPacks.map((b) => (
@@ -742,7 +770,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         </div>
 
         {/* From Date */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5">
           <label className="text-xs font-medium text-slate-500">From</label>
           <input
             type="date"
@@ -750,12 +778,12 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
             value={globalFrom}
             max={globalTo}
             onChange={(e) => setGlobalFrom(e.target.value)}
-            className="text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500"
+            className="min-w-0 flex-1 text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500"
           />
         </div>
 
         {/* To Date */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5">
           <label className="text-xs font-medium text-slate-500">To</label>
           <input
             type="date"
@@ -763,7 +791,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
             value={globalTo}
             min={globalFrom}
             onChange={(e) => setGlobalTo(e.target.value)}
-            className="text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500"
+            className="min-w-0 flex-1 text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500"
           />
         </div>
 
@@ -772,7 +800,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
           aria-label="Global Granularity"
           value={globalGranularity}
           onChange={(e) => setGlobalGranularity(e.target.value as "5min" | "hourly" | "daily")}
-          className="text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
+          className="min-w-0 text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
         >
           {isSingleDay ? (
             <>
@@ -785,7 +813,22 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         </select>
       </div>
 
+      {renderPreviewReport && selectedPlant !== "" && (
+        <nav aria-label="Report type" className="flex flex-wrap gap-2">
+          {(["Battery", "Plant", "Inverter"] as const).map(report => (
+            <button key={report} type="button" aria-pressed={previewReport === report}
+              onClick={() => setPreviewReport(report)}
+              className="min-h-11 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold aria-pressed:bg-emerald-700 aria-pressed:text-white">
+              {report}
+            </button>
+          ))}
+        </nav>
+      )}
+      {renderPreviewReport && selectedPlant !== "" && previewReport !== "Battery" &&
+        renderPreviewReport(previewReport, station, globalTo)}
+      {showBattery && <>
       {reportError && <p role="alert" className="text-sm text-red-700">{reportError}</p>}
+      {reportPending ? <p role="status" className="rounded-xl bg-white p-4 text-sm text-slate-600">Loading battery readings…</p> : !reportError && <>
       {/* 2. Top Summary KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* KPI 1: Fleet Daily Charge */}
@@ -973,6 +1016,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         </div>
 
         {/* EChart Canvas */}
+        {comparing && <p className="text-xs text-slate-500">Gaps mark intervals without a recorded value.</p>}
         {comparing && <div className="inline-flex gap-1 rounded-lg bg-slate-100 p-1" role="group" aria-label="Comparison metrics">
           {(["SOC", "Charge", "Discharge"] as const).map(metric =>
             <button type="button" key={metric} aria-pressed={metrics[metric]}
@@ -990,7 +1034,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
             {INVERTER_LABELS[pack.inverterSn || ""] || pack.inverterSn} · {pack.sn.replace(pack.inverterSn || "", "") || pack.sn}
           </span>)}
         </div>}
-        <div ref={chartRef} className="w-full h-80" />
+        <div ref={chartRef} className="h-72 w-full min-w-0 sm:h-80" />
       </div>
       ) : (
           <MultiDaySocProfileChart
@@ -1102,7 +1146,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         sharedInverters={selectedPlant === "Menu Karachi Office" ? MENU_KARACHI_AC_INVERTERS : undefined}
         availableInverters={availableInverters.length ? availableInverters : undefined}
         plantName={selectedPlant}
-        defaultInverterSn={selectedInverter !== "All" ? selectedInverter : (availableInverters[0]?.sn || "1053050258180057")}
+        defaultInverterSn={phaseInverter ?? ""}
         globalDateFrom={globalFrom}
         globalDateTo={globalTo}
         globalGranularity={globalGranularity}
@@ -1115,7 +1159,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         sharedInverters={selectedPlant === "Menu Karachi Office" ? MENU_KARACHI_AC_INVERTERS : undefined}
         availableInverters={availableInverters.length ? availableInverters : undefined}
         plantName={selectedPlant}
-        defaultInverterSn={selectedInverter !== "All" ? selectedInverter : (availableInverters[0]?.sn || "1053050258180057")}
+        defaultInverterSn={phaseInverter ?? ""}
         globalDateFrom={globalFrom}
         globalDateTo={globalTo}
         globalGranularity={globalGranularity}
@@ -1137,7 +1181,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
 
       {/* 6. Battery Technical Specification Table */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-2xs overflow-hidden">
-        <div className="p-4 border-b border-gray-100 flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 p-4">
           <div>
             <h3 className="text-sm font-bold text-slate-800">
               Battery Technical Specification Table
@@ -1151,8 +1195,8 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
           </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+        <div className="lg:overflow-x-auto">
+          <table className="battery-spec-table w-full border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50/50 text-slate-400 font-medium">
                 <th className="py-3 px-4">Plant Name</th>
@@ -1174,31 +1218,31 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
             <tbody className="divide-y divide-gray-100">
               {filteredRecords.map((row) => (
                 <tr key={row.sn} className="hover:bg-slate-50/60 transition-colors">
-                  <td className="py-3.5 px-4 font-bold text-slate-800">
+                  <td data-label="Plant Name" className="py-3.5 px-4 font-bold text-slate-800">
                     {row.plantName}
                   </td>
-                  <td className="py-3.5 px-3 font-semibold text-slate-600">
+                  <td data-label="Connected Inverter" className="py-3.5 px-3 font-semibold text-slate-600">
                     {INVERTER_LABELS[row.inverterSn || ""] || row.inverterSn || "N/A"}
                   </td>
-                  <td className="py-3.5 px-3 font-mono font-medium text-[#f37021]">
+                  <td data-label="Battery Pack SN" className="py-3.5 px-3 font-mono font-medium text-[#f37021]">
                     {row.sn}
                   </td>
-                  <td className="py-3.5 px-3 font-medium text-slate-600">
+                  <td data-label="Nominal Capacity" className="py-3.5 px-3 font-medium text-slate-600">
                     {row.nominalCapacity}
                   </td>
-                  <td className="py-3.5 px-3 font-semibold text-emerald-600">
+                  <td data-label="Estimated Charge" className="py-3.5 px-3 font-semibold text-emerald-600">
                     {row.dailyChargeKwh == null ? "—" : `${row.dailyChargeKwh.toFixed(2)} kWh`}
                   </td>
-                  <td className="py-3.5 px-3 font-semibold text-blue-600">
+                  <td data-label="Estimated Discharge" className="py-3.5 px-3 font-semibold text-blue-600">
                     {row.dailyDischargeKwh == null ? "—" : `${row.dailyDischargeKwh.toFixed(2)} kWh`}
                   </td>
-                  <td className="py-3.5 px-3 font-bold text-slate-900">
+                  <td data-label="SOC" className="py-3.5 px-3 font-bold text-slate-900">
                     {row.socPct == null ? "—" : `${row.socPct}%`}
                   </td>
-                  <td className="py-3.5 px-3 text-slate-600 font-medium">
+                  <td data-label="Pack Voltage" className="py-3.5 px-3 text-slate-600 font-medium">
                     {row.packVoltageV == null ? "—" : `${row.packVoltageV} V`}
                   </td>
-                  <td className="py-3.5 px-3 text-slate-600">
+                  <td data-label="Min / Max Cell V" className="py-3.5 px-3 text-slate-600">
                     {row.minCellV != null && row.maxCellV != null ? (
                       <>
                         <span className="font-mono text-blue-600">{row.minCellV}V</span>
@@ -1212,10 +1256,10 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
                       <span className="text-slate-400">--</span>
                     )}
                   </td>
-                  <td className="py-3.5 px-3 text-slate-600 font-medium">
+                  <td data-label="Cell Delta" className="py-3.5 px-3 text-slate-600 font-medium">
                     {row.cellDeltaMv != null ? `${row.cellDeltaMv} mV` : "--"}
                   </td>
-                  <td className="py-3.5 px-3 text-slate-600">
+                  <td data-label="Min / Max Cell Temp" className="py-3.5 px-3 text-slate-600">
                     {row.minTempC != null && row.maxTempC != null ? (
                       <>
                         <span className="font-mono text-blue-600">{row.minTempC}°C</span>
@@ -1229,13 +1273,13 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
                       <span className="text-slate-400">--</span>
                     )}
                   </td>
-                  <td className="py-3.5 px-3 text-slate-600">
+                  <td data-label="Cycles" className="py-3.5 px-3 text-slate-600">
                     {row.cycles ?? "—"}
                   </td>
-                  <td className="py-3.5 px-3 font-semibold text-emerald-600">
+                  <td data-label="SOH" className="py-3.5 px-3 font-semibold text-emerald-600">
                     {row.sohPct == null ? "—" : `${row.sohPct}%`}
                   </td>
-                  <td className="py-3.5 px-4 text-center">
+                  <td data-label="Export / View" className="py-3.5 px-4 text-center">
                     <div className="flex items-center justify-center gap-1.5">
                       <button
                         title="Export 24h Excel for this pack"
@@ -1264,6 +1308,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
           </table>
         </div>
       </div>
+      </>}</>}
     </div>
   );
 }

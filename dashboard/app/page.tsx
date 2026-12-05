@@ -25,6 +25,7 @@ import SolisMobileBottomNav from "@/components/mobile/SolisMobileBottomNav";
 import SolisOMAlarmsPage from "@/components/SolisOMAlarmsPage";
 import SolisPlantReportView from "@/components/reports/SolisPlantReportView";
 import SolisInverterReportView from "@/components/reports/SolisInverterReportView";
+import SolisUnifiedReportView from "@/components/reports/SolisUnifiedReportView";
 import SolisBatteryReportView from "@/components/reports/SolisBatteryReportView";
 import SolisPvReportView from "@/components/reports/SolisPvReportView";
 import SolisDeviceOverviewPage from "@/components/SolisDeviceOverviewPage";
@@ -369,6 +370,8 @@ function SolisCloudDashboard() {
                   setActiveView("device_overview");
                 }}
               />
+            ) : activeView === "report_unified" ? (
+              <SolisUnifiedReportView />
             ) : activeView === "report_pv" ? (
               <SolisPvReportView />
             ) : activeView === "report_battery" ? (
@@ -506,6 +509,10 @@ function SolisCloudDashboard() {
                   navigateToView("device_overview");
                 }}
               />
+            </div>
+          ) : activeView === "report_unified" ? (
+            <div className="min-h-screen bg-[#f7f9fa] p-3 pb-24">
+              <SolisUnifiedReportView />
             </div>
           ) : activeView === "report_pv" ? (
             <div className="p-3 bg-[#f7f9fa] min-h-screen pb-24">

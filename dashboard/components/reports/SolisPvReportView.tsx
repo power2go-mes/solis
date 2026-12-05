@@ -78,7 +78,7 @@ export default function SolisPvReportView() {
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="responsive-data-table w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <th className="py-3.5 px-4">Plant Name</th>
@@ -111,9 +111,9 @@ export default function SolisPvReportView() {
 
                   return (
                     <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3.5 px-4 font-semibold text-slate-900">{row.name}</td>
-                      <td className="py-3.5 px-4 font-mono text-slate-700">{x.toFixed(2)} kWp</td>
-                      <td className="py-3.5 px-4 font-mono text-xs text-slate-700">
+                      <td data-label="Plant" className="py-3.5 px-4 font-semibold text-slate-900">{row.name}</td>
+                      <td data-label="Deployed solar" className="py-3.5 px-4 font-mono text-slate-700">{x.toFixed(2)} kWp</td>
+                      <td data-label="Ideal generation" className="py-3.5 px-4 font-mono text-xs text-slate-700">
                         <span className="text-amber-700 font-semibold">{ideal35.toFixed(1)}</span>
                         <span className="text-slate-300 mx-1.5">|</span>
                         <span className="text-emerald-700 font-semibold">{ideal40.toFixed(1)}</span>
@@ -121,10 +121,10 @@ export default function SolisPvReportView() {
                         <span className="text-blue-700 font-semibold">{ideal45.toFixed(1)}</span>
                         <span className="text-slate-400 ml-1">kWh</span>
                       </td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-emerald-700">
+                      <td data-label="Actual PV today" className="py-3.5 px-4 font-mono font-bold text-emerald-700">
                         {row.dailyYieldKwh.toFixed(2)} kWh
                       </td>
-                      <td className="py-3.5 px-4 font-mono font-bold">
+                      <td data-label="Efficiency" className="py-3.5 px-4 font-mono font-bold">
                         <span
                           className={`px-2 py-0.5 rounded-md text-xs ${
                             effPct >= 80

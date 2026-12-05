@@ -106,14 +106,16 @@ const DEFAULT_INVERTERS: InverterReportRecord[] = [
 ];
 
 interface SolisInverterReportViewProps {
+  stationId?: string;
+  initialDate?: string;
   onSelectInverter?: (sn: string) => void;
 }
 
-export default function SolisInverterReportView({ onSelectInverter }: SolisInverterReportViewProps) {
+export default function SolisInverterReportView({ onSelectInverter, stationId, initialDate }: SolisInverterReportViewProps) {
   const [activeDateTab, setActiveDateTab] = useState<"Day" | "Month" | "Year">("Day");
   const [selectedSn, setSelectedSn] = useState<string>("All");
   const [reportDate, setReportDate] = useState(() => {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    return initialDate || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
   });
   const [inverterRows, setInverterRows] = useState<InverterReportRecord[]>([]);
   const [curveData, setCurveData] = useState<any[]>([]);
@@ -130,7 +132,8 @@ export default function SolisInverterReportView({ onSelectInverter }: SolisInver
       const periodParam = activeDateTab.toLowerCase();
       const invParam = selectedSn !== "All" ? `&deviceSn=${encodeURIComponent(selectedSn)}` : "";
 
-      fetchDashboardData(`/api/reports?type=inverter&period=${periodParam}&date=${reportDate}${invParam}`, 60_000)
+      const stationParam = stationId ? `&stationId=${encodeURIComponent(stationId)}` : "";
+      fetchDashboardData(`/api/reports?type=inverter&period=${periodParam}&date=${reportDate}${invParam}${stationParam}`, 60_000)
         .then((res) => res.json())
         .then((data) => {
           if (!active || (!showLoading && !data.success)) return;

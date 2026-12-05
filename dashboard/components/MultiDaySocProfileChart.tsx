@@ -1,6 +1,6 @@
 "use client";
 
-import { readChartResponse } from "@/lib/readChartResponse";
+import { fetchChartData } from "@/lib/readChartResponse";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
@@ -80,9 +80,7 @@ export default function MultiDaySocProfileChart({
       if (inverterSn) params.set("inverterSn", inverterSn);
       if (batterySn) params.set("batterySn", batterySn);
 
-      const res = await fetch(`/api/bms/temperature-history?${params.toString()}`, { cache: "no-store" });
-      const json = await readChartResponse(res);
-      if (!json.success) throw new Error(json.error || "Failed to load multi-day SOC profile");
+      const json = await fetchChartData(`/api/bms/temperature-history?${params.toString()}`, 0);
       if (id === requestRef.current) {
         setError(null);
         setData(json.data || []);

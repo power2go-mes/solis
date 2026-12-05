@@ -1,7 +1,6 @@
 "use client";
 
-import { fetchDashboardData } from "@/lib/fetchDashboardData";
-import { readChartResponse } from "@/lib/readChartResponse";
+import { fetchChartData } from "@/lib/readChartResponse";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
@@ -83,9 +82,7 @@ export default function InverterAcComparisonChart({
       });
       for (const sn of [inverter1.sn, inverter2.sn].sort()) params.append("sn", sn);
 
-      const res = await fetchDashboardData(`/api/bms/temperature-history?${params.toString()}`, force ? 0 : 90_000);
-      const json = await readChartResponse(res);
-      if (!json.success) throw new Error(json.error || "Failed to fetch AC telemetry comparison");
+      const json = await fetchChartData(`/api/bms/temperature-history?${params.toString()}`, force ? 0 : 90_000);
       if (id === request.current) {
         setError(null);
         if (!background || (json.data && json.data.length > 0)) {

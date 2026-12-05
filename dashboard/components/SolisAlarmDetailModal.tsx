@@ -44,7 +44,6 @@ export default function SolisAlarmDetailModal({
   onViewDevice,
 }: SolisAlarmDetailModalProps) {
   const [copied, setCopied] = React.useState(false);
-  const [acknowledged, setAcknowledged] = React.useState(false);
 
   if (!isOpen || !alarm) return null;
 
@@ -272,19 +271,7 @@ export default function SolisAlarmDetailModal({
               </button>
             )}
 
-            <button
-              onClick={() => {
-                setAcknowledged(true);
-                setTimeout(onClose, 600);
-              }}
-              className={`flex-1 sm:flex-none px-4 py-2 rounded-lg font-medium transition-all ${
-                acknowledged
-                  ? "bg-emerald-600 text-white"
-                  : "bg-slate-900 text-white hover:bg-black"
-              }`}
-            >
-              {acknowledged ? "Acknowledged ✓" : "Acknowledge"}
-            </button>
+            <button type="button" onClick={onClose} className="rounded-lg bg-slate-900 px-4 py-2 font-medium text-white">Close</button>
           </div>
         </div>
       </div>

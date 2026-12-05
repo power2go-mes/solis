@@ -1,10 +1,9 @@
 "use client";
 
-import { readChartResponse } from "@/lib/readChartResponse";
+import { fetchChartData } from "@/lib/readChartResponse";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useBackgroundRefresh } from "@/lib/useBackgroundRefresh";
-import { fetchDashboardData } from "@/lib/fetchDashboardData";
 import {
   LineChart,
   Line,
@@ -180,9 +179,7 @@ export default function BmsTempHistoryChart({
       if (cell && pack !== "all") params.set("batterySn", pack);
 
       const ttl = dateTo === today ? 90_000 : 600_000;
-      const res = await fetchDashboardData(`/api/bms/temperature-history?${params.toString()}`, force ? 0 : ttl);
-      const json = await readChartResponse(res);
-      if (!json.success) throw new Error(json.error || "API error");
+      const json = await fetchChartData(`/api/bms/temperature-history?${params.toString()}`, force ? 0 : ttl);
       if (id === request.current) {
         setError(null);
         if (!background || (json.data && json.data.length > 0)) {

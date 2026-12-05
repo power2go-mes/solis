@@ -120,14 +120,16 @@ const DEFAULT_FLEET_STATIONS: StationTelemetryItem[] = [
 ];
 
 interface SolisPlantReportViewProps {
+  initialStationId?: string;
+  initialDate?: string;
   onSelectPlant?: (plantId: string) => void;
 }
 
-export default function SolisPlantReportView({ onSelectPlant }: SolisPlantReportViewProps) {
+export default function SolisPlantReportView({ onSelectPlant, initialStationId = "All", initialDate }: SolisPlantReportViewProps) {
   const [activeDateTab, setActiveDateTab] = useState<"Day" | "Month" | "Year">("Day");
-  const [selectedFleetFilter, setSelectedFleetFilter] = useState("All");
+  const [selectedFleetFilter, setSelectedFleetFilter] = useState(initialStationId);
   const [reportDate, setReportDate] = useState(() => {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+    return initialDate || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
   });
   const [stationRows, setStationRows] = useState<StationTelemetryItem[]>([]);
   const [chartTimeline, setChartTimeline] = useState<any[]>([]);

@@ -30,47 +30,51 @@ export function NocAlertManager({ embedded = false }: NocAlertManagerProps) {
   const [resolutionNote, setResolutionNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const [loadError, setLoadError] = useState(false);
+  const [actionError, setActionError] = useState("");
+
   // Poll active incidents every 15 seconds
   const fetchIncidents = useCallback(async () => {
     try {
       const res = await fetch("/api/noc/incidents?status=OPEN,ACKNOWLEDGED");
       const data = await res.json();
-      if (data.success && Array.isArray(data.incidents)) {
-        setIncidents(data.incidents);
-      }
+      if (!res.ok || !data.success || !Array.isArray(data.incidents)) throw new Error("Incident data unavailable");
+      setIncidents(data.incidents);
+      setLoadError(false);
     } catch (err) {
+      setLoadError(true);
       console.error("NOC incident poll failed:", err);
     }
   }, []);
 
   useEffect(() => {
     fetchIncidents();
-    const interval = setInterval(fetchIncidents, 15000);
+    const interval = setInterval(() => { if (!document.hidden) void fetchIncidents(); }, 15000);
     return () => clearInterval(interval);
   }, [fetchIncidents]);
 
   // Handle Ignore (instantly dismisses/resolves the alert)
   const handleIgnore = async (id: string) => {
-    // Optimistically filter it out immediately
-    setIncidents((prev) => prev.filter((item) => item.id !== id));
+    setActionError("");
     try {
-      await fetch("/api/noc/ignore", {
+      const response = await fetch("/api/noc/ignore", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ incidentId: id, operatorName: "User" }),
       });
-      fetchIncidents();
-    } catch (err) {
-      console.error("Ignore error:", err);
-      fetchIncidents();
+      if (!response.ok || !(await response.json()).success) throw new Error("Ignore failed");
+      await fetchIncidents();
+    } catch {
+      setActionError("Could not ignore the incident. Try again.");
     }
   };
 
   const handleResolve = async () => {
     if (!resolvingIncident || !resolutionNote.trim()) return;
     setIsSubmitting(true);
+    setActionError("");
     try {
-      await fetch("/api/noc/resolve", {
+      const response = await fetch("/api/noc/resolve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -79,20 +83,23 @@ export function NocAlertManager({ embedded = false }: NocAlertManagerProps) {
           resolutionNotes: resolutionNote.trim(),
         }),
       });
+      if (!response.ok || !(await response.json()).success) throw new Error("Resolve failed");
       setResolvingIncident(null);
       setResolutionNote("");
       fetchIncidents();
     } catch (err) {
-      console.error("Resolve error:", err);
+      setActionError("Could not resolve the incident. Your note is still available.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  if (incidents.length === 0) return null;
+  if (incidents.length === 0 && !loadError && !actionError && !resolvingIncident) return null;
 
   return (
     <>
+      {loadError && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Incident feed is unavailable. <button className="underline" onClick={fetchIncidents}>Retry</button></p>}
+      {actionError && !resolvingIncident && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800">{actionError}</p>}
       {/* NOC Alarm Feed — Embedded inline block or Fixed top banner */}
       <div
         className={
@@ -189,6 +196,7 @@ export function NocAlertManager({ embedded = false }: NocAlertManagerProps) {
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-700">Root Cause & Resolution Notes</label>
+              {actionError && <p role="alert" className="mb-2 text-xs text-rose-700">{actionError}</p>}
               <textarea
                 value={resolutionNote}
                 onChange={(e) => setResolutionNote(e.target.value)}

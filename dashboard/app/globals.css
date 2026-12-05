@@ -50,6 +50,59 @@ nextjs-portal, [data-nextjs-toast], #__next-build-watcher {
   animation: viewFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@media (width < 64rem) {
+  .battery-spec-table,
+  .battery-spec-table tbody {
+    display: block;
+  }
+
+  .battery-spec-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .battery-spec-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding: 1rem;
+  }
+
+  .battery-spec-table td {
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .battery-spec-table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.25rem;
+    color: #475569;
+    font: 600 0.6875rem/1.35 system-ui, sans-serif;
+  }
+
+  .battery-spec-table td:nth-child(3),
+  .battery-spec-table td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .battery-spec-table td:last-child {
+    text-align: left;
+  }
+
+  .battery-spec-table td:last-child > div {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .battery-spec-table td:last-child button {
+    min-height: 2.5rem;
+  }
+}
+
 /* Smooth Interactive Card Hover & Lift */
 .card-hover-smooth {
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease;
@@ -82,4 +135,45 @@ nextjs-portal, [data-nextjs-toast], #__next-build-watcher {
 /* Custom smooth scrollbar */
 * {
   scroll-behavior: smooth;
+}
+
+@media (width < 64rem) {
+  .responsive-data-table,
+  .responsive-data-table tbody { display: block; }
+
+  .responsive-data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .responsive-data-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding: 0.875rem;
+  }
+
+  .responsive-data-table td {
+    min-width: 0;
+    padding: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+
+  .responsive-data-table td[colspan],
+  .responsive-data-table td[data-label="Alarm"],
+  .responsive-data-table td[data-label="Suggested treatment"] { grid-column: 1 / -1; }
+
+  .responsive-data-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.25rem;
+    color: #475569;
+    font-size: 0.6875rem;
+    font-weight: 600;
+  }
 }

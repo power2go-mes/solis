@@ -1,5 +1,6 @@
 "use client";
 
+
 import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import {
@@ -22,6 +23,7 @@ export type SidebarViewType =
   | "report_inverter"
   | "report_battery"
   | "report_pv"
+  | "report_unified"
   | "settings";
 
 interface SolisSidebarProps {
@@ -125,6 +127,7 @@ export default function SolisSidebar({
 
   const isOMActive = activeView === "om_alarms" || activeView === "om_alerts";
   const isReportActive =
+    activeView === "report_unified" || activeView === "report_pv" ||
     activeView === "report_plant" ||
     activeView === "report_inverter" ||
     activeView === "report_battery";
@@ -413,45 +416,7 @@ export default function SolisSidebar({
                   <div className="text-[13px] font-medium text-slate-400 px-3 pt-1 pb-2">
                     Report
                   </div>
-                  <button
-                    onClick={() => {
-                      onSelectView("report_plant");
-                      setActiveFlyout(null);
-                    }}
-                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition-all mb-1 ${
-                      activeView === "report_plant"
-                        ? "border border-orange-300 bg-gradient-to-b from-white to-orange-50/40 text-[#10b981] font-semibold shadow-[0_2px_8px_rgba(243,112,33,0.12)]"
-                        : "text-slate-700 hover:text-slate-900 hover:bg-slate-50 font-normal"
-                    }`}
-                  >
-                    Plant Report
-                  </button>
-                  <button
-                    onClick={() => {
-                      onSelectView("report_inverter");
-                      setActiveFlyout(null);
-                    }}
-                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition-all mb-1 ${
-                      activeView === "report_inverter"
-                        ? "border border-orange-300 bg-gradient-to-b from-white to-orange-50/40 text-[#10b981] font-semibold shadow-[0_2px_8px_rgba(243,112,33,0.12)]"
-                        : "text-slate-700 hover:text-slate-900 hover:bg-slate-50 font-normal"
-                    }`}
-                  >
-                    Inverter Report
-                  </button>
-                  <button
-                    onClick={() => {
-                      onSelectView("report_battery");
-                      setActiveFlyout(null);
-                    }}
-                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition-all ${
-                      activeView === "report_battery"
-                        ? "border border-orange-300 bg-gradient-to-b from-white to-orange-50/40 text-[#10b981] font-semibold shadow-[0_2px_8px_rgba(243,112,33,0.12)]"
-                        : "text-slate-700 hover:text-slate-900 hover:bg-slate-50 font-normal"
-                    }`}
-                  >
-                    Battery Report
-                  </button>
+                  <button type="button" onClick={() => { onSelectView("report_unified"); setActiveFlyout(null); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">Reports</button>
                   <button
                     onClick={() => {
                       onSelectView("report_pv");
@@ -492,36 +457,7 @@ export default function SolisSidebar({
 
               {isReportExpanded && (
                 <div className="pl-6 pr-1 space-y-1 py-0.5 animate-in fade-in duration-150">
-                  <button
-                    onClick={() => onSelectView("report_plant")}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-all font-medium ${
-                      activeView === "report_plant"
-                        ? "border border-orange-200 bg-orange-50 text-[#10b981] font-bold shadow-2xs"
-                        : "text-slate-600 hover:text-slate-900 hover:bg-gray-50"
-                    }`}
-                  >
-                    Plant Report
-                  </button>
-                  <button
-                    onClick={() => onSelectView("report_inverter")}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-all font-medium ${
-                      activeView === "report_inverter"
-                        ? "border border-orange-200 bg-orange-50 text-[#10b981] font-bold shadow-2xs"
-                        : "text-slate-600 hover:text-slate-900 hover:bg-gray-50"
-                    }`}
-                  >
-                    Inverter Report
-                  </button>
-                  <button
-                    onClick={() => onSelectView("report_battery")}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-all font-medium ${
-                      activeView === "report_battery"
-                        ? "border border-orange-200 bg-orange-50 text-[#10b981] font-bold shadow-2xs"
-                        : "text-slate-600 hover:text-slate-900 hover:bg-gray-50"
-                    }`}
-                  >
-                    Battery Report
-                  </button>
+                  <button type="button" onClick={() => { onSelectView("report_unified"); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">Reports</button>
                   <button
                     onClick={() => onSelectView("report_pv")}
                     className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-all font-medium ${
@@ -688,45 +624,8 @@ export default function SolisSidebar({
                   <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-3 mb-1">
                     Reports
                   </div>
-                  <button
-                    onClick={() => {
-                      onSelectView("report_plant");
-                      onCloseMobile();
-                    }}
-                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                      activeView === "report_plant"
-                        ? "bg-orange-50 text-[#10b981] border border-orange-300 font-bold"
-                        : "text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    Plant Report
-                  </button>
-                  <button
-                    onClick={() => {
-                      onSelectView("report_inverter");
-                      onCloseMobile();
-                    }}
-                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                      activeView === "report_inverter"
-                        ? "bg-orange-50 text-[#10b981] border border-orange-300 font-bold"
-                        : "text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    Inverter Report
-                  </button>
-                  <button
-                    onClick={() => {
-                      onSelectView("report_battery");
-                      onCloseMobile();
-                    }}
-                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                      activeView === "report_battery"
-                        ? "bg-orange-50 text-[#10b981] border border-orange-300 font-bold"
-                        : "text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    Battery Report
-                  </button>
+                  <button type="button" onClick={() => { onSelectView("report_unified"); onCloseMobile(); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">Reports</button>
+                  <button type="button" onClick={() => { onSelectView("report_pv"); onCloseMobile(); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">PV</button>
                 </div>
 
                 {/* 4. Settings (Mobile) */}

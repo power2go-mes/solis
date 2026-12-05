@@ -1,5 +1,6 @@
 "use client";
 
+
 import React, { useState, useRef, useEffect } from "react";
 import {
   LayoutGrid,
@@ -44,7 +45,7 @@ export default function SolisMobileBottomNav({
   const isReportActive =
     activeView === "report_plant" ||
     activeView === "report_inverter" ||
-    activeView === "report_battery";
+    activeView === "report_battery" || activeView === "report_pv" || activeView === "report_unified";
   const isFavoritesActive = activeView === "favorites";
 
   return (
@@ -135,48 +136,8 @@ export default function SolisMobileBottomNav({
           <div className="text-[11px] font-bold text-slate-400 px-3 py-1 uppercase tracking-wider">
             Analytical Reports
           </div>
-          <button
-            onClick={() => {
-              onNavigateTab("report_plant");
-              setOpenSubmenu(null);
-            }}
-            className={`w-full text-left px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all ${
-              activeView === "report_plant"
-                ? "bg-emerald-50 text-emerald-700 font-bold border border-emerald-200"
-                : "text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            <span>Plant Report</span>
-            {activeView === "report_plant" && <Check className="w-3.5 h-3.5 text-emerald-600" />}
-          </button>
-          <button
-            onClick={() => {
-              onNavigateTab("report_inverter");
-              setOpenSubmenu(null);
-            }}
-            className={`w-full text-left px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all mt-1 ${
-              activeView === "report_inverter"
-                ? "bg-emerald-50 text-emerald-700 font-bold border border-emerald-200"
-                : "text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            <span>Inverter Report</span>
-            {activeView === "report_inverter" && <Check className="w-3.5 h-3.5 text-emerald-600" />}
-          </button>
-          <button
-            onClick={() => {
-              onNavigateTab("report_battery");
-              setOpenSubmenu(null);
-            }}
-            className={`w-full text-left px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-all mt-1 ${
-              activeView === "report_battery"
-                ? "bg-emerald-50 text-emerald-700 font-bold border border-emerald-200"
-                : "text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            <span>Battery Report</span>
-            {activeView === "report_battery" && <Check className="w-3.5 h-3.5 text-emerald-600" />}
-          </button>
+          <button type="button" onClick={() => { onNavigateTab("report_unified"); setOpenSubmenu(null); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">Reports</button>
+          <button type="button" onClick={() => { onNavigateTab("report_pv"); setOpenSubmenu(null); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">PV</button>
         </div>
       )}
 

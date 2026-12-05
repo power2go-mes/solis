@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import * as echarts from "echarts";
 import { fetchDashboardData } from "@/lib/fetchDashboardData";
@@ -13,11 +14,8 @@ import {
   RotateCw,
   Clock,
   Box,
-  MoreHorizontal,
   Filter,
   Maximize2,
-  HelpCircle,
-  Menu,
   Sun,
   Home,
   BatteryCharging,
@@ -232,7 +230,20 @@ export default function SolisMobilePlantDetail({
   // Data states
   const [telemetry, setTelemetry] = useState<TelemetryLatest | null>(null);
   const [dayCurveData, setDayCurveData] = useState<ChartSeriesData | null>(null);
-  const [dayDailyEnergy, setDayDailyEnergy] = useState<DailyEnergyRecord | null>(null);
+  const energyScope = JSON.stringify([selectedPlantId, currentDate]);
+  const [dailyEnergy, setDailyEnergy] = useState<{scope: string; record: DailyEnergyRecord | null; failed: boolean} | null>(null);
+  const energyRequest = useRef(0);
+  const currentEnergy = dailyEnergy?.scope === energyScope ? dailyEnergy : null;
+  const dayDailyEnergy = currentEnergy?.record ?? null;
+  const pvKwh = Number(dayDailyEnergy?.solar_pv_kwh ?? 0);
+  const exportedKwh = Math.max(0, Number(dayDailyEnergy?.grid_sold_kwh ?? 0));
+  const reportedOnSite = Number(dayDailyEnergy?.self_consumption_kwh ?? 0);
+  const remainingPvKwh = Math.max(0, pvKwh - exportedKwh);
+  const canShowPvSplit = pvKwh > 0 && exportedKwh <= pvKwh && reportedOnSite <= remainingPvKwh + 0.000001;
+  const estimatedOnSite = reportedOnSite === 0 && canShowPvSplit && pvKwh > exportedKwh;
+  const onSiteKwh = estimatedOnSite ? remainingPvKwh : Math.min(remainingPvKwh, Math.max(0, reportedOnSite));
+  const onSiteShare = canShowPvSplit ? 100 * onSiteKwh / pvKwh : 0;
+  const exportShare = canShowPvSplit ? 100 * exportedKwh / pvKwh : 0;
   const [plantDetailsData, setPlantDetailsData] = useState<any>(null);
   const [isDetailsLoading, setIsDetailsLoading] = useState<boolean>(false);
 
@@ -277,9 +288,10 @@ export default function SolisMobilePlantDetail({
 
   // Fetch the selected chart range and daily energy totals for the KPI cards.
   const {remember: rememberDayCurve, refresh: refreshLiveDayCurve} = useLivePlantCurve(selectedPlantId, currentDate, setDayCurveData);
-  const loadCurve = useCallback(async () => {
+  const loadCurve = useCallback(async (force = false) => {
+    const request = ++energyRequest.current;
     try {
-      const ttl = currentDate === getPktDateStr() ? 45_000 : 600_000;
+      const ttl = force ? 0 : currentDate === getPktDateStr() ? 45_000 : 600_000;
       const [curveRes, dailyRes] = await Promise.all([
         granularity === "Day"
           ? fetchDashboardData(
@@ -293,14 +305,9 @@ export default function SolisMobilePlantDetail({
         ),
       ]);
 
-      if (dailyRes.ok) {
-        const dData = await dailyRes.json();
-        if (dData.success && dData.records && dData.records.length > 0) {
-          setDayDailyEnergy(dData.records[0]);
-        } else {
-          setDayDailyEnergy(null);
-        }
-      }
+      const dailyData = dailyRes.ok ? await dailyRes.json() : null;
+      if (request !== energyRequest.current) return;
+      setDailyEnergy({scope: energyScope, record: dailyData?.records?.[0] ?? null, failed: !dailyData?.success});
 
       if (curveRes?.ok) {
         const data = await curveRes.json();
@@ -311,9 +318,12 @@ export default function SolisMobilePlantDetail({
         setDayCurveData(null);
       }
     } catch (err) {
+      if (request === energyRequest.current) {
+        setDailyEnergy(previous => previous?.scope === energyScope && previous.record ? previous : {scope: energyScope, record: null, failed: true});
+      }
       console.error("Error loading mobile curves:", err);
     }
-  }, [selectedPlantId, currentDate, granularity, rememberDayCurve]);
+  }, [selectedPlantId, currentDate, energyScope, granularity, rememberDayCurve]);
 
   // Fetch plant details (inverters, batteries, alarms, plant info)
   const loadPlantDetails = useCallback(async (background = false) => {
@@ -631,17 +641,11 @@ export default function SolisMobilePlantDetail({
           )}
         </div>
 
-        {/* Right Info & Circle 3-Dots Button */}
+        {/* Live power */}
         <div className="flex items-center gap-2">
           {activeBottomNav === "Overview" && (
-            <span className="text-xs text-slate-400 font-mono">0 kW</span>
+            <span className="whitespace-nowrap text-xs text-slate-500 font-mono">{telemetry?.solar_power_kw == null ? "Power unavailable" : Number(telemetry.solar_power_kw).toFixed(1) + " kW"}</span>
           )}
-          <button
-            className="w-8 h-8 rounded-full border border-gray-200 bg-white flex items-center justify-center text-slate-600 hover:bg-gray-50 active:scale-95 transition-all shadow-2xs"
-            title="Options"
-          >
-            <MoreHorizontal className="w-4 h-4" />
-          </button>
         </div>
       </div>
 
@@ -954,118 +958,43 @@ export default function SolisMobilePlantDetail({
           )}
         </div>
 
-        {/* ======================================================== */}
-        {/* 7. PV ANALYSIS GAUGE (SPEEDOMETER ARC SPLIT)             */}
-        {/* ======================================================== */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-2xs p-3.5">
-          {/* Header */}
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-1 text-xs font-bold text-slate-900">
-              <span>PV Analysis</span>
-              <HelpCircle className="w-3.5 h-3.5 text-slate-400" />
-            </div>
-            <div className="flex items-center gap-2">
-              {/* Orange Refresh Circle */}
-              <button
-                onClick={loadCurve}
-                className="w-6 h-6 rounded-md border border-emerald-200 bg-emerald-50/50 flex items-center justify-center text-[#10b981] hover:bg-orange-100 transition-colors"
-                title="Refresh PV Analysis"
-              >
-                <RotateCw className="w-3 h-3" />
-              </button>
-              {/* 3-Line List Toggle */}
-              <button className="w-6 h-6 rounded-md border border-gray-200 flex items-center justify-center text-slate-400 hover:bg-gray-50">
-                <Menu className="w-3 h-3" />
-              </button>
-            </div>
+        <section aria-label="PV Analysis" className="rounded-2xl border border-gray-100 bg-white p-3.5 shadow-2xs">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-xs font-bold text-slate-900">PV Analysis</h2>
+            <button type="button" onClick={() => loadCurve(true)} aria-label="Refresh PV Analysis"
+              className="flex size-9 items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 text-emerald-600">
+              <RotateCw className="size-4" />
+            </button>
           </div>
-
-          {/* Semi-Circular Radial Gauge */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-            {/* SVG Speedometer Gauge (Left 7 cols) */}
-            <div className="sm:col-span-7 flex flex-col items-center relative py-1">
-              <svg viewBox="0 0 200 120" className="w-48 h-auto">
-                {/* Background Track Arc */}
-                <path
-                  d="M 20 105 A 80 80 0 0 1 180 105"
-                  fill="none"
-                  stroke="#f1f5f9"
-                  strokeWidth="14"
-                  strokeLinecap="round"
-                />
-
-                {/* Inner Ticks Guide Arc */}
-                <path
-                  d="M 32 105 A 68 68 0 0 1 168 105"
-                  fill="none"
-                  stroke="#cbd5e1"
-                  strokeWidth="1"
-                  strokeDasharray="2,5"
-                />
-
-                {/* Purple Arc: To Consumption (84% of 180 deg = ~151 deg) */}
-                <path
-                  d="M 20 105 A 80 80 0 0 1 155 40"
-                  fill="none"
-                  stroke="#8b5cf6"
-                  strokeWidth="14"
-                  strokeLinecap="round"
-                />
-
-                {/* Blue Arc: To Grid (16% of 180 deg = ~29 deg) */}
-                <path
-                  d="M 160 45 A 80 80 0 0 1 180 105"
-                  fill="none"
-                  stroke="#38bdf8"
-                  strokeWidth="14"
-                  strokeLinecap="round"
-                />
-
-                {/* Center Lightning Bolt Solar Badge */}
-                <circle cx="100" cy="100" r="16" fill="#fef3c7" stroke="#f97316" strokeWidth="1.5" />
-                <path
-                  d="M 101 92 L 96 100 L 100 100 L 99 108 L 104 100 L 100 100 Z"
-                  fill="#f97316"
-                />
-
-                {/* Scale End Labels */}
-                <text x="18" y="118" fill="#64748b" fontSize="9" fontWeight="600" textAnchor="middle">
-                  {dayDailyEnergy
-                    ? Math.round(((Number(dayDailyEnergy.self_consumption_kwh || 0) || (Number(dayDailyEnergy.solar_pv_kwh || 0) - Number(dayDailyEnergy.grid_sold_kwh || 0))) / Math.max(1, Number(dayDailyEnergy.solar_pv_kwh || 1))) * 100)
-                    : meta.toConsumptionPercent}%
-                </text>
-                <text x="182" y="118" fill="#64748b" fontSize="9" fontWeight="600" textAnchor="middle">
-                  {dayDailyEnergy
-                    ? Math.max(0, 100 - Math.round(((Number(dayDailyEnergy.self_consumption_kwh || 0) || (Number(dayDailyEnergy.solar_pv_kwh || 0) - Number(dayDailyEnergy.grid_sold_kwh || 0))) / Math.max(1, Number(dayDailyEnergy.solar_pv_kwh || 1))) * 100))
-                    : meta.toGridPercent}%
-                </text>
+          {!canShowPvSplit ? (
+            <p role="status" className="py-4 text-xs text-slate-600">
+              {!currentEnergy ? "Loading PV energy…" : currentEnergy.failed ? "PV energy could not be loaded. Try refreshing."
+                : !dayDailyEnergy ? "No PV energy readings for this date."
+                : pvKwh === 0 && exportedKwh === 0 ? "No solar generation recorded for this date."
+                : "The recorded energy totals do not support a PV split for this date."}
+            </p>
+          ) : (
+            <div className="grid items-center gap-3 sm:grid-cols-2">
+              <svg viewBox="0 0 200 120" className="mx-auto h-auto w-full max-w-48" aria-hidden="true">
+                <path d="M 20 105 A 80 80 0 0 1 180 105" fill="none" stroke="#e2e8f0" strokeWidth="14" strokeLinecap="round" />
+                {onSiteShare > 0 && <path d="M 20 105 A 80 80 0 0 1 180 105" pathLength="100"
+                  fill="none" stroke="#8b5cf6" strokeWidth="14" strokeDasharray={onSiteShare + " 100"} />}
+                {exportShare > 0 && <path d="M 180 105 A 80 80 0 0 0 20 105" pathLength="100"
+                  fill="none" stroke="#38bdf8" strokeWidth="14" strokeDasharray={exportShare + " 100"} />}
+                <text x="100" y="99" textAnchor="middle" fill="#334155" fontSize="12" fontWeight="600">{pvKwh.toFixed(2)} kWh</text>
+                <text x="100" y="114" textAnchor="middle" fill="#64748b" fontSize="9">Generated</text>
               </svg>
+              <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-1">
+                <div><dt className="text-slate-600">{estimatedOnSite ? "Retained on site (estimated)" : "To Consumption"}</dt>
+                  <dd className="mt-1 font-semibold text-violet-700">{onSiteKwh.toFixed(2)} kWh · {onSiteShare.toFixed(1)}%</dd></div>
+                <div><dt className="text-slate-600">To Grid</dt>
+                  <dd className="mt-1 font-semibold text-sky-700">{exportedKwh.toFixed(2)} kWh · {exportShare.toFixed(1)}%</dd></div>
+                {pvKwh - onSiteKwh - exportedKwh > 0.01 && <div><dt className="text-slate-600">Unallocated generation</dt>
+                  <dd className="mt-1 font-semibold text-slate-700">{(pvKwh - onSiteKwh - exportedKwh).toFixed(2)} kWh</dd></div>}
+              </dl>
             </div>
-
-            {/* Legend Stats (Right 5 cols) */}
-            <div className="sm:col-span-5 flex flex-col justify-center space-y-2.5 pl-2 sm:pl-0">
-              {/* To Consumption */}
-              <div>
-                <span className="text-[10px] text-slate-400 font-medium">To Consumption</span>
-                <div className="text-xs font-bold text-[#8b5cf6] font-mono mt-0.5">
-                  {dayDailyEnergy
-                    ? `${Number(dayDailyEnergy.self_consumption_kwh || (Number(dayDailyEnergy.solar_pv_kwh || 0) - Number(dayDailyEnergy.grid_sold_kwh || 0))).toFixed(2)}kWh·${Math.round(((Number(dayDailyEnergy.self_consumption_kwh || 0) || (Number(dayDailyEnergy.solar_pv_kwh || 0) - Number(dayDailyEnergy.grid_sold_kwh || 0))) / Math.max(1, Number(dayDailyEnergy.solar_pv_kwh || 1))) * 100)}%`
-                    : `${meta.toConsumptionKwh}kWh·${meta.toConsumptionPercent}%`}
-                </div>
-              </div>
-
-              {/* To Grid */}
-              <div>
-                <span className="text-[10px] text-slate-400 font-medium">To Grid</span>
-                <div className="text-xs font-bold text-[#0284c7] font-mono mt-0.5">
-                  {dayDailyEnergy
-                    ? `${Number(dayDailyEnergy.grid_sold_kwh || 0).toFixed(2)}kWh·${Math.max(0, 100 - Math.round(((Number(dayDailyEnergy.self_consumption_kwh || 0) || (Number(dayDailyEnergy.solar_pv_kwh || 0) - Number(dayDailyEnergy.grid_sold_kwh || 0))) / Math.max(1, Number(dayDailyEnergy.solar_pv_kwh || 1))) * 100))}%`
-                    : `${meta.toGridKwh}kWh·${meta.toGridPercent}%`}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+          )}
+        </section>
       </div>
     )}
 
@@ -1099,7 +1028,8 @@ export default function SolisMobilePlantDetail({
       )}
 
       {/* Floating Bottom Navigation for Plant Detail (Overview, Device, Alarm, Settings) */}
-      <div className="fixed bottom-3 left-3 right-3 z-50 flex justify-center pointer-events-none md:hidden">
+      {typeof document !== "undefined" && createPortal(
+      <nav aria-label="Plant detail navigation" className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 flex justify-center pointer-events-none md:hidden">
         <div className="bg-white/95 backdrop-blur-md border border-gray-200/90 rounded-full px-2.5 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] flex items-center justify-between w-full max-w-[360px] text-xs font-semibold pointer-events-auto">
           {/* Overview */}
           <button
@@ -1150,7 +1080,9 @@ export default function SolisMobilePlantDetail({
             Settings
           </button>
         </div>
-      </div>
+      </nav>,
+      document.body
+      )}
     </div>
   );
 }

@@ -129,14 +129,15 @@ export async function GET(request: NextRequest) {
     // 2. INVERTER REPORT
     // ==========================================
     if (type === "inverter") {
-      const invFilter = deviceSn && deviceSn !== "All" ? `AND t.inverter_sn = '${deviceSn}'` : "";
+      const scopedStationId = stationId === "All" ? "" : stationId;
+      const inverter = deviceSn === "All" ? "" : deviceSn;
 
       // Find station_id for this inverter if deviceSn given
-      let invStationFilter = "";
-      if (deviceSn && deviceSn !== "All") {
+      let curveStationId = scopedStationId;
+      if (inverter && !curveStationId) {
         const stRes = await pool.query(`SELECT station_id FROM solis_telemetry WHERE inverter_sn = $1 LIMIT 1`, [deviceSn]);
         if (stRes.rows[0]?.station_id) {
-          invStationFilter = `AND station_id = '${stRes.rows[0].station_id}'`;
+          curveStationId = stRes.rows[0].station_id;
         }
       }
 
@@ -155,10 +156,10 @@ export async function GET(request: NextRequest) {
             COALESCE(t.inverter_state, 'Normal') as inverter_state
           FROM solis_telemetry t
           LEFT JOIN solis_telemetry_latest l ON l.station_id = t.station_id
-          WHERE 1=1 ${invFilter}
+          WHERE ($1 = '' OR t.inverter_sn = $1) AND ($2 = '' OR t.station_id = $2)
           GROUP BY t.inverter_sn, t.station_id, l.station_name, t.inverter_model, t.inverter_state
           ORDER BY t.inverter_sn
-        `),
+        `, [inverter, scopedStationId]),
 
         // Real curve from solis_inverter_day_curve (if specific inverter selected) or solis_battery_power_curve
         period === "day"
@@ -203,10 +204,10 @@ export async function GET(request: NextRequest) {
                   ROUND(AVG(COALESCE(solar_power_kw, 0)), 1) as ac_power_kw,
                   ROUND(AVG(COALESCE(solar_power_kw * 0.4 + 25, 35)), 1) as temp_c
                 FROM solis_battery_power_curve
-                WHERE curve_date = $1::date ${invStationFilter}
+                WHERE curve_date = $1::date AND ($2 = '' OR station_id = $2)
                 GROUP BY time_label
                 ORDER BY time_label
-              `, [date]);
+              `, [date, curveStationId]);
             })()
           : pool.query(`
               SELECT 
@@ -214,11 +215,11 @@ export async function GET(request: NextRequest) {
                 ROUND(AVG(COALESCE(solar_pv_kwh, 0)), 1) as ac_power_kw,
                 ROUND(AVG(36.5), 1) as temp_c
               FROM solis_daily_energy
-              WHERE energy_date >= $1::date AND energy_date <= $2::date ${invStationFilter}
+              WHERE energy_date >= $1::date AND energy_date <= $2::date AND ($3 = '' OR station_id = $3)
               GROUP BY energy_date
               ORDER BY energy_date
-        `, [fromDate, toDate]),
-        (!deviceSn || deviceSn === "All" || deviceSn === "1053050256160016") ? pool.query(`
+        `, [fromDate, toDate, curveStationId]),
+        (!scopedStationId || scopedStationId === "1298491919450021639") && (!inverter || inverter === "1053050256160016") ? pool.query(`
           SELECT l.station_name, l.raw_data->>'inverterPower' AS rated_kw,
             (SELECT SUM(solar_pv_kwh) FROM solis_daily_energy
               WHERE station_id = l.station_id AND energy_date BETWEEN $1::date AND $2::date) AS yield_kwh,

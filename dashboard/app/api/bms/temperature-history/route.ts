@@ -8,6 +8,24 @@ export const revalidate = 0;
 
 const MENU_KARACHI_STATION = "1298491919450797504";
 const MENU_KARACHI_INVERTERS = ["1053050258180057", "1053050258140015"];
+const LIVE_CURVE_BUDGET_MS = 4_000;
+
+function createLiveCurveBudget() {
+  const deadline = Date.now() + LIVE_CURVE_BUDGET_MS;
+  return async function readLiveCurve<T>(fetchCurve: () => Promise<T>): Promise<T | null> {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return null;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        fetchCurve(),
+        new Promise<null>(resolve => { timeout = setTimeout(() => resolve(null), remaining); }),
+      ]);
+    } finally {
+      clearTimeout(timeout);
+    }
+  };
+}
 
 function localCurveStamp(date: string, value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -44,7 +62,7 @@ async function readInverterCurves(
   return grouped;
 }
 
-async function getPhaseLoadSamples(inverter: string, date: string, rows: Record<string, unknown>[] = []) {
+async function getPhaseLoadSamples(inverter: string, date: string, readLiveCurve: ReturnType<typeof createLiveCurveBudget>, rows: Record<string, unknown>[] = []) {
   // Map of stamp -> { u1, u2, u3, i1, i2, i3, l1, l2, l3 }
   const samples = new Map<string, {
     u1: number; u2: number; u3: number;
@@ -69,7 +87,7 @@ async function getPhaseLoadSamples(inverter: string, date: string, rows: Record<
   if (samples.size > 0) return samples;
 
   // 2. Fallback to live SolisCloud API if DB has no rows
-  const curve = await fetchInverterDayCurve(inverter, date).catch(error => {
+  const curve = await readLiveCurve(() => fetchInverterDayCurve(inverter, date)).catch(error => {
     console.warn("Unable to refresh inverter phase curves:", error.message);
     return null;
   });
@@ -101,7 +119,7 @@ async function getPhaseLoadSamples(inverter: string, date: string, rows: Record<
   return samples;
 }
 
-async function getBypassSamples(inverter: string, date: string, rows: Record<string, unknown>[] = []) {
+async function getBypassSamples(inverter: string, date: string, readLiveCurve: ReturnType<typeof createLiveCurveBudget>, rows: Record<string, unknown>[] = []) {
   const samples = new Map<string, number>();
 
   for (const row of rows) {
@@ -112,7 +130,7 @@ async function getBypassSamples(inverter: string, date: string, rows: Record<str
   if (samples.size > 0) return samples;
 
   // 2. Fallback to live SolisCloud API if DB has no rows
-  const curve = await fetchInverterDayCurve(inverter, date).catch(error => {
+  const curve = await readLiveCurve(() => fetchInverterDayCurve(inverter, date)).catch(error => {
     console.warn("Unable to refresh inverter bypass load:", error.message);
     return null;
   });
@@ -133,6 +151,7 @@ async function getBypassSamples(inverter: string, date: string, rows: Record<str
 }
 
 export async function GET(request: NextRequest) {
+  const readLiveCurve = createLiveCurveBudget();
   try {
     const { searchParams } = new URL(request.url);
     const stationId = searchParams.get("stationId");
@@ -232,7 +251,7 @@ export async function GET(request: NextRequest) {
         for (let day = first; day <= last; day += 86400000) {
           const date = new Date(day).toISOString().slice(0, 10);
           for (const id of targetInverters) {
-            const samples = await getPhaseLoadSamples(id, date, storedCurves.get(id + ":" + date));
+            const samples = await getPhaseLoadSamples(id, date, readLiveCurve, storedCurves.get(id + ":" + date));
             for (const [stamp, p] of samples) {
               readings.push({
                 local_time: stamp,
@@ -343,7 +362,7 @@ export async function GET(request: NextRequest) {
           const date = new Date(day).toISOString().slice(0, 10);
           for (const id of ids) {
             if (inverterLoad) {
-              const samples = await getBypassSamples(id, date, storedCurves.get(id + ":" + date));
+              const samples = await getBypassSamples(id, date, readLiveCurve, storedCurves.get(id + ":" + date));
               for (const [stamp, kw] of samples) {
                 readings.push({ local_time: stamp, device_id: id, kw });
               }
@@ -361,7 +380,7 @@ export async function GET(request: NextRequest) {
               }
               continue;
             }
-            const curve = await fetchPlantDayCurve(id, date).catch(error => {
+            const curve = await readLiveCurve(() => fetchPlantDayCurve(id, date)).catch(error => {
               console.warn("Unable to refresh SolisCloud Total Load:", error.message);
               return null;
             });
@@ -404,7 +423,7 @@ export async function GET(request: NextRequest) {
               // SolisCloud requests share the same login session.
               for (const inverter of MENU_KARACHI_INVERTERS) {
                 const buckets = new Map<number, { sum: number; count: number }>();
-                for (const [stamp, kw] of await getBypassSamples(inverter, date, storedCurves.get(inverter + ":" + date))) {
+                for (const [stamp, kw] of await getBypassSamples(inverter, date, readLiveCurve, storedCurves.get(inverter + ":" + date))) {
                   const index = slot(stamp.slice(11, 16));
                   const bucket = buckets.get(index) ?? { sum: 0, count: 0 };
                   bucket.sum += kw;

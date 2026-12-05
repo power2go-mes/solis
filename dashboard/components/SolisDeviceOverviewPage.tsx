@@ -1157,7 +1157,7 @@ export default function SolisDeviceOverviewPage({
           /* INVERTERS TABLE: Matches media_1795195322999_3fbd10a1.jpg exactly   */
           /* =================================================================== */
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="responsive-data-table w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-gray-100 text-slate-500 font-medium">
                   <th className="py-3 px-3">Status</th>
@@ -1237,7 +1237,7 @@ export default function SolisDeviceOverviewPage({
                     className="hover:bg-slate-50/70 transition-colors group text-slate-700"
                   >
                     {/* Status */}
-                    <td className="py-3.5 px-3 whitespace-nowrap">
+                    <td data-label="Status" className="py-3.5 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
                         <span
                           className={`w-2 h-2 rounded-full ${
@@ -1263,12 +1263,12 @@ export default function SolisDeviceOverviewPage({
                     </td>
 
                     {/* Name */}
-                    <td className="py-3.5 px-3 font-medium text-slate-800 whitespace-nowrap">
+                    <td data-label="Name" className="py-3.5 px-3 font-medium text-slate-800 whitespace-nowrap">
                       {inv.name}
                     </td>
 
                     {/* Inverter SN (Clickable -> Opens Inverter Details View) */}
-                    <td className="py-3.5 px-3 whitespace-nowrap">
+                    <td data-label="Inverter SN" className="py-3.5 px-3 whitespace-nowrap">
                       <button
                         onClick={() => {
                           setActiveSn(inv.sn);
@@ -1284,27 +1284,27 @@ export default function SolisDeviceOverviewPage({
                     </td>
 
                     {/* Rated Power */}
-                    <td className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-600">
+                    <td data-label="Rated power" className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-600">
                       {inv.ratedPowerKw}kW
                     </td>
 
                     {/* Power */}
-                    <td className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-700">
+                    <td data-label="Power" className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-700">
                       {inv.powerKw}kW
                     </td>
 
                     {/* Daily Yield */}
-                    <td className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-800">
+                    <td data-label="Daily yield" className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-800">
                       {inv.dailyYieldKwh}kWh
                     </td>
 
                     {/* Total Yield */}
-                    <td className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-800">
+                    <td data-label="Total yield" className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-800">
                       {inv.totalYieldMwh >= 1 ? `${inv.totalYieldMwh}MWh` : `${inv.totalYieldMwh * 1000}kWh`}
                     </td>
 
                     {/* Plant (Clickable -> Navigates to Plant) */}
-                    <td className="py-3.5 px-3 whitespace-nowrap">
+                    <td data-label="Plant" className="py-3.5 px-3 whitespace-nowrap">
                       <button
                         onClick={() => {
                           if (onSelectPlant) onSelectPlant(inv.plantId);
@@ -1318,22 +1318,22 @@ export default function SolisDeviceOverviewPage({
                     </td>
 
                     {/* Warranty Expiry */}
-                    <td className="py-3.5 px-3 whitespace-nowrap text-slate-500">
+                    <td data-label="Warranty expiry" className="py-3.5 px-3 whitespace-nowrap text-slate-500">
                       {inv.warrantyExpiry}
                     </td>
 
                     {/* Update Time */}
-                    <td className="py-3.5 px-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">
+                    <td data-label="Update time" className="py-3.5 px-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">
                       {inv.updateTime}
                     </td>
 
                     {/* Commissioning Date */}
-                    <td className="py-3.5 px-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">
+                    <td data-label="Commissioning date" className="py-3.5 px-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">
                       {inv.commissioningDate}
                     </td>
 
                     {/* Operation */}
-                    <td className="py-3.5 px-3 whitespace-nowrap text-center">
+                    <td data-label="Actions" className="py-3.5 px-3 whitespace-nowrap text-center">
                       <button
                         onClick={() => {
                           setActiveSn(inv.sn);
@@ -1355,7 +1355,7 @@ export default function SolisDeviceOverviewPage({
           /* BATTERIES TABLE                                                     */
           /* =================================================================== */
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="responsive-data-table w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-gray-100 text-slate-500 font-medium">
                   <th className="py-3 px-3">Status</th>
@@ -1374,7 +1374,7 @@ export default function SolisDeviceOverviewPage({
               <tbody className="divide-y divide-gray-50">
                 {batteries.map((bat) => (
                   <tr key={bat.sn} className="hover:bg-slate-50/70 transition-colors group text-slate-700">
-                    <td className="py-3.5 px-3 whitespace-nowrap">
+                    <td data-label="Status" className="py-3.5 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
                         <span
                           className={`w-2 h-2 rounded-full ${
@@ -1384,7 +1384,7 @@ export default function SolisDeviceOverviewPage({
                         <span className="text-xs font-medium">{bat.status}</span>
                       </div>
                     </td>
-                    <td className="py-3.5 px-3 whitespace-nowrap">
+                    <td data-label="Battery SN" className="py-3.5 px-3 whitespace-nowrap">
                       <button
                         onClick={() => {
                           setActiveSn(bat.sn);
@@ -1398,17 +1398,17 @@ export default function SolisDeviceOverviewPage({
                         <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100" />
                       </button>
                     </td>
-                    <td className="py-3.5 px-3 whitespace-nowrap text-slate-600">{bat.model}</td>
-                    <td className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-800">{bat.capacityKwh}kWh</td>
-                    <td className="py-3.5 px-3 whitespace-nowrap">
+                    <td data-label="Model" className="py-3.5 px-3 whitespace-nowrap text-slate-600">{bat.model}</td>
+                    <td data-label="Capacity" className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-800">{bat.capacityKwh}kWh</td>
+                    <td data-label="SOC" className="py-3.5 px-3 whitespace-nowrap">
                       <span className="font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
                         {bat.socPercent}%
                       </span>
                     </td>
-                    <td className="py-3.5 px-3 whitespace-nowrap font-medium">{bat.powerKw}kW</td>
-                    <td className="py-3.5 px-3 whitespace-nowrap font-mono">{bat.voltageV}V</td>
-                    <td className="py-3.5 px-3 whitespace-nowrap">{bat.temperatureC > 0 ? `${bat.temperatureC}Â°C` : "--"}</td>
-                    <td className="py-3.5 px-3 whitespace-nowrap">
+                    <td data-label="Power" className="py-3.5 px-3 whitespace-nowrap font-medium">{bat.powerKw}kW</td>
+                    <td data-label="Voltage" className="py-3.5 px-3 whitespace-nowrap font-mono">{bat.voltageV}V</td>
+                    <td data-label="Temperature" className="py-3.5 px-3 whitespace-nowrap">{bat.temperatureC > 0 ? `${bat.temperatureC}Â°C` : "--"}</td>
+                    <td data-label="Plant" className="py-3.5 px-3 whitespace-nowrap">
                       <button
                         onClick={() => {
                           if (onSelectPlant) onSelectPlant(bat.plantId);
@@ -1419,8 +1419,8 @@ export default function SolisDeviceOverviewPage({
                         {bat.plantName}
                       </button>
                     </td>
-                    <td className="py-3.5 px-3 whitespace-nowrap text-slate-500">{bat.warrantyExpiry}</td>
-                    <td className="py-3.5 px-3 whitespace-nowrap text-center">
+                    <td data-label="Warranty expiry" className="py-3.5 px-3 whitespace-nowrap text-slate-500">{bat.warrantyExpiry}</td>
+                    <td data-label="Actions" className="py-3.5 px-3 whitespace-nowrap text-center">
                       <button
                         onClick={() => {
                           setActiveSn(bat.sn);
@@ -1443,7 +1443,7 @@ export default function SolisDeviceOverviewPage({
           /* DATALOGGERS TABLE                                                   */
           /* =================================================================== */
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="responsive-data-table w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-gray-100 text-slate-500 font-medium">
                   <th className="py-3 px-3">Status</th>
@@ -1458,7 +1458,7 @@ export default function SolisDeviceOverviewPage({
               <tbody className="divide-y divide-gray-50">
                 {INITIAL_DATALOGGERS.map((d) => (
                   <tr key={d.sn} className="hover:bg-slate-50/70 transition-colors text-slate-700">
-                    <td className="py-3.5 px-3 whitespace-nowrap">
+                    <td data-label="Status" className="py-3.5 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
                         <span
                           className={`w-2 h-2 rounded-full ${
@@ -1468,14 +1468,14 @@ export default function SolisDeviceOverviewPage({
                         <span className="text-xs font-medium">{d.status}</span>
                       </div>
                     </td>
-                    <td className="py-3.5 px-3 font-mono font-medium text-slate-800">{d.sn}</td>
-                    <td className="py-3.5 px-3 text-slate-600">{d.model}</td>
-                    <td className="py-3.5 px-3">
+                    <td data-label="Datalogger SN" className="py-3.5 px-3 font-mono font-medium text-slate-800">{d.sn}</td>
+                    <td data-label="Model" className="py-3.5 px-3 text-slate-600">{d.model}</td>
+                    <td data-label="Signal quality" className="py-3.5 px-3">
                       <span className="bg-slate-100 text-slate-700 font-medium px-2 py-0.5 rounded-md">
                         {d.signalStrength}
                       </span>
                     </td>
-                    <td className="py-3.5 px-3">
+                    <td data-label="Plant" className="py-3.5 px-3">
                       <button
                         onClick={() => {
                           if (onSelectPlant) onSelectPlant(d.plantId);
@@ -1486,8 +1486,8 @@ export default function SolisDeviceOverviewPage({
                         {d.plantName}
                       </button>
                     </td>
-                    <td className="py-3.5 px-3 font-mono text-[11px] text-slate-500">{d.updateTime}</td>
-                    <td className="py-3.5 px-3 text-center">
+                    <td data-label="Update time" className="py-3.5 px-3 font-mono text-[11px] text-slate-500">{d.updateTime}</td>
+                    <td data-label="Actions" className="py-3.5 px-3 text-center">
                       <button
                         onClick={() => {
                           const isOnline = d.status === "Online";
@@ -1513,7 +1513,7 @@ export default function SolisDeviceOverviewPage({
           /* METERS TABLE                                                        */
           /* =================================================================== */
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="responsive-data-table w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-gray-100 text-slate-500 font-medium">
                   <th className="py-3 px-3">Status</th>
@@ -1530,13 +1530,13 @@ export default function SolisDeviceOverviewPage({
               <tbody className="divide-y divide-gray-50">
                 {INITIAL_METERS.map((m) => (
                   <tr key={m.sn} className="hover:bg-slate-50/70 transition-colors text-slate-700">
-                    <td className="py-3.5 px-3 whitespace-nowrap">
+                    <td data-label="Status" className="py-3.5 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-emerald-500" />
                         <span className="text-xs font-medium">{m.status}</span>
                       </div>
                     </td>
-                    <td className="py-3.5 px-3 font-mono font-medium">
+                    <td data-label="Meter SN" className="py-3.5 px-3 font-mono font-medium">
                       <button
                         onClick={() => {
                           setActiveSn(m.sn);
@@ -1549,12 +1549,12 @@ export default function SolisDeviceOverviewPage({
                         {m.sn}
                       </button>
                     </td>
-                    <td className="py-3.5 px-3 text-slate-600">{m.model}</td>
-                    <td className="py-3.5 px-3 font-medium text-slate-800">{m.dailyImportKwh} kWh</td>
-                    <td className="py-3.5 px-3 font-medium text-slate-800">{m.dailyExportKwh} kWh</td>
-                    <td className="py-3.5 px-3 font-mono">{m.voltageV} V</td>
-                    <td className="py-3.5 px-3 font-mono">{m.currentA} A</td>
-                    <td className="py-3.5 px-3">
+                    <td data-label="Model" className="py-3.5 px-3 text-slate-600">{m.model}</td>
+                    <td data-label="Daily import" className="py-3.5 px-3 font-medium text-slate-800">{m.dailyImportKwh} kWh</td>
+                    <td data-label="Daily export" className="py-3.5 px-3 font-medium text-slate-800">{m.dailyExportKwh} kWh</td>
+                    <td data-label="Voltage" className="py-3.5 px-3 font-mono">{m.voltageV} V</td>
+                    <td data-label="Current" className="py-3.5 px-3 font-mono">{m.currentA} A</td>
+                    <td data-label="Plant" className="py-3.5 px-3">
                       <button
                         onClick={() => {
                           if (onSelectPlant) onSelectPlant(m.plantId);
@@ -1565,7 +1565,7 @@ export default function SolisDeviceOverviewPage({
                         {m.plantName}
                       </button>
                     </td>
-                    <td className="py-3.5 px-3 text-center">
+                    <td data-label="Actions" className="py-3.5 px-3 text-center">
                       <button
                         onClick={() => {
                           setActiveSn(m.sn);
