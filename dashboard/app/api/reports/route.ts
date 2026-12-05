@@ -14,7 +14,7 @@ function selectedDay(value: string | null) {
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const type = params.get("type");
-  if (!["plant", "inverter", "battery"].includes(type || "")) {
+  if (!["plant", "inverter", "battery", "pv"].includes(type || "")) {
     return NextResponse.json({ success: false, error: "Invalid report type." }, { status: 400 });
   }
 
@@ -36,6 +36,36 @@ export async function GET(request: NextRequest) {
     } else if (period === "year") {
       fromDate = `${date.slice(0, 4)}-01-01`;
       toDate = `${date.slice(0, 4)}-12-31`;
+    }
+
+    if (type === "pv") {
+      if (!["day", "month", "year", "lifetime", "custom"].includes(period)) {
+        return NextResponse.json({ success: false, error: "Invalid PV report period." }, { status: 400 });
+      }
+      if (period === "custom") {
+        const start = params.get("dateFrom") || "";
+        const end = params.get("dateTo") || "";
+        const valid = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value)
+          && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+        if (!valid(start) || !valid(end) || start > end || end > selectedDay(null)) {
+          return NextResponse.json({ success: false, error: "Invalid PV date range." }, { status: 400 });
+        }
+        fromDate = start;
+        toDate = end;
+      }
+      const { rows } = await pool.query(`
+        SELECT d.station_id AS id, COALESCE(l.station_name, d.station_id) AS name,
+               l.installed_capacity_kw AS "capacityKwp",
+               SUM(d.solar_pv_kwh) AS "yieldKwh", COUNT(DISTINCT d.energy_date)::int AS "recordedDays"
+        FROM solis_daily_energy d
+        LEFT JOIN solis_telemetry_latest l USING (station_id)
+        WHERE ($1::date IS NULL OR d.energy_date >= $1::date)
+          AND d.energy_date <= LEAST($2::date, (now() AT TIME ZONE 'Asia/Karachi')::date)
+          AND d.solar_pv_kwh IS NOT NULL
+        GROUP BY d.station_id, l.station_name, l.installed_capacity_kw
+        ORDER BY SUM(d.solar_pv_kwh) DESC, d.station_id
+      `, [period === "lifetime" ? null : fromDate, period === "lifetime" ? "infinity" : toDate]);
+      return NextResponse.json({ success: true, rows });
     }
 
     // ==========================================

@@ -1,149 +1,219 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Sun, RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight, Download, RefreshCw, Sun } from "lucide-react";
+import { exportToExcel } from "@/lib/excelExport";
+
+const periods = ["Day", "Month", "Year", "Custom"] as const;
+type Period = (typeof periods)[number];
+const benchmarks = [3.5, 4, 4.5];
+const labels = ["Plant Name", "Installed Solar (kWp)", "Ideal Generation (3.5H | 4H | 4.5H) (kWh)", "Yield (kWh)", "Performance @4H (%)"];
+const colors = ["text-amber-700", "text-emerald-700", "text-blue-700"];
+const iso = (date: Date) => date.toISOString().slice(0, 10);
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
 
 interface PvPlantRow {
   id: string;
   name: string;
-  capacityKwp: number;
-  dailyYieldKwh: number;
+  capacityKwp: string | null;
+  yieldKwh: string;
+  recordedDays: number;
+}
+
+function shiftDate(date: string, period: Period, direction: number) {
+  const [year, month, day] = date.split("-").map(Number);
+  if (period === "Year") return iso(new Date(Date.UTC(year + direction, 0, 1)));
+  if (period === "Month") return iso(new Date(Date.UTC(year, month - 1 + direction, 1)));
+  return iso(new Date(Date.UTC(year, month - 1, day + direction)));
 }
 
 export default function SolisPvReportView() {
-  const [rows, setRows] = useState<PvPlantRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [reportDate, setReportDate] = useState(() =>
-    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date())
-  );
+  const [period, setPeriod] = useState<Period>("Day");
+  const [date, setDate] = useState(today);
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  const [refresh, setRefresh] = useState(0);
+  const currentDay = today();
+  const periodDate = period === "Month" ? date.slice(0, 7) + "-01"
+    : period === "Year" ? date.slice(0, 4) + "-01-01" : date;
+  const custom = period === "Custom";
+  const valid = !custom || Boolean(from && to && from <= to && to <= currentDay);
+  const key = JSON.stringify([period, custom ? [from, to] : periodDate, refresh]);
+  const [result, setResult] = useState<{ key: string; rows: PvPlantRow[]; failed: boolean }>();
+  const settled = result?.key === key ? result : undefined;
+  const loading = valid && !settled;
+  const nextDate = shiftDate(date, period, 1);
+  const rows = settled?.rows.map(row => {
+    const capacity = Number(row.capacityKwp);
+    const expected = capacity * row.recordedDays;
+    return {
+      ...row,
+      installed: capacity > 0 ? Math.round(capacity) : null,
+      ideal: expected > 0 ? benchmarks.map(hours => Math.round(expected * hours)) : [],
+      yield: Math.round(Number(row.yieldKwh)),
+      performance: expected > 0 ? Math.round(Number(row.yieldKwh) / (expected * 4) * 100) : null,
+    };
+  }) ?? [];
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/reports?type=plant&period=day&date=${encodeURIComponent(reportDate)}`);
-      const json = await res.json();
-      if (json.success && Array.isArray(json.rows)) {
-        setRows(
-          json.rows.map((r: any) => ({
-            id: String(r.id || r.station_id || r.name),
-            name: String(r.name || r.stationName || "Unknown"),
-            capacityKwp: Number(r.capacityKwp || r.installed_capacity_kw || 0),
-            dailyYieldKwh: Number(r.yieldKwh ?? r.dailyYieldKwh ?? r.yield_kwh ?? 0),
-          }))
-        );
-      }
-    } catch (err) {
-      console.error("Failed to load PV report:", err);
-    } finally {
-      setLoading(false);
-    }
+  const exportReport = () => {
+    const selection = custom ? from + " to " + to : period === "Year" ? date.slice(0, 4)
+      : period === "Month" ? date.slice(0, 7) : date;
+    exportToExcel([
+      {sheetName: "PV Report", data: rows.map(row => ({
+        [labels[0]]: row.name,
+        [labels[1]]: row.installed ?? "Unavailable",
+        [labels[2]]: row.ideal.length ? row.ideal.join(" | ") : "Unavailable",
+        [labels[3]]: row.yield,
+        [labels[4]]: row.performance ?? "Unavailable",
+      }))},
+      {sheetName: "Filters", data: [{Period: period, Selection: selection}]},
+    ], "pv-report-" + selection.replaceAll(" ", "-"), {centered: true});
   };
 
   useEffect(() => {
-    loadData();
-  }, [reportDate]);
+    if (!valid) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({type: "pv", period: period.toLowerCase()});
+    if (custom) {
+      params.set("dateFrom", from);
+      params.set("dateTo", to);
+    } else {
+      params.set("date", periodDate);
+    }
+    fetch("/api/reports?" + params, {signal: controller.signal, cache: "no-store"})
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok || !data.success || !Array.isArray(data.rows)) throw new Error("PV report unavailable");
+        if (!controller.signal.aborted) setResult({key, rows: data.rows, failed: false});
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setResult({key, rows: [], failed: true});
+      });
+    return () => controller.abort();
+  }, [key, period, periodDate, custom, from, to, valid]);
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
-            <Sun className="w-5 h-5" />
+    <div className="min-w-0 space-y-4 sm:space-y-6">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-600">
+            <Sun className="size-5" />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-slate-900">PV Generation & Ideal Yield Report</h1>
-            <p className="text-xs text-slate-500">
-              Deployed Solar vs. Ideal Generation (3.5h / 4.0h / 4.5h) and Actual PV Efficiency
-            </p>
+            <h1 className="text-lg font-bold text-slate-900">PV Generation &amp; Ideal Yield Report</h1>
+            <p className="text-xs text-slate-600">Ideal generation uses the installed capacity and each plant’s recorded days in the selected period.</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <input
-            type="date"
-            value={reportDate}
-            onChange={(e) => setReportDate(e.target.value)}
-            className="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-lg bg-white text-slate-700"
-          />
-          <button
-            onClick={loadData}
-            disabled={loading}
-            className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 flex items-center gap-1.5"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh
+        <div className="grid w-full min-w-0 gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div aria-label="PV report period" role="group" className="grid grid-cols-4 rounded-lg bg-slate-100 p-1">
+            {periods.map(option => (
+              <button key={option} type="button" aria-pressed={period === option} onClick={() => setPeriod(option)}
+                className="min-h-9 rounded-md px-2 text-xs font-medium text-slate-700 aria-pressed:bg-white aria-pressed:text-amber-800 aria-pressed:shadow-sm sm:px-3">
+                {option}
+              </button>
+            ))}
+          </div>
+            <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={loading || !valid} onClick={() => setRefresh(value => value + 1)}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold disabled:opacity-50">
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
           </button>
+          <button type="button" disabled={!rows.length || loading || !valid} onClick={exportReport}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-emerald-200 px-3 text-xs font-semibold text-emerald-700 disabled:opacity-50">
+            <Download size={14} /> Export Report
+          </button>
+            </div>
+          </div>
+          <div className="flex min-w-0 items-end">
+          {!custom && (
+            <div className="flex min-w-0 items-center rounded-lg bg-slate-100">
+              <button type="button" aria-label={"Previous " + period.toLowerCase()}
+                onClick={() => setDate(shiftDate(date, period, -1))} className="grid size-10 place-items-center">
+                <ChevronLeft size={16} />
+              </button>
+              {period === "Year" ? (
+                <span className="min-w-20 text-center text-sm tabular-nums">{date.slice(0, 4)}</span>
+              ) : (
+                <input aria-label={"Report " + period.toLowerCase()} type={period === "Month" ? "month" : "date"}
+                  value={period === "Month" ? date.slice(0, 7) : date}
+                  max={period === "Month" ? currentDay.slice(0, 7) : currentDay}
+                  onChange={event => {
+                    const value = event.target.value;
+                    if (value) setDate(period === "Month" ? value + "-01" : value);
+                  }}
+                  className="min-w-0 bg-transparent px-1 text-sm tabular-nums" />
+              )}
+              <button type="button" aria-label={"Next " + period.toLowerCase()}
+                disabled={nextDate > currentDay} onClick={() => setDate(nextDate)}
+                className="grid size-10 place-items-center disabled:opacity-30">
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
+          {custom && (
+            <div className="grid w-full grid-cols-2 gap-2 sm:w-auto">
+              <label className="grid min-w-0 gap-1 text-xs font-medium text-slate-700">
+                From
+                <input type="date" value={from} max={to || currentDay} onChange={event => setFrom(event.target.value)}
+                  className="min-h-10 w-full min-w-0 rounded-lg border border-slate-200 px-2 sm:w-36" />
+              </label>
+              <label className="grid min-w-0 gap-1 text-xs font-medium text-slate-700">
+                To
+                <input type="date" value={to} min={from || undefined} max={currentDay} onChange={event => setTo(event.target.value)}
+                  className="min-h-10 w-full min-w-0 rounded-lg border border-slate-200 px-2 sm:w-36" />
+              </label>
+            </div>
+          )}
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="responsive-data-table w-full text-left border-collapse">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-busy={loading}>
+        {!valid || loading || settled?.failed || !rows.length ? (
+          <p role={settled?.failed ? "alert" : "status"} className="p-6 text-center text-sm text-slate-600">
+            {!valid ? "Choose a valid From and To date." : loading ? "Loading PV report…" : settled?.failed ? "Could not load the PV report. Select Refresh to try again." : "No PV yield readings for this period."}
+          </p>
+        ) : (
+          <table className="w-full table-fixed border-collapse text-center text-[11px] tabular-nums sm:table-auto sm:text-sm">
+            <colgroup>
+              <col className="w-[24%] sm:w-auto" />
+              <col className="w-[16%] sm:w-auto" />
+              <col className="w-[29%] sm:w-auto" />
+              <col className="w-[14%] sm:w-auto" />
+              <col className="w-[17%] sm:w-auto" />
+            </colgroup>
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <th className="py-3.5 px-4">Plant Name</th>
-                <th className="py-3.5 px-4">Deployed Solar (x)</th>
-                <th className="py-3.5 px-4">Ideal Generation (3.5h | 4h | 4.5h)</th>
-                <th className="py-3.5 px-4">Actual PV (Today)</th>
-                <th className="py-3.5 px-4">Efficiency (Actual / 3.5x)</th>
+              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                {labels.map(label => <th key={label} scope="col" className="px-1 py-2 text-[10px] leading-tight [overflow-wrap:anywhere] sm:px-4 sm:py-3 sm:text-xs">{label}</th>)}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
-              {loading && rows.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-10 text-center text-slate-400 text-xs">
-                    Loading PV report data...
-                  </td>
-                </tr>
-              ) : rows.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-10 text-center text-slate-400 text-xs">
-                    No plant data available for {reportDate}.
-                  </td>
-                </tr>
-              ) : (
-                rows.map((row) => {
-                  const x = row.capacityKwp;
-                  const ideal35 = x * 3.5;
-                  const ideal40 = x * 4.0;
-                  const ideal45 = x * 4.5;
-                  const effPct = ideal35 > 0 ? (row.dailyYieldKwh / ideal35) * 100 : 0;
-
-                  return (
-                    <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td data-label="Plant" className="py-3.5 px-4 font-semibold text-slate-900">{row.name}</td>
-                      <td data-label="Deployed solar" className="py-3.5 px-4 font-mono text-slate-700">{x.toFixed(2)} kWp</td>
-                      <td data-label="Ideal generation" className="py-3.5 px-4 font-mono text-xs text-slate-700">
-                        <span className="text-amber-700 font-semibold">{ideal35.toFixed(1)}</span>
-                        <span className="text-slate-300 mx-1.5">|</span>
-                        <span className="text-emerald-700 font-semibold">{ideal40.toFixed(1)}</span>
-                        <span className="text-slate-300 mx-1.5">|</span>
-                        <span className="text-blue-700 font-semibold">{ideal45.toFixed(1)}</span>
-                        <span className="text-slate-400 ml-1">kWh</span>
-                      </td>
-                      <td data-label="Actual PV today" className="py-3.5 px-4 font-mono font-bold text-emerald-700">
-                        {row.dailyYieldKwh.toFixed(2)} kWh
-                      </td>
-                      <td data-label="Efficiency" className="py-3.5 px-4 font-mono font-bold">
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-xs ${
-                            effPct >= 80
-                              ? "bg-emerald-50 text-emerald-700"
-                              : effPct >= 50
-                              ? "bg-amber-50 text-amber-700"
-                              : "bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          {effPct.toFixed(1)}%
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
+            <tbody className="divide-y divide-slate-100">
+              {rows.map(row => {
+                const {performance} = row;
+                return (
+                  <tr key={row.id} className="hover:bg-slate-50">
+                    <td className="px-1 py-2 font-semibold text-slate-900 [overflow-wrap:anywhere] sm:px-4 sm:py-3">{row.name}</td>
+                    <td className="px-1 py-2 [overflow-wrap:anywhere] sm:px-4 sm:py-3">{row.installed ?? "Unavailable"}</td>
+                    <td className="px-1 py-2 font-medium [overflow-wrap:anywhere] sm:px-4 sm:py-3">
+                      {row.ideal.length ? <span className="inline-flex flex-wrap justify-center gap-x-1">
+                        {row.ideal.map((value, index) => <span className={colors[index]} key={benchmarks[index]}>
+                          {index > 0 && <span className="mr-1 text-slate-400">|</span>}{value}
+                        </span>)}
+                      </span> : "Unavailable"}
+                    </td>
+                    <td className="px-1 py-2 font-semibold text-emerald-700 [overflow-wrap:anywhere] sm:px-4 sm:py-3">{row.yield}</td>
+                    <td className="px-1 py-2 [overflow-wrap:anywhere] sm:px-4 sm:py-3">
+                      {performance === null ? "Unavailable" : <span className={"rounded-md px-1 py-0.5 font-semibold sm:px-2 " +
+                        (performance >= 80 ? "bg-emerald-50 text-emerald-700" : performance >= 50 ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-700")}>{performance}</span>}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-        </div>
+        )}
       </div>
     </div>
   );
