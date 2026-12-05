@@ -66,7 +66,7 @@ export default function SolisMobilePlantList({
   // Sort & Filter dropdowns state
   const [sortBy, setSortBy] = useState<
     "Default" | "Capacity" | "Power" | "Yield" | "LowestPV" | "LowestConsumption" | "HighestPV" | "HighestConsumption"
-  >("Default");
+  >("HighestPV");
   const [selectedParam, setSelectedParam] = useState<"All" | "WithBattery" | "GridTied">("All");
   const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
   const [isParamDropdownOpen, setIsParamDropdownOpen] = useState(false);
@@ -309,9 +309,9 @@ export default function SolisMobilePlantList({
           </div>
 
           {/* Reset Sort Button */}
-          {sortBy !== "Default" && (
+          {sortBy !== "HighestPV" && (
             <button
-              onClick={() => setSortBy("Default")}
+              onClick={() => setSortBy("HighestPV")}
               className="text-[11px] font-semibold text-slate-400 hover:text-emerald-600 px-2 py-1"
             >
               Reset Sort

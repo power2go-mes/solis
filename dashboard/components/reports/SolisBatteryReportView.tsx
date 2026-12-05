@@ -291,7 +291,7 @@ export default function SolisBatteryReportView({ onSelectBattery, initialPlant =
   }, [batteryRows, plantDirectory]);
   useEffect(() => {
     const controller = new AbortController();
-    fetchDashboardData("/api/plants", 300_000)
+    fetchDashboardData("/api/plants?directory=1", 300_000)
       .then(res => res.json())
       .then(result => {
         if (!controller.signal.aborted && result.success && Array.isArray(result.plants)) setPlantDirectory(result.plants);
@@ -541,7 +541,7 @@ export default function SolisBatteryReportView({ onSelectBattery, initialPlant =
               const i = params.dataIndex;
               return data[i] != null && data[i - 1] == null && data[i + 1] == null ? 5 : 0;
             },
-            connectNulls: false, itemStyle: {color},
+            connectNulls: true, itemStyle: {color},
             lineStyle: {color, width: 2.5, type: "solid"},
             emphasis: {focus: "series"},
             tooltip: {valueFormatter: value => value == null ? "—" : `${value} ${metric === "SOC" ? "%" : "kW"}`},
@@ -1016,7 +1016,7 @@ export default function SolisBatteryReportView({ onSelectBattery, initialPlant =
         </div>
 
         {/* EChart Canvas */}
-        {comparing && <p className="text-xs text-slate-500">Gaps mark intervals without a recorded value.</p>}
+        {comparing && <p className="text-xs text-slate-500">Lines connect recorded readings. Missing intervals have no measured value.</p>}
         {comparing && <div className="inline-flex gap-1 rounded-lg bg-slate-100 p-1" role="group" aria-label="Comparison metrics">
           {(["SOC", "Charge", "Discharge"] as const).map(metric =>
             <button type="button" key={metric} aria-pressed={metrics[metric]}

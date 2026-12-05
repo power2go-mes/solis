@@ -19,8 +19,8 @@ const path = require("path");
 //  Target WhatsApp numbers with country code
 const TARGET_PHONE_NUMBERS = [
   "923248263633",
-  "923008257604",
-  "923012685761",
+  // "923008257604",
+  // "923012685761",
 ];
 
 const TARGET_PLANT = "Menu Karachi Office";
@@ -109,10 +109,20 @@ async function captureComparisons(browser, reportUrl, { navigationTimeout, plant
     const captures = [];
     for (const metric of METRICS) {
       stage = `rendering the ${metric} comparison chart`;
-      await page.$$eval(controls + ' button', (buttons, metric) => {
+      const found = await page.$$eval(controls + ' button', (buttons, metric) => {
+        const target = buttons.find(button => button.textContent.trim() === metric);
+        if (!target) return false;
+        if (target.getAttribute("aria-pressed") !== "true") target.click();
+        return true;
+      }, metric);
+      if (!found) throw new Error(`Comparison metric button missing: ${metric}`);
+      await page.waitForFunction((selector, metric) =>
+        [...document.querySelectorAll(selector + ' button[aria-pressed="true"]')]
+          .some(button => button.textContent.trim() === metric),
+        { timeout: 15000 }, controls, metric);
+      await page.$$eval(controls + ' button[aria-pressed="true"]', (buttons, metric) => {
         for (const button of buttons) {
-          const wanted = button.textContent.trim() === metric;
-          if ((button.getAttribute("aria-pressed") === "true") !== wanted) button.click();
+          if (button.textContent.trim() !== metric) button.click();
         }
       }, metric);
       await page.waitForFunction((selector, plant, metric) => {
@@ -128,14 +138,24 @@ async function captureComparisons(browser, reportUrl, { navigationTimeout, plant
       await new Promise(resolve => setTimeout(resolve, 1500));
       stage = `capturing the ${metric} chart screenshot`;
       console.log(`[Capture] Capturing ${metric} chart image`);
-      const card = await page.evaluateHandle(selector => document.querySelector(selector)?.closest(".bg-white"), controls);
-      try {
-        const element = card.asElement();
-        if (!element) throw new Error("Battery comparison chart card missing.");
-        captures.push({ metric, image: Buffer.from(await element.screenshot({ type: "png" })) });
-      } finally {
-        await card.dispose();
-      }
+      const png = await page.evaluate(selector => {
+        const canvases = [...(document.querySelector(selector)?.closest(".bg-white")
+          ?.querySelectorAll("[_echarts_instance_] canvas") || [])];
+        if (!canvases.length || !canvases[0].width || !canvases[0].height) return null;
+        const output = document.createElement("canvas");
+        output.width = canvases[0].width;
+        output.height = canvases[0].height;
+        const context = output.getContext("2d");
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, output.width, output.height);
+        for (const canvas of canvases) context.drawImage(canvas, 0, 0);
+        return output.toDataURL("image/png").split(",")[1];
+      }, controls);
+      if (!png) throw new Error("Battery comparison plot missing.");
+      captures.push({ metric, image: Buffer.from(png, "base64") });
+    }
+    if (new Set(captures.map(({ image }) => image.toString("base64"))).size !== captures.length) {
+      throw new Error("The comparison captures contain identical images. No WhatsApp messages were sent.");
     }
     return captures;
   } catch (err) {
@@ -188,7 +208,8 @@ async function runCycle(sock) {
     }
     if (!sock) {
       for (const { metric, image } of captures) {
-        console.log(`[Test] Captured ${metric} PNG: ${image.length} bytes`);
+        const checksum = require("node:crypto").createHash("sha256").update(image).digest("hex").slice(0, 12);
+        console.log(`[Test] Captured ${metric} PNG: ${image.length} bytes (SHA-256: ${checksum})`);
       }
       return;
     }
