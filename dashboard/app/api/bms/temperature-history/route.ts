@@ -148,9 +148,13 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ success: false, error: "Invalid date range" }, { status: 400 });
       }
       const stations = [...new Set(searchParams.getAll("stationId").filter(Boolean))];
-      const bucketExpr = granularity === "daily"
+      const rangeDays = (Date.parse(dateTo) - Date.parse(dateFrom)) / 86_400_000 + 1;
+      const profileGranularity = searchParams.has("granularity")
+        ? granularity
+        : rangeDays > 31 ? "daily" : rangeDays > 7 ? "hourly" : "5min";
+      const bucketExpr = profileGranularity === "daily"
         ? "date_trunc('day', slot)"
-        : granularity === "hourly"
+        : profileGranularity === "hourly"
           ? "date_trunc('hour', slot)"
           : "slot";
 

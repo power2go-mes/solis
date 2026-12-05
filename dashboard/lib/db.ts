@@ -15,16 +15,10 @@ import {
 } from "./types";
 
 // Supabase Transaction Pooler (Port 6543) allows thousands of concurrent serverless requests without exhausting max connections
-const FALLBACK_DB_URL =
-  "postgresql://postgres.jimlvgbbgomrhaqrzllx:Abdul1367453390@aws-1-ap-south-1.pooler.supabase.com:6543/postgres";
-
-let connectionString =
-  process.env.DATABASE_URL ||
-  process.env.SUPABASE_DB_URL ||
-  FALLBACK_DB_URL;
+let connectionString = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL;
 
 // Ensure serverless uses port 6543 for transaction pooling
-if (connectionString.includes("pooler.supabase.com:5432")) {
+if (connectionString?.includes("pooler.supabase.com:5432")) {
   connectionString = connectionString.replace("pooler.supabase.com:5432", "pooler.supabase.com:6543");
 }
 
@@ -1473,6 +1467,7 @@ export const ALL_SOLIS_OVERVIEW_PLANTS = [
 
 export async function getPlantOverviewData(): Promise<SolisOverviewResponse> {
   try {
+    if (!connectionString) throw new Error("Database connection is not configured.");
     const latestRes = await pool.query(
       `SELECT station_id, station_name, location, installed_capacity_kw, solar_power_kw, battery_soc, updated_at, raw_data FROM solis_telemetry_latest`
     );
@@ -1480,12 +1475,17 @@ export async function getPlantOverviewData(): Promise<SolisOverviewResponse> {
     latestRes.rows.forEach((r) => latestMap.set(r.station_id, r));
 
     const curveRes = await pool.query(`
-      SELECT DISTINCT ON (station_id)
-        station_id, curve_date::text as curve_date_str, time_str,
-        solar_power_kw, battery_power_kw, battery_state, battery_soc
-      FROM solis_battery_power_curve
-      ORDER BY station_id, timestamp_epoch DESC
-    `);
+      SELECT latest.*
+      FROM unnest($1::text[]) AS plants(station_id)
+      CROSS JOIN LATERAL (
+        SELECT station_id, curve_date::text AS curve_date_str, time_str,
+               solar_power_kw, battery_power_kw, battery_state, battery_soc
+        FROM solis_battery_power_curve
+        WHERE station_id = plants.station_id
+        ORDER BY timestamp_epoch DESC
+        LIMIT 1
+      ) latest
+    `, [ALL_SOLIS_OVERVIEW_PLANTS.map(plant => plant.id)]);
     const curveMap = new Map<string, any>();
     curveRes.rows.forEach((r) => curveMap.set(r.station_id, r));
 

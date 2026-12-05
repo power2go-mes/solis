@@ -82,6 +82,22 @@ interface SolisBatteryReportViewProps {
   onSelectBattery?: (sn: string) => void;
 }
 
+function HistoryPanel({ label, children }: { label: string; children: React.ReactNode }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!panel.current || visible) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setVisible(true);
+    }, { rootMargin: "200px" });
+    observer.observe(panel.current);
+    return () => observer.disconnect();
+  }, [visible]);
+  return <div ref={panel}>{visible ? children : (
+    <div role="status" className="rounded-xl bg-white p-4 text-sm text-slate-600">{label}</div>
+  )}</div>;
+}
+
 export default function SolisBatteryReportView({ onSelectBattery }: SolisBatteryReportViewProps) {
   const [selectedPlant, setSelectedPlant] = useState<string>("All");
   const [selectedInverter, setSelectedInverter] = useState<string>("All");
@@ -687,7 +703,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         </div>
 
         {/* Inverter Filter */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto">
           <Cpu className="w-4 h-4 text-slate-500 shrink-0" />
           <select
             aria-label="Global Inverter Filter"
@@ -696,7 +712,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
               setSelectedInverter(e.target.value);
               setSelectedSn("All");
             }}
-            className="text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
+            className="min-w-0 flex-1 text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500 font-medium"
           >
             <option value="All">All Inverters ({availableInverters.length})</option>
             {availableInverters.map((inv) => (
@@ -961,7 +977,10 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
           {(["SOC", "Charge", "Discharge"] as const).map(metric =>
             <button type="button" key={metric} aria-pressed={metrics[metric]}
               className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${metrics[metric] ? "bg-slate-800 text-white" : "text-slate-600 hover:bg-white"}`}
-              onClick={() => setMetrics(prev => ({...prev, [metric]: !prev[metric]}))}>
+              onClick={() => setMetrics(prev =>
+                prev[metric] && Object.values(prev).filter(Boolean).length === 1
+                  ? prev : {...prev, [metric]: !prev[metric]}
+              )}>
               {metric}
             </button>)}
         </div>}
@@ -1060,8 +1079,8 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
 
       {/* 5. Temperature, load, and 3-phase load (L1, L2, L3) history */}
       {(["cell", "inverter", "load", "inverter-load"] as const).map(source => (
+        <HistoryPanel key={source} label={{cell: "Battery Cell Temperature History", inverter: "Inverter Temperature History", load: "Total Load History", "inverter-load": "Inverter Bypass Load History"}[source]}>
         <BmsTempHistoryChart
-          key={source}
           source={source}
           plantName={selectedPlant === "All" ? "All Plants" : selectedPlant}
           inverterSn={selectedSn !== "All" ? filteredRecords[0]?.inverterSn : selectedInverter !== "All" ? selectedInverter : undefined}
@@ -1074,10 +1093,11 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
           globalGranularity={globalGranularity}
           hideFilters={true}
         />
+        </HistoryPanel>
       ))}
 
       {/* 5b. Inverter AC Voltage Chart (L1 / L2 / L3) */}
-      <InverterPhaseMetricChart
+      <HistoryPanel label="Inverter AC Voltage History"><InverterPhaseMetricChart
         type="voltage"
         sharedInverters={selectedPlant === "Menu Karachi Office" ? MENU_KARACHI_AC_INVERTERS : undefined}
         availableInverters={availableInverters.length ? availableInverters : undefined}
@@ -1087,10 +1107,10 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         globalDateTo={globalTo}
         globalGranularity={globalGranularity}
         hideFilters={true}
-      />
+      /></HistoryPanel>
 
       {/* 5c. Inverter AC Current Chart (L1 / L2 / L3) */}
-      <InverterPhaseMetricChart
+      <HistoryPanel label="Inverter AC Current History"><InverterPhaseMetricChart
         type="current"
         sharedInverters={selectedPlant === "Menu Karachi Office" ? MENU_KARACHI_AC_INVERTERS : undefined}
         availableInverters={availableInverters.length ? availableInverters : undefined}
@@ -1100,11 +1120,11 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
         globalDateTo={globalTo}
         globalGranularity={globalGranularity}
         hideFilters={true}
-      />
+      /></HistoryPanel>
 
       {/* 5d. Dual Inverter 6-Parameter Comparison Chart (only for Menu Karachi Office) */}
       {selectedPlant === "Menu Karachi Office" && (
-        <InverterAcComparisonChart
+        <HistoryPanel label="Inverter AC Comparison"><InverterAcComparisonChart
           plantName="Menu Karachi Office"
           inverter1={{ sn: "1053050258180057", label: "Menu Karachi INV1 (Master)" }}
           inverter2={{ sn: "1053050258140015", label: "Menu Karachi INV2 (Slave)" }}
@@ -1112,7 +1132,7 @@ export default function SolisBatteryReportView({ onSelectBattery }: SolisBattery
           globalDateTo={globalTo}
           globalGranularity={globalGranularity}
           hideFilters={true}
-        />
+        /></HistoryPanel>
       )}
 
       {/* 6. Battery Technical Specification Table */}

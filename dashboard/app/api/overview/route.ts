@@ -16,6 +16,7 @@ export async function GET() {
 
   try {
     const data = await getPlantOverviewData();
+    if (!data.success) throw new Error("Plant overview data is unavailable");
     cachedOverview = { data, timestamp: now };
     return NextResponse.json(data, {
       headers: { "Cache-Control": "public, s-maxage=10, stale-while-revalidate=30" },
@@ -40,7 +41,7 @@ export async function GET() {
           plantCounts: { total: 0, online: 0, alarm: 0, offline: 0 },
         },
         plants: [],
-        error: err.message,
+        error: "Plant overview is temporarily unavailable.",
       },
       { status: 500 }
     );

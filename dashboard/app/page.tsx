@@ -110,6 +110,7 @@ function SolisCloudDashboard() {
     plantCounts: { total: 8, online: 6, alarm: 0, offline: 2 },
   });
   const [overviewPlants, setOverviewPlants] = useState<SolisPlantOverviewItem[]>([]);
+  const [overviewError, setOverviewError] = useState(false);
   const [overviewLoading, setOverviewLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
@@ -124,10 +125,14 @@ function SolisCloudDashboard() {
       const res = await fetchDashboardData("/api/overview", isManualRefresh ? 0 : 10_000);
       const data = await res.json();
       if (data.success) {
+        setOverviewError(false);
         setOverviewSummary(data.summary);
         setOverviewPlants(data.plants);
+      } else {
+        setOverviewError(true);
       }
     } catch (err) {
+      setOverviewError(true);
       console.error("Error loading SolisCloud overview data:", err);
     } finally {
       setOverviewLoading(false);
@@ -263,6 +268,12 @@ function SolisCloudDashboard() {
                   onCreatePlant={() => setIsCreatePlantOpen(true)}
                 />
 
+                {overviewError && overviewPlants.length === 0 ? (
+                  <div role="alert" className="rounded-xl border bg-white p-5 text-sm text-slate-700">
+                    Plant data is temporarily unavailable.
+                    <button type="button" onClick={() => loadOverviewData(true)} className="ml-3 rounded-lg border px-3 py-2 font-semibold">Try again</button>
+                  </div>
+                ) : <>
                 {/* 2. Four Large KPI Cards */}
                 <SolisKPICards
                   summary={overviewSummary}
@@ -278,6 +289,7 @@ function SolisCloudDashboard() {
                   loading={overviewLoading}
                   onSelectPlant={handleSelectPlant}
                 />
+                </>}
               </>
             ) : activeView === "om_alarms" ? (
               /* ============================================================== */
@@ -432,6 +444,9 @@ function SolisCloudDashboard() {
           {activeView === "plant_overview" ? (
             <SolisMobilePlantList
               plants={overviewPlants}
+              loading={overviewLoading}
+              loadFailed={overviewError}
+              retry={() => loadOverviewData(true)}
               onSelectPlant={(plantId) => handleSelectPlant(plantId)}
               onCreatePlant={() => setIsCreatePlantOpen(true)}
               onNavigateTab={(tab) => navigateToView(tab as any)}

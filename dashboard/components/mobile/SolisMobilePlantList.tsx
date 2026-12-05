@@ -31,6 +31,9 @@ const PLANT_IMAGES: Record<string, string> = {
 
 interface SolisMobilePlantListProps {
   plants: SolisPlantOverviewItem[];
+  loading: boolean;
+  loadFailed: boolean;
+  retry: () => void;
   onSelectPlant: (plantId: string) => void;
   onCreatePlant?: () => void;
   onNavigateTab?: (tab: string) => void;
@@ -42,6 +45,9 @@ type TabCategory = "All" | "Online" | "Alarm" | "Offline";
 // Removed duplicate local bottom nav - now centrally managed by SolisMobileBottomNav in app/page.tsx
 export default function SolisMobilePlantList({
   plants,
+  loading,
+  loadFailed,
+  retry,
   onSelectPlant,
   onCreatePlant,
   onNavigateTab,
@@ -317,7 +323,12 @@ export default function SolisMobilePlantList({
         {/* 4. PLANT CARDS FEED (VERTICAL FEED)                      */}
         {/* ======================================================== */}
         <div className="space-y-3">
-          {sortedPlants.length === 0 && <div className="rounded-2xl border border-gray-100 bg-white p-6 text-center text-sm text-slate-500">No plant data is available for this view.</div>}
+          {sortedPlants.length === 0 && (
+            <div role="status" className="rounded-2xl border border-gray-100 bg-white p-6 text-center text-sm text-slate-600">
+              {loading ? "Loading plants…" : loadFailed ? "Plant data is temporarily unavailable." : "No plants match the selected filters."}
+              {loadFailed && <button type="button" onClick={retry} className="mx-auto mt-3 block rounded-lg border px-4 py-2 font-semibold">Try again</button>}
+            </div>
+          )}
           {sortedPlants.map((plant) => {
             const isOnline = plant.status === "Online";
 
