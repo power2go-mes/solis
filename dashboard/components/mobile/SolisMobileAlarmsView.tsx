@@ -54,7 +54,7 @@ export default function SolisMobileAlarmsView({
   };
 
   return (
-    <div className="space-y-3.5 w-full max-w-full overflow-hidden">
+    <div className="noc-screen space-y-3.5 w-full max-w-full overflow-hidden">
       {/* 1. Header Filter Pills: Current | History + Filter Icon */}
       <div className="flex items-center justify-between px-1">
         <div className="flex items-center bg-gray-100/70 p-0.5 rounded-xl border border-gray-100 text-xs">
@@ -87,7 +87,7 @@ export default function SolisMobileAlarmsView({
       </div>
 
       {/* 2. Alarms List (Exact Solis Mobile Card Parity) */}
-      <div className="space-y-2.5 w-full">
+      <div className="noc-motion-list space-y-2.5 w-full">
         {displayedAlarms.length === 0 ? (
           <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center text-xs text-slate-500">
             <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2 opacity-80" />
@@ -106,7 +106,7 @@ export default function SolisMobileAlarmsView({
               <div
                 key={item.id || item.alarmCode}
                 onClick={() => handleAlarmCardClick(item)}
-                className="bg-white rounded-2xl border border-gray-100 shadow-2xs p-3.5 space-y-1.5 transition-all w-full box-border cursor-pointer hover:border-emerald-300 active:scale-[0.99]"
+                className="noc-motion-card bg-white rounded-2xl border border-gray-100 shadow-2xs p-3.5 space-y-1.5 transition-all w-full box-border cursor-pointer hover:border-emerald-300 active:scale-[0.99]"
               >
                 {/* Row 1: Badge + Alarm Code & Name + Red Indicator Dot */}
                 <div className="flex items-center justify-between w-full">

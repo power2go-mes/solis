@@ -87,7 +87,7 @@ export default function SolisMobileDevicesView({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="noc-screen space-y-4">
       {/* 1. Filter Pills & Grid Toggle */}
       <div className="flex items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-1.5 overflow-x-auto text-xs font-medium">
@@ -116,14 +116,14 @@ export default function SolisMobileDevicesView({
       </div>
 
       {/* 2. Device Cards Grid (Exact 2-Col Solis Mobile Parity) */}
-      <div className={isGridMode ? "grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4" : "space-y-2.5"}>
+      <div className={`noc-motion-list ${isGridMode ? "grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4" : "space-y-2.5"}`}>
         {displayedDevices.length === 0 && <p role="status" className="col-span-full rounded-xl bg-white p-4 text-sm">No {filterType === "All" ? "devices" : filterType.toLowerCase() + " devices"} recorded for {plantName}.</p>}
         {displayedDevices.map((item) => (
           <button
             type="button"
             key={item.id}
             onClick={() => handleDeviceClick(item)}
-            className="bg-white rounded-2xl border border-gray-100 shadow-2xs p-3 flex flex-col justify-between relative hover:border-emerald-300 transition-all cursor-pointer group active:scale-[0.99]"
+            className="noc-motion-card bg-white rounded-2xl border border-gray-100 shadow-2xs p-3 flex flex-col justify-between relative hover:border-emerald-300 transition-all cursor-pointer group active:scale-[0.99]"
           >
             {/* Thumbnail Image */}
             <div className="py-2 flex items-center justify-center">

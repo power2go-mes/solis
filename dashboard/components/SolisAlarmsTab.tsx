@@ -199,7 +199,7 @@ export default function SolisAlarmsTab({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="noc-screen space-y-4">
       {/* 1. Top Alarm KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         {/* Total Alarms */}

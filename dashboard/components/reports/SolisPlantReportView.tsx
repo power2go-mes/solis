@@ -486,7 +486,7 @@ export default function SolisPlantReportView({ onSelectPlant, initialStationId =
   };
 
   return (
-    <div className="space-y-6 max-w-[1600px] mx-auto animate-in fade-in duration-300">
+    <div className="noc-screen space-y-6 max-w-[1600px] mx-auto animate-in fade-in duration-300">
       {/* 1. Top Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -554,7 +554,7 @@ export default function SolisPlantReportView({ onSelectPlant, initialStationId =
       </div>
 
       {/* 2. Top Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="noc-motion-list grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* KPI 1: Fleet Yield */}
         <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-2xs flex items-center justify-between">
           <div>
@@ -691,7 +691,7 @@ export default function SolisPlantReportView({ onSelectPlant, initialStationId =
                 <th className="py-3 px-4 text-center">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="noc-motion-list divide-y divide-gray-100">
               {filteredStations.map((row) => (
                 <tr key={row.id} className="hover:bg-slate-50/60 transition-colors">
                   <td className="py-3.5 px-4 font-medium text-[#f37021]">{row.name}</td>

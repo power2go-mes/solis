@@ -257,7 +257,7 @@ export default function SolisPlantTable({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] overflow-hidden transition-all">
+    <div className="noc-screen bg-white rounded-2xl border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)] overflow-hidden transition-all">
       {/* 1. Header with Orange Title, Underline, Exact Tabs matching media_1795078713051_7676d6f6.png */}
       <div className="px-5 pt-4 pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {/* Left: Plant List Tab Bar */}

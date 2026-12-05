@@ -1487,7 +1487,7 @@ export default function SolisClientDashboard({
   const subnavItems = ["Overview", "Layout", "Info", "Device", "Alarm", "Alert"];
 
   return (
-    <div className="relative flex flex-col space-y-4 2xl:pl-48">
+    <div className="noc-screen relative flex flex-col space-y-4 2xl:pl-48">
       {/* ======================================================== */}
       {/* 1. TOP HEADER: Status, Plant Name, Time & Actions         */}
       {/* ======================================================== */}

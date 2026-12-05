@@ -162,7 +162,7 @@ export default function SolisMobilePlantList({
   }, [filteredPlants, sortBy]);
 
   return (
-    <div className="min-h-screen bg-[#f7f9fa] pb-24 text-slate-800 flex flex-col antialiased relative">
+    <div className="noc-screen min-h-screen bg-[#f7f9fa] pb-24 text-slate-800 flex flex-col antialiased relative">
       {/* Power2Go Mobile Brand Header - Centered */}
       <div className="w-full bg-white py-2.5 flex items-center justify-center border-b border-gray-100">
         <img
@@ -322,7 +322,7 @@ export default function SolisMobilePlantList({
         {/* ======================================================== */}
         {/* 4. PLANT CARDS FEED (VERTICAL FEED)                      */}
         {/* ======================================================== */}
-        <div className="space-y-3">
+        <div className="noc-motion-list space-y-3">
           {sortedPlants.length === 0 && (
             <div role="status" className="rounded-2xl border border-gray-100 bg-white p-6 text-center text-sm text-slate-600">
               {loading ? "Loading plants…" : loadFailed ? "Plant data is temporarily unavailable." : "No plants match the selected filters."}
@@ -344,7 +344,7 @@ export default function SolisMobilePlantList({
                     onSelectPlant(plant.id);
                   }
                 }}
-                className="bg-white rounded-2xl border border-gray-100 shadow-2xs p-3.5 cursor-pointer active:scale-[0.99] transition-all hover:border-emerald-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                className="noc-motion-card bg-white rounded-2xl border border-gray-100 shadow-2xs p-3.5 cursor-pointer active:scale-[0.99] transition-all hover:border-emerald-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                 aria-label={`Open details for plant ${plant.name}`}
               >
                 {/* Row 1: Status Pill & Plant Name */}

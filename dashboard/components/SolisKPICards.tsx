@@ -17,9 +17,9 @@ export default function SolisKPICards({ summary, loading = false }: SolisKPICard
   const displayKwp = 170;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div className="noc-motion-list grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {/* Card 1: Power & PV Capacity */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] flex items-center justify-between relative overflow-hidden transition-all hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]">
+      <div className="noc-motion-card bg-white rounded-2xl border border-gray-100 p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] flex items-center justify-between relative overflow-hidden transition-all hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]">
         <div className="flex flex-col justify-between h-full space-y-4 z-10">
           {/* Top Metric: Current Power */}
           <div>
@@ -60,7 +60,7 @@ export default function SolisKPICards({ summary, loading = false }: SolisKPICard
       </div>
 
       {/* Card 2: Daily Battery Energy */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] flex items-center justify-between relative overflow-hidden transition-all hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]">
+      <div className="noc-motion-card bg-white rounded-2xl border border-gray-100 p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] flex items-center justify-between relative overflow-hidden transition-all hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]">
         <div className="flex flex-col justify-between h-full space-y-4 z-10">
           {/* Top Metric: Daily Charge */}
           <div>
@@ -101,7 +101,7 @@ export default function SolisKPICards({ summary, loading = false }: SolisKPICard
       </div>
 
       {/* Card 3: Monthly Battery Energy */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] flex items-center justify-between relative overflow-hidden transition-all hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]">
+      <div className="noc-motion-card bg-white rounded-2xl border border-gray-100 p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] flex items-center justify-between relative overflow-hidden transition-all hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]">
         <div className="flex flex-col justify-between h-full space-y-4 z-10">
           {/* Top Metric: Monthly Charge */}
           <div>
@@ -142,7 +142,7 @@ export default function SolisKPICards({ summary, loading = false }: SolisKPICard
       </div>
 
       {/* Card 4: Lifetime Battery Energy */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] flex items-center justify-between relative overflow-hidden transition-all hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]">
+      <div className="noc-motion-card bg-white rounded-2xl border border-gray-100 p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] flex items-center justify-between relative overflow-hidden transition-all hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]">
         {/* Top-Right Settings Gear Icon */}
         <div className="absolute top-4 right-4 z-20">
           <button

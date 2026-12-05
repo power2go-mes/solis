@@ -222,7 +222,7 @@ export default function SolisDevicesTab({
   };
 
   return (
-    <div className="bg-white rounded-xl border border-gray-100 shadow-2xs p-4 sm:p-6 space-y-4">
+    <div className="noc-screen bg-white rounded-xl border border-gray-100 shadow-2xs p-4 sm:p-6 space-y-4">
       {/* 1. Sub-Tabs Bar: Inverter, Battery, Datalogger... + Add Device Button */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200/80 pb-2">
         <div className="flex items-center gap-6 overflow-x-auto text-xs font-medium">

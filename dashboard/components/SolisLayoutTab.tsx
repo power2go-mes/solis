@@ -10,7 +10,7 @@ interface SolisLayoutTabProps {
 
 export default function SolisLayoutTab({ plantName, capacityKwp }: SolisLayoutTabProps) {
   return (
-    <div className="bg-white rounded-xl border border-gray-100 shadow-2xs p-4 sm:p-6 space-y-6">
+    <div className="noc-screen bg-white rounded-xl border border-gray-100 shadow-2xs p-4 sm:p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
         <div>
           <h3 className="text-base font-bold text-slate-900">Electrical System & String Layout (SLD)</h3>

@@ -36,7 +36,7 @@ export default function SolisPlantInfoTab({ info, isLoading }: SolisPlantInfoTab
   }
 
   return (
-    <div className="bg-white rounded-xl border border-gray-100 shadow-2xs p-5 sm:p-7">
+    <div className="noc-screen bg-white rounded-xl border border-gray-100 shadow-2xs p-5 sm:p-7">
       {/* 1. Header Bar: Info Badge, SNO / ID, Timestamp, Modify Information Button */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-gray-100">
         <div className="space-y-1">

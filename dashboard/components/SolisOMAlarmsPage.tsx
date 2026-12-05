@@ -231,7 +231,7 @@ export default function SolisOMAlarmsPage({
   };
 
   return (
-    <div className="space-y-4 max-w-[1600px] mx-auto animate-in fade-in duration-200">
+    <div className="noc-screen space-y-4 max-w-[1600px] mx-auto animate-in fade-in duration-200">
       {/* ======================================================== */}
       {/* 1. TOP HEADER: Alarm Information + Alarm Push + Export    */}
       {/* ======================================================== */}
@@ -440,7 +440,7 @@ export default function SolisOMAlarmsPage({
                   <th className="py-3 px-4 text-center whitespace-nowrap">Operation</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="noc-motion-list divide-y divide-gray-100">
                 {pagedRecords.map((row) => (
                   <tr
                     key={row.id}

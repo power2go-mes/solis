@@ -659,7 +659,7 @@ export default function SolisBatteryReportView({ onSelectBattery, initialPlant =
   };
 
   return (
-    <div className="space-y-6 max-w-[1600px] mx-auto animate-in fade-in duration-300">
+    <div className="noc-screen space-y-6 max-w-[1600px] mx-auto animate-in fade-in duration-300">
       {/* 1. Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -830,7 +830,7 @@ export default function SolisBatteryReportView({ onSelectBattery, initialPlant =
       {reportError && <p role="alert" className="text-sm text-red-700">{reportError}</p>}
       {reportPending ? <p role="status" className="rounded-xl bg-white p-4 text-sm text-slate-600">Loading battery readings…</p> : !reportError && <>
       {/* 2. Top Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="noc-motion-list grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* KPI 1: Fleet Daily Charge */}
         <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-2xs flex items-center justify-between">
           <div>
@@ -1215,7 +1215,7 @@ export default function SolisBatteryReportView({ onSelectBattery, initialPlant =
                 <th className="py-3 px-4 text-center">Export / View</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="noc-motion-list divide-y divide-gray-100">
               {filteredRecords.map((row) => (
                 <tr key={row.sn} className="hover:bg-slate-50/60 transition-colors">
                   <td data-label="Plant Name" className="py-3.5 px-4 font-bold text-slate-800">

@@ -753,7 +753,7 @@ export default function SolisDeviceOverviewPage({
   };
 
   return (
-    <div className="space-y-4 animate-in fade-in duration-150">
+    <div className="noc-screen space-y-4 animate-in fade-in duration-150">
       {/* ========================================================================= */}
       {/* 1. TOP HEADER: "Device Overview" Title & Refresh Button                   */}
       {/* ========================================================================= */}

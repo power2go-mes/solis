@@ -583,7 +583,7 @@ export default function SolisMobilePlantDetail({
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#f7f9fa] pb-32 text-slate-800 flex flex-col antialiased relative">
+    <div className="noc-screen min-h-screen bg-[#f7f9fa] pb-32 text-slate-800 flex flex-col antialiased relative">
       {/* ======================================================== */}
       {/* 1. TOP MOBILE HEADER: < Back, Title, ID, More Menu        */}
       {/* ======================================================== */}
@@ -637,7 +637,7 @@ export default function SolisMobilePlantDetail({
 
 
       {activeBottomNav === "Overview" && (
-        <div className="px-3 space-y-3.5 mt-1">
+        <div className="noc-panel-enter px-3 space-y-3.5 mt-1">
         {/* ======================================================== */}
         {/* 3. 3D VILLA HOUSE ISOMETRIC POWER FLOW & ANIMATIONS       */}
         {/* ======================================================== */}
@@ -954,7 +954,7 @@ export default function SolisMobilePlantDetail({
         </div>
       )}
       {activeBottomNav === "Device" && plantDetailsData && (
-        <div className="px-3 pb-24 mt-3">
+        <div className="noc-panel-enter px-3 pb-24 mt-3">
           <SolisMobileDevicesView
             stationId={selectedPlantId}
             key={selectedPlantId}
@@ -967,7 +967,7 @@ export default function SolisMobilePlantDetail({
 
       {/* Alarm Tab View (Exact Solis Mobile Card Parity) */}
       {activeBottomNav === "Alarm" && plantDetailsData && (
-        <div className="px-3 pb-24 mt-3">
+        <div className="noc-panel-enter px-3 pb-24 mt-3">
           <SolisMobileAlarmsView
             key={selectedPlantId}
             alarmsData={plantDetailsData?.alarms}
@@ -978,7 +978,7 @@ export default function SolisMobilePlantDetail({
 
       {/* Info / Settings Tab View */}
       {(activeBottomNav === "Info" || activeBottomNav === "Settings") && plantDetailsData && (
-        <div className="px-3 pb-24 mt-3">
+        <div className="noc-panel-enter px-3 pb-24 mt-3">
           <section className="rounded-2xl bg-white p-4">
             <h2 className="mb-4 text-base font-semibold">Plant settings</h2>
             <dl className="grid gap-3 text-sm">

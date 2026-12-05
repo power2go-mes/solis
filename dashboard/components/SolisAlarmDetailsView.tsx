@@ -90,7 +90,7 @@ export default function SolisAlarmDetailsView({
       : "1. Inspect device wiring and breakers. 2. Verify voltage and current within nominal ratings. 3. Contact Solis customer service if error persists.");
 
   return (
-    <div className="bg-[#f5f7fa] min-h-screen text-slate-800 antialiased p-4 lg:p-6 space-y-4">
+    <div className="noc-screen bg-[#f5f7fa] min-h-screen text-slate-800 antialiased p-4 lg:p-6 space-y-4">
       {/* Top Breadcrumb & Action Row */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">

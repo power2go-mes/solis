@@ -108,7 +108,7 @@ export function NocAlertManager({ embedded = false }: NocAlertManagerProps) {
             : "fixed top-16 left-1/2 -translate-x-1/2 z-40 w-full max-w-4xl px-4 pointer-events-none"
         }
       >
-        <div className={embedded ? "flex flex-col gap-2.5 w-full" : "pointer-events-auto flex flex-col gap-2"}>
+        <div className={embedded ? "noc-motion-list flex flex-col gap-2.5 w-full" : "noc-motion-list pointer-events-auto flex flex-col gap-2"}>
           {incidents.slice(0, embedded ? 5 : 3).map((inc) => {
             const isP0 = inc.severity === "P0";
             const isP1 = inc.severity === "P1";
@@ -122,7 +122,7 @@ export function NocAlertManager({ embedded = false }: NocAlertManagerProps) {
             return (
               <div
                 key={inc.id}
-                className={`flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border shadow-md backdrop-blur-md transition-all animate-in slide-in-from-top-2 ${bgClass}`}
+                className={`noc-motion-card flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border shadow-md backdrop-blur-md transition-all animate-in slide-in-from-top-2 ${bgClass}`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="px-2 py-0.5 rounded text-[10px] font-black tracking-wider uppercase bg-black/20">

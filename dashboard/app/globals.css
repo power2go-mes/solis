@@ -38,7 +38,87 @@ nextjs-portal, [data-nextjs-toast], #__next-build-watcher {
 @keyframes viewFadeIn {
   0% {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(10px) scale(0.995);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.view-transition {
+  animation: viewFadeIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.view-transition > *,
+.noc-screen > * {
+  animation: nocContentEnter 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.view-transition > *:nth-child(2),
+.noc-screen > *:nth-child(2) {
+  animation-delay: 45ms;
+}
+
+.view-transition > *:nth-child(3),
+.noc-screen > *:nth-child(3) {
+  animation-delay: 90ms;
+}
+
+.view-transition > *:nth-child(4),
+.noc-screen > *:nth-child(4) {
+  animation-delay: 135ms;
+}
+
+.noc-motion-list > * {
+  animation: nocContentEnter 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.noc-motion-list > *:nth-child(2) {
+  animation-delay: 45ms;
+}
+
+.noc-motion-list > *:nth-child(3) {
+  animation-delay: 90ms;
+}
+
+.noc-motion-list > *:nth-child(4) {
+  animation-delay: 135ms;
+}
+
+.noc-motion-list > *:nth-child(5) {
+  animation-delay: 180ms;
+}
+
+.noc-motion-list > *:nth-child(6) {
+  animation-delay: 225ms;
+}
+
+.noc-motion-card {
+  transition: translate 180ms cubic-bezier(0.16, 1, 0.3, 1), scale 150ms ease,
+    box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.noc-panel-enter {
+  animation: nocContentEnter 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.noc-panel-enter > * {
+  animation: nocContentEnter 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.noc-panel-enter > *:nth-child(2) {
+  animation-delay: 45ms;
+}
+
+.noc-panel-enter > *:nth-child(3) {
+  animation-delay: 90ms;
+}
+
+@keyframes nocContentEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
   }
   100% {
     opacity: 1;
@@ -46,8 +126,59 @@ nextjs-portal, [data-nextjs-toast], #__next-build-watcher {
   }
 }
 
-.view-transition {
-  animation: viewFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+@media (hover: hover) and (pointer: fine) {
+  .noc-motion-card:hover {
+    translate: 0 -2px;
+    box-shadow: 0 10px 24px -12px rgba(15, 23, 42, 0.24);
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  button:not(:disabled),
+  a[href],
+  [role="button"],
+  [role="tab"] {
+    -webkit-tap-highlight-color: transparent;
+    transition-property: transform, scale, color, background-color, border-color, box-shadow;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  button:not(:disabled):active,
+  a[href]:active,
+  [role="button"]:active,
+  [role="tab"]:active {
+    scale: 0.97;
+  }
+
+  .noc-motion-card:active {
+    scale: 0.985;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+
+  .view-transition,
+  .view-transition > *,
+  .noc-screen > *,
+  .noc-motion-list > *,
+  .noc-panel-enter,
+  .noc-panel-enter > * {
+    animation: none;
+  }
+
+  .noc-motion-card,
+  button:not(:disabled),
+  a[href],
+  [role="button"],
+  [role="tab"] {
+    transition: none;
+  }
 }
 
 @media (width < 64rem) {
@@ -135,6 +266,70 @@ nextjs-portal, [data-nextjs-toast], #__next-build-watcher {
 /* Custom smooth scrollbar */
 * {
   scroll-behavior: smooth;
+}
+
+@keyframes pwaSplashEnter {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes pwaLogoEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pwaProgress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes pwaSplashExit {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.pwa-opening-splash {
+  animation: pwaSplashEnter 180ms ease-out forwards;
+}
+
+.pwa-opening-splash.pwa-opening-splash--exiting {
+  animation: pwaSplashExit 320ms ease-in forwards;
+}
+
+.pwa-opening-logo {
+  animation: pwaLogoEnter 700ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.pwa-opening-progress {
+  transform-origin: left;
+  animation: pwaProgress 1.35s cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwa-opening-splash,
+  .pwa-opening-splash.pwa-opening-splash--exiting,
+  .pwa-opening-logo,
+  .pwa-opening-progress {
+    animation-duration: 1ms;
+  }
 }
 
 @media (width < 64rem) {

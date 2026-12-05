@@ -93,7 +93,7 @@ export default function SolisPvReportView() {
   }, [key, period, periodDate, custom, from, to, valid]);
 
   return (
-    <div className="min-w-0 space-y-4 sm:space-y-6">
+    <div className="noc-screen min-w-0 space-y-4 sm:space-y-6">
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-600">
