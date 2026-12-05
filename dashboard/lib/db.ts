@@ -270,6 +270,9 @@ export async function getLatestTelemetry(
         battery_soc, battery_power_kw, battery_direction, grid_power_kw, load_power_kw,
         jsonb_build_object(
           'batteryPercent', raw_data->'batteryPercent',
+          'condTxtD', raw_data->'condTxtD',
+          'weather', raw_data->'weather',
+          'weatherUpdateDateStr', raw_data->'weatherUpdateDateStr',
           'psum', raw_data->'psum', 'psumV2', raw_data->'psumV2',
           'dayEnergy', raw_data->'dayEnergy',
           'doubleAmmeterStorageDayEnergy', raw_data->'doubleAmmeterStorageDayEnergy',

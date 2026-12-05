@@ -1,8 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getLatestTelemetry, getAlarmLogs, getBmsTelemetry, getInverterTelemetries } from "@/lib/db";
+import { getLatestTelemetry, getAlarmLogs, getBmsTelemetry, getInverterTelemetries, pool } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+// Confirmed physical inventory for Menu Karachi Office. Telemetry can contain
+// serials assigned to the wrong station and reports only the latest pack per inverter.
+const MENU_KARACHI_INVENTORY = {
+  stationId: "1298491919450797504",
+  inverters: [
+    { sn: "1053050258180057", name: "Menu Karachi INV1" },
+    { sn: "1053050258140015", name: "Menu Karachi INV2" },
+  ],
+  batteries: [
+    { sn: "1053050258180057BAT01", name: "INV1 · BAT01" },
+    { sn: "1053050258180057BAT02", name: "INV1 · BAT02" },
+    { sn: "1053050258140015BAT01", name: "INV2 · BAT01" },
+  ],
+};
 
 // Default metadata dictionary for all authorized Solis plants
 const PLANT_REGISTRY: Record<string, any> = {
@@ -243,15 +258,79 @@ export async function GET(request: NextRequest) {
     } : PLANT_REGISTRY[stationId] || PLANT_REGISTRY["1298491919450797504"];
 
     // Fetch live data directly from Supabase tables
-    const [telemetry, alarmLogsResult, bmsTelemetry, inverterList] = await Promise.all([
+    const mobileView = searchParams.get("view") === "mobile";
+    const [telemetry, alarmLogsResult, bmsTelemetry, inverterList, packInventory] = await Promise.all([
       getLatestTelemetry(stationId).catch(() => null),
       getAlarmLogs(stationId, { limit: 100 }).catch(() => ({ records: [], total: 0 })),
-      getBmsTelemetry(stationId).catch(() => null),
+      mobileView ? null : getBmsTelemetry(stationId).catch(() => null),
       getInverterTelemetries(stationId).catch(() => []),
+      mobileView && stationId !== MENU_KARACHI_INVENTORY.stationId
+        ? pool.query<{battery_sn: string; inverter_sn: string}>(`
+            SELECT DISTINCT ON (battery_sn) battery_sn, inverter_sn
+            FROM solis_bms_telemetry
+            WHERE station_id = $1 AND battery_sn IS NOT NULL
+              AND battery_sn NOT LIKE '%-INV-BAT'
+            ORDER BY battery_sn, recorded_at DESC
+          `, [stationId]).then(result => result.rows)
+        : [],
     ]);
 
     const raw = telemetry?.raw_data || {};
     const sum = telemetry?.summary || {};
+
+    if (mobileView) {
+      const isSerial = (sn: string | undefined | null): sn is string =>
+        Boolean(sn && !["N/A", "--", "—", "0"].includes(sn));
+      const inventory = stationId === MENU_KARACHI_INVENTORY.stationId ? MENU_KARACHI_INVENTORY : null;
+      const belongsOutsideMenu = (sn: string) => !MENU_KARACHI_INVENTORY.inverters.some(device => device.sn === sn);
+      const inverterSerials = inventory?.inverters.map(device => device.sn) ?? [...new Set([
+        ...inverterList.map(inv => inv.inverter_sn),
+        telemetry?.inverter_sn,
+        ...packInventory.map(pack => pack.inverter_sn),
+      ].filter(isSerial).filter(belongsOutsideMenu))];
+      const batteries = packInventory.filter(pack => isSerial(pack.battery_sn) &&
+        belongsOutsideMenu(pack.inverter_sn) &&
+        !MENU_KARACHI_INVENTORY.batteries.some(device => device.sn === pack.battery_sn));
+      const records = alarmLogsResult.records.map(record => ({
+        id: record.id,
+        alarmCode: record.alarm_code,
+        alarmMsg: record.alarm_msg,
+        alarmDeviceSn: record.device_sn,
+        alarmBeginTimeStr: record.alarm_begin_time_str || record.alarm_begin_time,
+        alarmEndTimeStr: record.alarm_end_time_str || record.alarm_end_time,
+        state: record.state,
+        stateStr: record.state_str || (record.alarm_end_time || String(record.state) === "2" ? "Recovered" : "Active"),
+        severity: record.alarm_level === "1" ? "Warning" : "Notice",
+        advice: record.advice,
+        isAlert: /alert/i.test(String(record.protection_category ?? "")) ||
+          ["107d", "1055"].includes(String(record.alarm_code).toLowerCase()),
+      }));
+      const collector = telemetry?.datalogger_sn;
+      const meterSerials = [raw.meterSn, raw.meterSerialNumber]
+        .filter((sn): sn is string => typeof sn === "string" && isSerial(sn));
+      return NextResponse.json({
+        success: true,
+        devices: {
+          inverters: inverterSerials.map(sn => {
+            const inverter = inverterList.find(item => item.inverter_sn === sn);
+            return {
+              sn,
+              name: inventory?.inverters.find(device => device.sn === sn)?.name || inverter?.inverter_model,
+              status: inverter?.inverter_state === "1" ? "Online" : undefined,
+            };
+          }),
+          batteries: inventory?.batteries ?? batteries.map(pack => ({ sn: pack.battery_sn })),
+          dataloggers: isSerial(collector) ? [{ sn: collector }] : [],
+          meters: [...new Set(meterSerials)].map(sn => ({ sn })),
+        },
+        alarms: { records },
+        plantInfo: {
+          name: raw.stationName || telemetry?.station_name,
+          address: raw.address,
+          capacityKwp: raw.capacity ?? telemetry?.installed_capacity_kw,
+        },
+      });
+    }
 
     // 1. COMPILE COMPREHENSIVE PLANT INFO FROM SUPABASE
     const plantInfo = {

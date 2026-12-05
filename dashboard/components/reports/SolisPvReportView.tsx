@@ -186,7 +186,7 @@ export default function SolisPvReportView() {
             </colgroup>
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                {labels.map(label => <th key={label} scope="col" className="px-1 py-2 text-[10px] leading-tight [overflow-wrap:anywhere] sm:px-4 sm:py-3 sm:text-xs">{label}</th>)}
+                {labels.map((label, index) => <th key={label} scope="col" className={`px-1 py-2 text-[10px] leading-tight [overflow-wrap:anywhere] sm:px-4 sm:py-3 sm:text-xs ${index === 0 ? "text-left" : "text-center"}`}>{label}</th>)}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -194,7 +194,7 @@ export default function SolisPvReportView() {
                 const {performance} = row;
                 return (
                   <tr key={row.id} className="hover:bg-slate-50">
-                    <td className="px-1 py-2 font-semibold text-slate-900 [overflow-wrap:anywhere] sm:px-4 sm:py-3">{row.name}</td>
+                    <td className="px-1 py-2 text-left font-semibold text-slate-900 [overflow-wrap:anywhere] sm:px-4 sm:py-3">{row.name}</td>
                     <td className="px-1 py-2 [overflow-wrap:anywhere] sm:px-4 sm:py-3">{row.installed ?? "Unavailable"}</td>
                     <td className="px-1 py-2 font-medium [overflow-wrap:anywhere] sm:px-4 sm:py-3">
                       {row.ideal.length ? <span className="inline-flex flex-wrap justify-center gap-x-1">

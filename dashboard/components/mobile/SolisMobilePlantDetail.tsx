@@ -10,12 +10,11 @@ import { useLivePlantCurve } from "@/lib/useLivePlantCurve";
 import {
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
   RotateCw,
   Clock,
   Box,
-  Filter,
-  Maximize2,
+
+
   Sun,
   Home,
   BatteryCharging,
@@ -23,6 +22,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   SlidersHorizontal,
+  MoreHorizontal,
 } from "lucide-react";
 
 import SolisMobileCommercialPowerFlow from "./SolisMobileCommercialPowerFlow";
@@ -223,8 +223,8 @@ export default function SolisMobilePlantDetail({
     battery: true,
     soc: true,
     load: true,
-    purchaseTariff: true,
-    feedInTariff: true,
+
+
   });
 
   // Data states
@@ -244,14 +244,16 @@ export default function SolisMobilePlantDetail({
   const onSiteKwh = estimatedOnSite ? remainingPvKwh : Math.min(remainingPvKwh, Math.max(0, reportedOnSite));
   const onSiteShare = canShowPvSplit ? 100 * onSiteKwh / pvKwh : 0;
   const exportShare = canShowPvSplit ? 100 * exportedKwh / pvKwh : 0;
-  const [plantDetailsData, setPlantDetailsData] = useState<any>(null);
-  const [isDetailsLoading, setIsDetailsLoading] = useState<boolean>(false);
+  const [details, setDetails] = useState<{ stationId: string; data?: any; failed?: boolean } | null>(null);
+  const detailsRequest = useRef(0);
+  const scopedDetails = details?.stationId === selectedPlantId ? details : null;
+  const plantDetailsData = scopedDetails?.data;
 
   // Chart ref
   const chartRef = useRef<HTMLDivElement>(null);
-  const socChartRef = useRef<HTMLDivElement>(null);
+
   const chartInstance = useRef<echarts.ECharts | null>(null);
-  const socChartInstance = useRef<echarts.ECharts | null>(null);
+
 
   const meta =
     MOBILE_METAS[selectedPlantId] ||
@@ -327,19 +329,18 @@ export default function SolisMobilePlantDetail({
 
   // Fetch plant details (inverters, batteries, alarms, plant info)
   const loadPlantDetails = useCallback(async (background = false) => {
-    if (!background) setIsDetailsLoading(true);
+    const requestId = ++detailsRequest.current;
+    if (!background) setDetails(previous => previous?.stationId === selectedPlantId && previous.data ? previous : null);
     try {
-      const res = await fetchDashboardData(`/api/plant/details?stationId=${selectedPlantId}`, 120_000);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success) {
-          setPlantDetailsData(data);
-        }
-      }
+      const res = await fetchDashboardData(`/api/plant/details?view=mobile&stationId=${encodeURIComponent(selectedPlantId)}`, 120_000);
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error("Plant details unavailable");
+      if (requestId === detailsRequest.current) setDetails({ stationId: selectedPlantId, data });
     } catch (err) {
+      if (requestId === detailsRequest.current) {
+        setDetails(previous => previous?.stationId === selectedPlantId && previous.data ? previous : { stationId: selectedPlantId, failed: true });
+      }
       console.error("Error loading mobile plant details:", err);
-    } finally {
-      if (!background) setIsDetailsLoading(false);
     }
   }, [selectedPlantId]);
 
@@ -387,6 +388,13 @@ export default function SolisMobilePlantDetail({
 
   // Live telemetry metrics
   const liveSolar = Number(telemetry?.solar_power_kw ?? 0);
+  const weatherRaw = telemetry?.station_id === selectedPlantId ? telemetry.raw_data : undefined;
+  const weatherCondition = typeof weatherRaw?.condTxtD === "string" && weatherRaw.condTxtD !== "—"
+    ? weatherRaw.condTxtD.trim() : "";
+  const weatherRange = typeof weatherRaw?.weather === "string"
+    ? weatherRaw.weather.match(/(?:^|\s)(-?\d{1,2})\s+-\s+(-?\d{1,2})(?=\s|$)/) : null;
+  const weatherText = [weatherRange ? `${weatherRange[1]}/${weatherRange[2]}°C` : "", weatherCondition]
+    .filter(Boolean).join(" · ");
   const liveLoad = Number(telemetry?.load_power_kw ?? 0);
   const liveBatterySoc = Number(telemetry?.battery_soc && Number(telemetry.battery_soc) > 0 ? telemetry.battery_soc : ((telemetry as any)?.raw_data?.batteryPercent || 0));
   const liveBatteryKw = Number(telemetry?.battery_power_kw ?? 0);
@@ -398,11 +406,8 @@ export default function SolisMobilePlantDetail({
     { key: "grid", label: "Grid", color: "#3b82f6" },
     { key: "battery", label: "Battery", color: "#22c55e" },
     { key: "load", label: "Total Load", color: "#8b5cf6" },
-  ] as const;
-  const socSeriesControls = [
+
     { key: "soc", label: "SOC", color: "#10b981" },
-    { key: "purchaseTariff", label: "Purchase Tariff", color: "#38bdf8" },
-    { key: "feedInTariff", label: "Feed-in Tariff", color: "#2563eb" },
   ] as const;
 
   // ECharts: Multi-series Chart Analysis
@@ -417,13 +422,20 @@ export default function SolisMobilePlantDetail({
 
     if (!dayCurveData) {
       chart.clear();
-      if (socChartRef.current) {
-        echarts.getInstanceByDom(socChartRef.current)?.clear();
-      }
       return;
     }
 
     const timestamps = dayCurveData.timeLabels || (dayCurveData as any).timestamps || [];
+    const clockLabels = timestamps.length > 0 && timestamps.every((label: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(label));
+    const step = (dayCurveData.resolutionMinutes ?? 5) >= 60 ? 60 : 5;
+    const slots = Array.from({ length: 1440 / step }, (_, index) => {
+      const minute = index * step;
+      return String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
+    });
+    const axis = clockLabels ? [...new Set<string>([...slots, ...timestamps])].sort() : timestamps;
+    const readingIndex = new Map<string, number>(timestamps.map((label: string, index: number) => [label, index]));
+    const align = (values: (number | null)[]) =>
+      axis.map((label: string) => values[readingIndex.get(label) ?? -1] ?? null);
     const pvData = dayCurveData.pvData || (dayCurveData as any).solarKw || [];
     const gridData = dayCurveData.gridData || (dayCurveData as any).gridKw || [];
     const batData = dayCurveData.batteryData || (dayCurveData as any).batteryKw || [];
@@ -442,7 +454,7 @@ export default function SolisMobilePlantDetail({
         type: "line",
         smooth: true,
         showSymbol: dayCurveData?.resolutionMinutes === 1440,
-        data: pvData,
+        data: align(pvData),
         lineStyle: { color: "#eab308", width: 2 },
         areaStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
@@ -469,7 +481,7 @@ export default function SolisMobilePlantDetail({
         type: "line",
         smooth: true,
         showSymbol: dayCurveData?.resolutionMinutes === 1440,
-        data: gridData,
+        data: align(gridData),
         lineStyle: { color: "#3b82f6", width: 1.5 },
       });
     }
@@ -480,7 +492,7 @@ export default function SolisMobilePlantDetail({
         type: "line",
         smooth: true,
         showSymbol: dayCurveData?.resolutionMinutes === 1440,
-        data: batData,
+        data: align(batData),
         lineStyle: { color: "#22c55e", width: 1.5 },
       });
     }
@@ -491,9 +503,13 @@ export default function SolisMobilePlantDetail({
         type: "line",
         smooth: true,
         showSymbol: dayCurveData?.resolutionMinutes === 1440,
-        data: loadData,
+        data: align(loadData),
         lineStyle: { color: "#8b5cf6", width: 1.8 },
       });
+    }
+
+    if (visibleSeries.soc) {
+      seriesList.push({ name: "SOC", type: "line", yAxisIndex: 1, data: align(socData), showSymbol: dayCurveData.resolutionMinutes === 1440, lineStyle: { color: "#10b981", width: 2 } });
     }
 
     const option: echarts.EChartsOption = {
@@ -519,13 +535,13 @@ export default function SolisMobilePlantDetail({
       },
       xAxis: {
         type: "category",
-        data: timestamps,
+        data: axis,
         axisLine: { lineStyle: { color: "#e2e8f0" } },
         axisTick: { show: false },
         axisLabel: {
           color: "#94a3b8",
           fontSize: 9,
-          interval: (index: number) => index % 36 === 0, // Show every 3 hours
+          interval: (_index: number, label: string) => !clockLabels || /^(00|03|06|09|12|15|18|21):00$/.test(label),
           formatter: (value: string) => {
             const [h] = value.split(":");
             const hour = parseInt(h, 10);
@@ -533,7 +549,7 @@ export default function SolisMobilePlantDetail({
           },
         },
       },
-      yAxis: {
+      yAxis: [{
         type: "value",
         name: "kW",
         nameLocation: "end",
@@ -542,73 +558,24 @@ export default function SolisMobilePlantDetail({
         axisLine: { show: false },
         axisTick: { show: false },
         axisLabel: { color: "#94a3b8", fontSize: 9 },
-      },
+      }, { type: "value", name: "%", min: 0, max: 100, splitLine: { show: false } }],
       series: seriesList,
-    };
-
-    const tariffPurchase = dayCurveData.purchaseTariffData || timestamps.map(() => 4.5);
-    const tariffFeedIn = dayCurveData.feedInTariffData || timestamps.map(() => 2.2);
-    const socSeries: echarts.SeriesOption[] = [];
-    if (visibleSeries.soc) {
-      socSeries.push({ name: "SOC", type: "line", smooth: true, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: socData, lineStyle: { color: "#10b981", width: 1.8 } });
-    }
-    if (visibleSeries.purchaseTariff) {
-      socSeries.push({ name: "Purchase Tariff", type: "line", yAxisIndex: 1, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: tariffPurchase, lineStyle: { color: "#38bdf8", width: 1.5 } });
-    }
-    if (visibleSeries.feedInTariff) {
-      socSeries.push({ name: "Feed-in Tariff", type: "line", yAxisIndex: 1, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: tariffFeedIn, lineStyle: { color: "#2563eb", width: 1.5 } });
-    }
-
-    const socOption: echarts.EChartsOption = {
-      animation: true,
-      animationDuration: 400,
-      tooltip: {
-        trigger: "axis",
-        backgroundColor: "rgba(255, 255, 255, 0.95)",
-        borderColor: "#e2e8f0",
-        borderWidth: 1,
-        textStyle: { color: "#1e293b", fontSize: 11 },
-        position: function (point, params, dom, rect, size) {
-          // Keep tooltip neatly in top area to prevent covering curve
-          return [point[0] < size.viewSize[0] / 2 ? point[0] + 15 : point[0] - size.contentSize[0] - 15, 10];
-        },
-      },
-      grid: { top: 26, right: 42, bottom: 30, left: 38, containLabel: true },
-      xAxis: {
-        type: "category",
-        data: timestamps,
-        axisLine: { lineStyle: { color: "#e2e8f0" } },
-        axisTick: { show: false },
-        axisLabel: { color: "#94a3b8", fontSize: 9, interval: (index: number) => index % 36 === 0 },
-      },
-      yAxis: [
-        { type: "value", name: "%", min: 0, max: 100, interval: 20, nameLocation: "end", nameTextStyle: { color: "#64748b", fontSize: 10 }, splitLine: { lineStyle: { type: "dashed", color: "#f1f5f9" } }, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: "#94a3b8", fontSize: 9 } },
-        { type: "value", name: "PKR/kWh", min: 0, max: 5, interval: 1, nameLocation: "end", nameTextStyle: { color: "#64748b", fontSize: 9 }, splitLine: { show: false }, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: "#94a3b8", fontSize: 9 } },
-      ],
-      series: socSeries,
     };
 
     chart.setOption(option, true);
     chart.resize();
-    let socChart = socChartRef.current ? echarts.getInstanceByDom(socChartRef.current) : null;
-    if (socChartRef.current && (!socChart || socChart.isDisposed())) socChart = echarts.init(socChartRef.current);
-    if (socChart) {
-      socChartInstance.current = socChart;
-      socChart.setOption(socOption, true);
-      socChart.resize();
-    }
   }, [dayCurveData, visibleSeries, granularity, currentDate]);
 
   // Resize handler
   useEffect(() => {
     const handleResize = () => {
       chartInstance.current?.resize();
-      socChartInstance.current?.resize();
+
     };
     window.addEventListener("resize", handleResize);
     const observer = new ResizeObserver(handleResize);
     if (chartRef.current) observer.observe(chartRef.current);
-    if (socChartRef.current) observer.observe(socChartRef.current);
+
     return () => {
       window.removeEventListener("resize", handleResize);
       observer?.disconnect();
@@ -620,11 +587,11 @@ export default function SolisMobilePlantDetail({
       {/* ======================================================== */}
       {/* 1. TOP MOBILE HEADER: < Back, Title, ID, More Menu        */}
       {/* ======================================================== */}
-      <div className="bg-white px-3.5 py-2.5 flex items-center justify-between border-b border-gray-100 sticky top-0 z-40 shadow-2xs">
+      <div className="sticky top-0 z-40 grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2 bg-[#f7f8fa]/95 px-4 py-3 backdrop-blur-md">
         {/* Circle Back Button */}
         <button
           onClick={onBack}
-          className="w-8 h-8 rounded-full border border-gray-200 bg-white flex items-center justify-center text-slate-700 hover:bg-gray-50 active:scale-95 transition-all shadow-2xs"
+          className="size-11 rounded-full border border-white bg-white/80 flex items-center justify-center text-slate-700 hover:bg-gray-50 active:scale-95 transition-all shadow-2xs"
           title="Back to Plant List"
         >
           <ChevronLeft className="w-4 h-4" />
@@ -632,7 +599,7 @@ export default function SolisMobilePlantDetail({
 
         {/* Center Title & ID */}
         <div className="flex flex-col items-center">
-          <span className="text-sm font-bold text-slate-900 leading-tight">{meta.name}</span>
+          <span className="text-base font-semibold text-slate-900 leading-tight text-center">{meta.name}</span>
           <span className="text-[10px] text-slate-400 font-mono mt-0.5">ID:{meta.displayId}</span>
           {activeBottomNav === "Overview" && (
             <span className="mt-0.5 px-2 py-0.2 rounded border border-emerald-400 text-[10px] font-semibold text-emerald-600 bg-emerald-50/40">
@@ -641,11 +608,11 @@ export default function SolisMobilePlantDetail({
           )}
         </div>
 
-        {/* Live power */}
-        <div className="flex items-center gap-2">
-          {activeBottomNav === "Overview" && (
-            <span className="whitespace-nowrap text-xs text-slate-500 font-mono">{telemetry?.solar_power_kw == null ? "Power unavailable" : Number(telemetry.solar_power_kw).toFixed(1) + " kW"}</span>
-          )}
+        <div className="flex justify-end">
+          <button type="button" onClick={() => setActiveBottomNav("Settings")} aria-label="Open plant settings"
+            className="flex size-11 items-center justify-center rounded-full border border-white bg-white/80 text-slate-700 shadow-sm">
+            <MoreHorizontal className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
@@ -658,7 +625,7 @@ export default function SolisMobilePlantDetail({
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1 font-semibold text-slate-700">
               <Sun className="h-3.5 w-3.5 text-slate-400" />
-              <span>Weather unavailable</span>
+              <span title={weatherRaw?.weatherUpdateDateStr}>{weatherText || "No weather reading"}</span>
             </div>
             <span className={`px-2 py-0.2 rounded-full border text-[10px] font-semibold ${telemetry && !telemetry.is_stale ? "border-emerald-200 bg-emerald-50 text-emerald-600" : "border-slate-200 bg-slate-100 text-slate-600"}`}>
               {telemetry && !telemetry.is_stale ? "Online" : "Offline / no recent data"}
@@ -708,21 +675,21 @@ export default function SolisMobilePlantDetail({
         {/* ======================================================== */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-2xs p-3.5">
           <div className="flex items-center justify-between mb-2.5">
-            <span className="text-xs font-bold text-slate-800 flex items-center gap-1">
+            <button type="button" onClick={() => setActiveBottomNav("Device")}
+              className="flex min-h-10 w-full items-center justify-between text-base font-semibold text-slate-900">
               <span>Battery</span>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-            </span>
-            <span className="text-xs font-bold text-slate-800 font-mono">{liveBatterySoc}%</span>
+              <ChevronRight className="size-5 text-slate-500" />
+            </button>
           </div>
 
           {/* 10 Glowing Rounded Green Segments */}
-          <div className="grid grid-cols-10 gap-1.5">
+          <div className="flex items-center gap-1.5">
             {Array.from({ length: 10 }).map((_, idx) => {
               const filled = (idx + 1) * 10 <= liveBatterySoc;
               return (
                 <div
                   key={idx}
-                  className={`h-2.5 rounded-xs transition-all ${
+                  className={`h-4 w-2 rounded-full transition-all ${
                     filled
                       ? "bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.4)]"
                       : "bg-gray-100"
@@ -730,6 +697,7 @@ export default function SolisMobilePlantDetail({
                 />
               );
             })}
+            <span className="ml-auto text-sm font-medium tabular-nums text-slate-800">{liveBatterySoc}%</span>
           </div>
         </div>
 
@@ -738,28 +706,27 @@ export default function SolisMobilePlantDetail({
         {/* ======================================================== */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-2xs p-3.5">
           {/* Header Date Navigator & Granularity Dropdown */}
-          <div className="flex items-center justify-between mb-3.5">
-            <div className="flex items-center gap-1.5 text-xs text-slate-700 font-semibold font-mono">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#f0f2f4] px-2">
+            <div className="flex items-center gap-1 text-sm font-medium text-slate-800">
               <button
                 onClick={handlePrevDate}
-                className="p-1 hover:bg-gray-100 rounded text-slate-500"
+                aria-label="Previous day"
+                className="grid size-10 place-items-center rounded-lg text-slate-600 hover:bg-white"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
-              <span>{displayDate}</span>
+              <time dateTime={currentDate}>{displayDate}</time>
               <button
                 onClick={handleNextDate}
-                className="p-1 hover:bg-gray-100 rounded text-slate-500"
+                aria-label="Next day"
+                disabled={currentDate >= getPktDateStr()}
+                className="grid size-10 place-items-center rounded-lg text-slate-600 hover:bg-white disabled:opacity-35"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            {/* Granularity Dropdown Button */}
-            <div className="flex items-center gap-1 px-2.5 py-1 rounded-md border border-gray-200 bg-gray-50 text-xs font-semibold text-slate-700">
-              <span>{granularity}</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
-            </div>
+            <span className="px-2 text-sm font-medium text-slate-700">Day</span>
           </div>
 
           {/* Dynamic Daily Energy Metrics */}
@@ -797,10 +764,10 @@ export default function SolisMobilePlantDetail({
             return (
               <div className="grid grid-cols-2 gap-2.5">
                 {/* Card 1: Yield */}
-                <div className="bg-[#f8fafc] border border-slate-100 rounded-xl p-2.5 flex items-start justify-between">
+                <div className="min-h-20 bg-[#f0f2f4] rounded-xl p-3 flex items-start justify-between">
                   <div>
                     <span className="text-[10px] text-slate-400 font-medium">Yield</span>
-                    <div className="text-sm font-bold text-slate-900 font-mono mt-0.5">
+                    <div className="text-base font-semibold tabular-nums text-slate-900 mt-0.5">
                       {dayYieldKwh}
                       <span className="text-[10px] font-normal text-slate-500 ml-0.5">kWh</span>
                     </div>
@@ -811,10 +778,10 @@ export default function SolisMobilePlantDetail({
                 </div>
 
                 {/* Card 2: Consumption */}
-                <div className="bg-[#f8fafc] border border-slate-100 rounded-xl p-2.5 flex items-start justify-between">
+                <div className="min-h-20 bg-[#f0f2f4] rounded-xl p-3 flex items-start justify-between">
                   <div>
                     <span className="text-[10px] text-slate-400 font-medium">Consumption</span>
-                    <div className="text-sm font-bold text-slate-900 font-mono mt-0.5">
+                    <div className="text-base font-semibold tabular-nums text-slate-900 mt-0.5">
                       {dayConsumptionKwh}
                       <span className="text-[10px] font-normal text-slate-500 ml-0.5">kWh</span>
                     </div>
@@ -825,10 +792,10 @@ export default function SolisMobilePlantDetail({
                 </div>
 
                 {/* Card 3: Discharge */}
-                <div className="bg-[#f8fafc] border border-slate-100 rounded-xl p-2.5 flex items-start justify-between">
+                <div className="min-h-20 bg-[#f0f2f4] rounded-xl p-3 flex items-start justify-between">
                   <div>
                     <span className="text-[10px] text-slate-400 font-medium">Discharge</span>
-                    <div className="text-sm font-bold text-slate-900 font-mono mt-0.5">
+                    <div className="text-base font-semibold tabular-nums text-slate-900 mt-0.5">
                       {dayDischargeKwh}
                       <span className="text-[10px] font-normal text-slate-500 ml-0.5">kWh</span>
                     </div>
@@ -839,10 +806,10 @@ export default function SolisMobilePlantDetail({
                 </div>
 
                 {/* Card 4: Charge */}
-                <div className="bg-[#f8fafc] border border-slate-100 rounded-xl p-2.5 flex items-start justify-between">
+                <div className="min-h-20 bg-[#f0f2f4] rounded-xl p-3 flex items-start justify-between">
                   <div>
                     <span className="text-[10px] text-slate-400 font-medium">Charge</span>
-                    <div className="text-sm font-bold text-slate-900 font-mono mt-0.5">
+                    <div className="text-base font-semibold tabular-nums text-slate-900 mt-0.5">
                       {dayChargeKwh}
                       <span className="text-[10px] font-normal text-slate-500 ml-0.5">kWh</span>
                     </div>
@@ -853,10 +820,10 @@ export default function SolisMobilePlantDetail({
                 </div>
 
                 {/* Card 5: Import */}
-                <div className="bg-[#f8fafc] border border-slate-100 rounded-xl p-2.5 flex items-start justify-between">
+                <div className="min-h-20 bg-[#f0f2f4] rounded-xl p-3 flex items-start justify-between">
                   <div>
                     <span className="text-[10px] text-slate-400 font-medium">Import</span>
-                    <div className="text-sm font-bold text-slate-900 font-mono mt-0.5">
+                    <div className="text-base font-semibold tabular-nums text-slate-900 mt-0.5">
                       {dayImportKwh}
                       <span className="text-[10px] font-normal text-slate-500 ml-0.5">kWh</span>
                     </div>
@@ -867,10 +834,10 @@ export default function SolisMobilePlantDetail({
                 </div>
 
                 {/* Card 6: Export */}
-                <div className="bg-[#f8fafc] border border-slate-100 rounded-xl p-2.5 flex items-start justify-between">
+                <div className="min-h-20 bg-[#f0f2f4] rounded-xl p-3 flex items-start justify-between">
                   <div>
                     <span className="text-[10px] text-slate-400 font-medium">Export</span>
-                    <div className="text-sm font-bold text-slate-900 font-mono mt-0.5">
+                    <div className="text-base font-semibold tabular-nums text-slate-900 mt-0.5">
                       {dayExportKwh}
                       <span className="text-[10px] font-normal text-slate-500 ml-0.5">kWh</span>
                     </div>
@@ -890,7 +857,7 @@ export default function SolisMobilePlantDetail({
         <div className={granularity === "Day" ? "bg-white rounded-2xl border border-gray-100 shadow-2xs p-3.5" : "space-y-2"}>
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <span className="text-xs font-bold text-slate-900">Chart Analysis</span>
+            <span className="text-base font-semibold text-slate-900">Chart Analysis</span>
             <div className="flex items-center gap-1.5 text-slate-400">
               <div className="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Chart time range">
                 {(["Day", "Month", "Year"] as const).map((range) => (
@@ -905,12 +872,6 @@ export default function SolisMobilePlantDetail({
                   </button>
                 ))}
               </div>
-              <button className="w-6 h-6 rounded border border-gray-200 flex items-center justify-center hover:bg-gray-50">
-                <Filter className="w-3 h-3" />
-              </button>
-              <button className="w-6 h-6 rounded border border-gray-200 flex items-center justify-center hover:bg-gray-50">
-                <Maximize2 className="w-3 h-3" />
-              </button>
             </div>
           </div>
 
@@ -921,8 +882,8 @@ export default function SolisMobilePlantDetail({
               </p>
             )}
               <div>
-                <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold text-slate-500">
-                  <span>Power (kW)</span>
+                <div ref={chartRef} className="h-[clamp(240px,62vw,340px)] w-full" />
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold text-slate-500">
                   <div className="flex flex-wrap gap-x-3 gap-y-1">
                     {powerSeriesControls.map((series) => (
                       <button key={series.key} type="button" aria-pressed={visibleSeries[series.key]} onClick={() => setVisibleSeries((state) => ({ ...state, [series.key]: !state[series.key] }))} className={`flex items-center gap-1.5 ${visibleSeries[series.key] ? "text-slate-700" : "text-slate-400 line-through"}`}>
@@ -931,22 +892,8 @@ export default function SolisMobilePlantDetail({
                     ))}
                   </div>
                 </div>
-                <div ref={chartRef} className="w-full" style={{ width: "100%", height: "clamp(220px, 58vw, 300px)", minHeight: "220px" }} />
               </div>
 
-              <div className="border-t border-gray-100 pt-2">
-                <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[10px] font-semibold text-slate-500">
-                  <span>Battery & Tariff</span>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1">
-                    {socSeriesControls.map((series) => (
-                      <button key={series.key} type="button" aria-pressed={visibleSeries[series.key]} onClick={() => setVisibleSeries((state) => ({ ...state, [series.key]: !state[series.key] }))} className={`flex items-center gap-1.5 ${visibleSeries[series.key] ? "text-slate-700" : "text-slate-400 line-through"}`}>
-                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: series.color, opacity: visibleSeries[series.key] ? 1 : 0.35 }} />{series.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div ref={socChartRef} className="w-full" style={{ width: "100%", height: "clamp(200px, 52vw, 260px)", minHeight: "200px" }} />
-              </div>
           </div>
 
           {granularity !== "Day" && (
@@ -960,7 +907,7 @@ export default function SolisMobilePlantDetail({
 
         <section aria-label="PV Analysis" className="rounded-2xl border border-gray-100 bg-white p-3.5 shadow-2xs">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-xs font-bold text-slate-900">PV Analysis</h2>
+            <h2 className="text-base font-semibold text-slate-900">PV Analysis</h2>
             <button type="button" onClick={() => loadCurve(true)} aria-label="Refresh PV Analysis"
               className="flex size-9 items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 text-emerald-600">
               <RotateCw className="size-4" />
@@ -974,7 +921,7 @@ export default function SolisMobilePlantDetail({
                 : "The recorded energy totals do not support a PV split for this date."}
             </p>
           ) : (
-            <div className="grid items-center gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-3">
               <svg viewBox="0 0 200 120" className="mx-auto h-auto w-full max-w-48" aria-hidden="true">
                 <path d="M 20 105 A 80 80 0 0 1 180 105" fill="none" stroke="#e2e8f0" strokeWidth="14" strokeLinecap="round" />
                 {onSiteShare > 0 && <path d="M 20 105 A 80 80 0 0 1 180 105" pathLength="100"
@@ -984,7 +931,7 @@ export default function SolisMobilePlantDetail({
                 <text x="100" y="99" textAnchor="middle" fill="#334155" fontSize="12" fontWeight="600">{pvKwh.toFixed(2)} kWh</text>
                 <text x="100" y="114" textAnchor="middle" fill="#64748b" fontSize="9">Generated</text>
               </svg>
-              <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-1">
+              <dl className="grid gap-4 text-xs">
                 <div><dt className="text-slate-600">{estimatedOnSite ? "Retained on site (estimated)" : "To Consumption"}</dt>
                   <dd className="mt-1 font-semibold text-violet-700">{onSiteKwh.toFixed(2)} kWh · {onSiteShare.toFixed(1)}%</dd></div>
                 <div><dt className="text-slate-600">To Grid</dt>
@@ -999,21 +946,30 @@ export default function SolisMobilePlantDetail({
     )}
 
       {/* Device Tab View (Exact 2-Col Solis Mobile Parity) */}
-      {activeBottomNav === "Device" && (
+      {needsPlantDetails && !plantDetailsData && (
+        <div role="status" className="mx-3 mt-3 rounded-2xl bg-white p-4 text-sm">
+          {scopedDetails?.failed ? (
+            <button type="button" onClick={() => loadPlantDetails()}>Could not load {meta.name} details. Retry</button>
+          ) : "Loading plant details…"}
+        </div>
+      )}
+      {activeBottomNav === "Device" && plantDetailsData && (
         <div className="px-3 pb-24 mt-3">
           <SolisMobileDevicesView
+            stationId={selectedPlantId}
+            key={selectedPlantId}
             devices={plantDetailsData?.devices}
             plantName={meta.name}
             plantId={meta.displayId}
-            onSelectPlant={onSelectPlant}
           />
         </div>
       )}
 
       {/* Alarm Tab View (Exact Solis Mobile Card Parity) */}
-      {activeBottomNav === "Alarm" && (
+      {activeBottomNav === "Alarm" && plantDetailsData && (
         <div className="px-3 pb-24 mt-3">
           <SolisMobileAlarmsView
+            key={selectedPlantId}
             alarmsData={plantDetailsData?.alarms}
             plantName={meta.name}
           />
@@ -1021,22 +977,30 @@ export default function SolisMobilePlantDetail({
       )}
 
       {/* Info / Settings Tab View */}
-      {(activeBottomNav === "Info" || activeBottomNav === "Settings") && (
+      {(activeBottomNav === "Info" || activeBottomNav === "Settings") && plantDetailsData && (
         <div className="px-3 pb-24 mt-3">
-          <SolisPlantInfoTab info={plantDetailsData?.plantInfo} isLoading={isDetailsLoading} />
+          <section className="rounded-2xl bg-white p-4">
+            <h2 className="mb-4 text-base font-semibold">Plant settings</h2>
+            <dl className="grid gap-3 text-sm">
+              <div><dt>Plant</dt><dd>{plantDetailsData.plantInfo?.name || meta.name}</dd></div>
+              <div><dt>Plant ID</dt><dd>{meta.displayId}</dd></div>
+              <div><dt>Address</dt><dd>{plantDetailsData.plantInfo?.address || "Unavailable"}</dd></div>
+              <div><dt>Installed solar</dt><dd>{plantDetailsData.plantInfo?.capacityKwp == null ? "Unavailable" : `${plantDetailsData.plantInfo.capacityKwp} kWp`}</dd></div>
+            </dl>
+          </section>
         </div>
       )}
 
       {/* Floating Bottom Navigation for Plant Detail (Overview, Device, Alarm, Settings) */}
       {typeof document !== "undefined" && createPortal(
       <nav aria-label="Plant detail navigation" className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 flex justify-center pointer-events-none md:hidden">
-        <div className="bg-white/95 backdrop-blur-md border border-gray-200/90 rounded-full px-2.5 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] flex items-center justify-between w-full max-w-[360px] text-xs font-semibold pointer-events-auto">
+        <div className="bg-[#f6f6f6]/95 backdrop-blur-md border border-gray-200/90 rounded-full px-2.5 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] flex items-center justify-between w-full max-w-[440px] text-xs font-semibold pointer-events-auto">
           {/* Overview */}
           <button
             onClick={() => setActiveBottomNav("Overview")}
             className={`px-3 py-1.5 rounded-full transition-all shrink-0 ${
               activeBottomNav === "Overview"
-                ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white font-bold shadow-md shadow-emerald-500/25"
+                ? "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white font-bold shadow-sm shadow-emerald-500/25"
                 : "text-slate-600 hover:text-slate-900 active:scale-95"
             }`}
           >
@@ -1048,7 +1012,7 @@ export default function SolisMobilePlantDetail({
             onClick={() => setActiveBottomNav("Device")}
             className={`px-3 py-1.5 rounded-full transition-all shrink-0 ${
               activeBottomNav === "Device"
-                ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white font-bold shadow-md shadow-emerald-500/25"
+                ? "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white font-bold shadow-sm shadow-emerald-500/25"
                 : "text-slate-600 hover:text-slate-900 active:scale-95"
             }`}
           >
@@ -1060,12 +1024,13 @@ export default function SolisMobilePlantDetail({
             onClick={() => setActiveBottomNav("Alarm")}
             className={`px-3 py-1.5 rounded-full transition-all flex items-center gap-1 shrink-0 ${
               activeBottomNav === "Alarm"
-                ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white font-bold shadow-md shadow-emerald-500/25"
+                ? "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white font-bold shadow-sm shadow-emerald-500/25"
                 : "text-slate-600 hover:text-slate-900 active:scale-95"
             }`}
           >
             <span>Alarm</span>
-            <span className={`w-1.5 h-1.5 rounded-full ${activeBottomNav === "Alarm" ? "bg-white" : "bg-red-500 animate-pulse"}`} />
+            {plantDetailsData?.alarms?.records?.some((alarm: {stateStr: string}) => /active/i.test(alarm.stateStr)) &&
+              <span className="size-1.5 rounded-full bg-red-500" />}
           </button>
 
           {/* Settings / Info */}
@@ -1073,7 +1038,7 @@ export default function SolisMobilePlantDetail({
             onClick={() => setActiveBottomNav("Settings")}
             className={`px-3 py-1.5 rounded-full transition-all shrink-0 ${
               activeBottomNav === "Settings" || activeBottomNav === "Info"
-                ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white font-bold shadow-md shadow-emerald-500/25"
+                ? "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white font-bold shadow-sm shadow-emerald-500/25"
                 : "text-slate-600 hover:text-slate-900 active:scale-95"
             }`}
           >

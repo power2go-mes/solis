@@ -47,7 +47,7 @@ export default function SolisHousePowerFlow({
   const isGridImporting = gridKw < -0.05;
 
   return (
-    <div className={`relative w-full rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#879bbd] via-[#a8bdd6] to-[#ccd9e7] border border-blue-200/80 shadow-[0_8px_32px_rgba(20,40,80,0.12)] overflow-hidden transition-all select-none ${isMobile ? "p-1.5" : "p-3 sm:p-5"}`}>
+    <div className={`relative w-full overflow-hidden transition-all select-none ${isMobile ? "rounded-[22px] bg-gradient-to-b from-[#e4e6e7] via-[#f7f8f9] via-30% to-[#f7f8f9] border border-white shadow-sm p-3" : "rounded-[22px] bg-gradient-to-b from-[#e4e6e7] via-[#f7f8f9] via-30% to-[#f7f8f9] border border-white shadow-[0_8px_30px_rgba(0,0,0,0.07)] p-3 sm:p-5"}`}>
       {/* Soft atmospheric sunbeam glow from top-left */}
       <div
         className="absolute top-0 left-0 w-[500px] h-[500px] pointer-events-none rounded-tl-3xl opacity-40"
@@ -69,20 +69,20 @@ export default function SolisHousePowerFlow({
       </div>
 
       {/* Main Layout: Left 3D Villa House with SVG Overlay & Right Metrics Card */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+      <div className={`relative z-10 grid grid-cols-1 gap-4 items-center ${isMobile ? "lg:grid-cols-12" : "md:grid-cols-[minmax(0,1fr)_minmax(170px,24%)] md:pr-[5%]"}`}>
         {/* ======================================================== */}
         {/* 3D VILLA HOUSE & SVG ANIMATIONS (approx 8-9 cols)        */}
         {/* ======================================================== */}
-        <div className={`lg:col-span-8 xl:col-span-9 relative w-full flex items-center justify-center ${isMobile ? "min-h-[260px]" : "min-h-[380px] sm:min-h-[480px] md:min-h-[540px]"}`}>
+        <div className={`relative w-full flex items-center justify-center ${isMobile ? "lg:col-span-8 xl:col-span-9" : "min-h-[400px] lg:min-h-[clamp(460px,29vw,540px)]"}`}>
           {/* Base Container maintaining aspect ratio 1024 x 576 */}
-          <div className="relative w-full max-w-[1080px] aspect-[1024/576] rounded-xl sm:rounded-2xl overflow-hidden shadow-[0_12px_36px_rgba(0,0,0,0.18)]">
+          <div className={`relative w-full max-w-[1080px] ${isMobile ? "aspect-[5/6] min-h-[320px] overflow-visible" : "h-[clamp(400px,29vw,540px)] overflow-visible"}`}>
             {/* House Image & Energy Flow SVG overlay - 3% left shift adjustment */}
-            <div className={`absolute inset-0 w-full h-full transition-transform duration-300 origin-center ${isMobile ? "scale-120 translate-x-[12%]" : "scale-130 translate-x-[17%]"}`}>
+            <div className={`absolute inset-0 w-full h-full transition-transform duration-300 origin-center ${isMobile ? "scale-[0.92]" : "scale-[0.72] -translate-x-[8%] translate-y-[3%]"}`}>
               {/* High-Resolution 3D Modern Villa Image */}
               <img
-                src="/solis_villa_hd.jpg"
+                src="/solis_generated_house_transparent.webp"
                 alt="Solis 3D Villa High Res"
-                className="w-full h-full object-cover pointer-events-none select-none scale-105"
+                className="w-full h-full object-contain object-center pointer-events-none select-none"
               />
 
               {/* SVG OVERLAY: Energy Flow Lines, Animated Pulses & Dotted Guidelines */}
@@ -109,37 +109,37 @@ export default function SolisHousePowerFlow({
               {/* PV Guideline: from PV callout down, across & drops onto roof panels */}
               <path
                 d="M 140 105 L 140 155 L 470 155 L 470 205"
-                stroke="#cbd5e1"
-                strokeWidth="1.4"
+                stroke="#64748b"
+                strokeWidth="1.8"
                 strokeDasharray="3 3"
-                opacity="0.9"
+                opacity="0.72"
               />
 
               {/* Load Guideline: from Load callout down, across & drops to living room window */}
               <path
                 d="M 260 105 L 260 155 L 580 155 L 580 295"
-                stroke="#cbd5e1"
-                strokeWidth="1.4"
+                stroke="#64748b"
+                strokeWidth="1.8"
                 strokeDasharray="3 3"
-                opacity="0.9"
+                opacity="0.72"
               />
 
               {/* Battery Guideline: from battery unit down to Battery callout */}
               <path
                 d="M 480 445 L 480 475 L 140 475 L 140 500"
-                stroke="#cbd5e1"
-                strokeWidth="1.4"
+                stroke="#64748b"
+                strokeWidth="1.8"
                 strokeDasharray="3 3"
-                opacity="0.9"
+                opacity="0.72"
               />
 
               {/* Grid Guideline: from grid tower power line down to Grid callout */}
               <path
                 d="M 320 445 L 320 485 L 260 485 L 260 500"
-                stroke="#cbd5e1"
-                strokeWidth="1.4"
+                stroke="#64748b"
+                strokeWidth="1.8"
                 strokeDasharray="3 3"
-                opacity="0.9"
+                opacity="0.72"
               />
 
               {/* ---------------------------------------------------- */}
@@ -232,89 +232,6 @@ export default function SolisHousePowerFlow({
                 />
               )}
 
-              {/* ---------------------------------------------------- */}
-              {/* 4. ANIMATED GLOWING PULSE PARTICLES (Clean 1-2 Dots)  */}
-              {/* Relaxed, elegant flow cadence (3.2s - 4.2s durations)*/}
-              {/* ---------------------------------------------------- */}
-              {/* PV -> Inverter Moving Energy Dots (Clean 1-2 dots) */}
-              {isPvActive && (
-                <>
-                  <circle r="4.5" fill="#f59e0b" filter="url(#solisAmberGlow)">
-                    <animateMotion
-                      dur="3.4s"
-                      repeatCount="indefinite"
-                      keyPoints="0;1"
-                      keyTimes="0;1"
-                    >
-                      <mpath href="#wire-pv" />
-                    </animateMotion>
-                  </circle>
-                </>
-              )}
-
-              {/* Inverter -> Load Moving Energy Dots (Clean 1 dot) */}
-              {isLoadActive && (
-                <>
-                  <circle r="4.5" fill="#f59e0b" filter="url(#solisAmberGlow)">
-                    <animateMotion
-                      dur="3.4s"
-                      repeatCount="indefinite"
-                      keyPoints="0;1"
-                      keyTimes="0;1"
-                    >
-                      <mpath href="#wire-load" />
-                    </animateMotion>
-                  </circle>
-                </>
-              )}
-
-              {/* Battery Moving Energy Dots (Directional Logic - Clean 1 dot) */}
-              {/* Charging: from Inverter to Battery (0 -> 1)    */}
-              {/* Discharging: from Battery to Inverter (1 -> 0)  */}
-              {isBatteryActive && (
-                <>
-                  <circle r="4.5" fill="#f59e0b" filter="url(#solisAmberGlow)">
-                    <animateMotion
-                      dur="3.2s"
-                      repeatCount="indefinite"
-                      keyPoints={isBatteryCharging ? "0;1" : "1;0"}
-                      keyTimes="0;1"
-                    >
-                      <mpath href="#wire-battery" />
-                    </animateMotion>
-                  </circle>
-                </>
-              )}
-
-              {/* Grid Moving Energy Dots (Directional Logic - 2 spaced dots) */}
-              {/* wire-grid starts at Tower (0) and ends at Inverter (1) */}
-              {/* Exporting: house sends power TO grid (1 -> 0) */}
-              {/* Importing: house receives power FROM grid (0 -> 1) */}
-              {isGridActive && (
-                <>
-                  {[0, 2.1].map((delay, idx) => (
-                    <circle key={`grid-dot-${idx}`} r="4.5" fill="#f59e0b" filter="url(#solisAmberGlow)">
-                      <animateMotion
-                        dur="4.2s"
-                        repeatCount="indefinite"
-                        begin={`${delay}s`}
-                        keyPoints={isGridExporting ? "1;0" : "0;1"}
-                        keyTimes="0;1"
-                      >
-                        <mpath href="#wire-grid" />
-                      </animateMotion>
-                    </circle>
-                  ))}
-                </>
-              )}
-
-              {/* Solis Inverter Pulsing Center LED Ring Indicator */}
-              <circle cx="516" cy="336" r="6" fill="none" stroke="#f97316" strokeWidth="2" opacity="0.95">
-                <animate attributeName="r" values="5;9;5" dur="3s" repeatCount="indefinite" />
-                <animate attributeName="opacity" values="0.95;0.3;0.95" dur="3s" repeatCount="indefinite" />
-              </circle>
-              <circle cx="516" cy="336" r="3" fill="#f97316" filter="url(#solisAmberGlow)" />
-
               {/* Living Room Window Ambient Warm Lighting Animation */}
               <rect x="560" y="295" width="40" height="45" rx="4" fill="#fef08a" opacity="0.22">
                 <animate attributeName="opacity" values="0.22;0.42;0.22" dur="4.5s" repeatCount="indefinite" />
@@ -322,20 +239,30 @@ export default function SolisHousePowerFlow({
             </svg>
             </div>
 
+            {/* Responsive callout connectors stay aligned independently of house scaling. */}
+            <svg className="pointer-events-none absolute inset-0 z-10 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <g fill="none" stroke="#85898b" strokeDasharray="2 3">
+                  <path d={isMobile ? "M12 13V23H32V30" : "M27 14V22H33V30"} vectorEffect="non-scaling-stroke" />
+                  <path d={isMobile ? "M49 13V23H62V31" : "M50 14V22H54V32"} vectorEffect="non-scaling-stroke" />
+                  <path d={isMobile ? "M42 70V79H35V94" : "M38 78V81H53V91"} vectorEffect="non-scaling-stroke" />
+                  <path d={isMobile ? "M65 67V76L73 79V94" : "M54 74V78L73 81V91"} vectorEffect="non-scaling-stroke" />
+                </g>
+            </svg>
+
             {/* ---------------------------------------------------- */}
             {/* 5. LIVE CALLOUT BADGES (Positioned exactly as in UI)  */}
             {/* ---------------------------------------------------- */}
             {/* Callout 1: PV (Top Left) */}
             <div
               className="absolute z-20 flex flex-col pointer-events-none"
-              style={{ left: "7%", top: "7%" }}
+              style={{ left: isMobile ? "calc(12% + 8px)" : "calc(27% + 8px)", top: isMobile ? "7%" : "12%" }}
             >
               <span className="text-[10px] sm:text-xs font-semibold text-slate-700 tracking-tight">
                 PV
               </span>
               <div className="flex items-baseline">
-                <span className="text-base sm:text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight font-mono drop-shadow-xs">
-                  {solarKw.toFixed(2)}
+                <span className={isMobile ? "text-xl font-medium tabular-nums text-neutral-800" : "text-2xl font-medium tabular-nums text-neutral-800"}>
+                  {solarKw.toFixed(1)}
                 </span>
                 <span className="text-[9px] sm:text-xs font-bold text-slate-600 ml-1">kW</span>
               </div>
@@ -344,14 +271,14 @@ export default function SolisHousePowerFlow({
             {/* Callout 2: Load (Top Middle-Left) */}
             <div
               className="absolute z-20 flex flex-col pointer-events-none"
-              style={{ left: "22%", top: "7%" }}
+              style={{ left: isMobile ? "calc(49% + 8px)" : "calc(50% + 8px)", top: isMobile ? "7%" : "12%" }}
             >
               <span className="text-[10px] sm:text-xs font-semibold text-slate-700 tracking-tight">
                 Load
               </span>
               <div className="flex items-baseline">
-                <span className="text-base sm:text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight font-mono drop-shadow-xs">
-                  {loadKw.toFixed(2)}
+                <span className={isMobile ? "text-xl font-medium tabular-nums text-neutral-800" : "text-2xl font-medium tabular-nums text-neutral-800"}>
+                  {loadKw.toFixed(1)}
                 </span>
                 <span className="text-[9px] sm:text-xs font-bold text-slate-600 ml-1">kW</span>
               </div>
@@ -360,20 +287,20 @@ export default function SolisHousePowerFlow({
             {/* Callout 3: Battery (Aligned vertically with PV on both PC & mobile) */}
             <div
               className="absolute z-20 flex flex-col items-start pointer-events-none"
-              style={{ left: "7%", top: "72%" }}
+              style={{ left: isMobile ? "calc(35% + 8px)" : "calc(53% + 8px)", top: isMobile ? "86%" : "83%" }}
             >
               <span className="text-[10px] sm:text-xs font-semibold text-slate-700 tracking-tight">
                 Battery <strong className="text-emerald-600 font-bold ml-0.5">{batterySoc}%</strong>
               </span>
               <div className="flex items-baseline">
-                <span className="text-base sm:text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight font-mono drop-shadow-xs">
-                  {Math.abs(batteryKw).toFixed(2)}
+                <span className={isMobile ? "text-xl font-medium tabular-nums text-neutral-800" : "text-2xl font-medium tabular-nums text-neutral-800"}>
+                  {Math.abs(batteryKw).toFixed(1)}
                 </span>
                 <span className="text-[9px] sm:text-xs font-bold text-slate-600 ml-1">kW</span>
               </div>
               {/* Charging / Discharging / Idle pill button */}
               <span
-                className={`inline-block mt-0.5 sm:mt-1 px-1.5 sm:px-2.5 py-0.5 rounded-md text-[9px] sm:text-[11px] font-semibold border shadow-2xs ${
+                className={`hidden mt-0.5 sm:mt-1 px-1.5 sm:px-2.5 py-0.5 rounded-md text-[9px] sm:text-[11px] font-semibold border shadow-2xs ${
                   isBatteryCharging
                     ? "border-emerald-400 bg-emerald-50 text-emerald-600"
                     : isBatteryActive
@@ -388,20 +315,20 @@ export default function SolisHousePowerFlow({
             {/* Callout 4: Grid (Aligned vertically with Load on both PC & mobile) */}
             <div
               className="absolute z-20 flex flex-col items-start pointer-events-none"
-              style={{ left: "22%", top: "72%" }}
+              style={{ left: "calc(73% + 8px)", top: isMobile ? "86%" : "83%" }}
             >
               <span className="text-[10px] sm:text-xs font-semibold text-slate-700 tracking-tight">
                 Grid
               </span>
               <div className="flex items-baseline">
-                <span className="text-base sm:text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight font-mono drop-shadow-xs">
-                  {Math.abs(gridKw).toFixed(2)}
+                <span className={isMobile ? "text-xl font-medium tabular-nums text-neutral-800" : "text-2xl font-medium tabular-nums text-neutral-800"}>
+                  {Math.abs(gridKw).toFixed(1)}
                 </span>
                 <span className="text-[9px] sm:text-xs font-bold text-slate-600 ml-1">kW</span>
               </div>
               {/* Exporting / Importing / Idle pill button matching Charging pill styling */}
               <span
-                className={`inline-block mt-0.5 sm:mt-1 px-1.5 sm:px-2.5 py-0.5 rounded-md text-[9px] sm:text-[11px] font-semibold border shadow-2xs ${
+                className={`hidden mt-0.5 sm:mt-1 px-1.5 sm:px-2.5 py-0.5 rounded-md text-[9px] sm:text-[11px] font-semibold border shadow-2xs ${
                   isGridExporting
                     ? "border-emerald-400 bg-emerald-50 text-emerald-600"
                     : isGridImporting
@@ -418,13 +345,13 @@ export default function SolisHousePowerFlow({
         {/* ======================================================== */}
         {/* FLOATING WHITE ENERGY METRICS CARD (Right side)          */}
         {/* ======================================================== */}
-        <div className="lg:col-span-4 xl:col-span-3 flex justify-center lg:justify-end">
+        {!isMobile && <div className="flex justify-center">
           <div className="w-full max-w-[260px] bg-white/95 backdrop-blur-md rounded-2xl sm:rounded-3xl border border-white/80 shadow-[0_8px_30px_rgba(0,0,0,0.06)] p-5 sm:p-6 flex flex-col justify-between space-y-5">
             {/* 1. Daily Yield */}
             <div>
               <div className="flex items-baseline">
-                <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight font-mono">
-                  {dailyYieldKwh.toFixed(2)}
+                <span className={isMobile ? "text-2xl sm:text-3xl font-extrabold text-slate-900 font-mono" : "text-3xl font-medium tabular-nums text-neutral-800"}>
+                  {isMobile ? dailyYieldKwh.toFixed(2) : Number(dailyYieldKwh.toFixed(1))}
                 </span>
                 <span className="text-xs sm:text-sm font-bold text-slate-700 ml-1">kWh</span>
               </div>
@@ -434,8 +361,8 @@ export default function SolisHousePowerFlow({
             {/* 2. Daily Charge */}
             <div>
               <div className="flex items-baseline">
-                <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight font-mono">
-                  {dailyChargeKwh.toFixed(2)}
+                <span className={isMobile ? "text-2xl sm:text-3xl font-extrabold text-slate-900 font-mono" : "text-3xl font-medium tabular-nums text-neutral-800"}>
+                  {isMobile ? dailyChargeKwh.toFixed(2) : Number(dailyChargeKwh.toFixed(1))}
                 </span>
                 <span className="text-xs sm:text-sm font-bold text-slate-700 ml-1">kWh</span>
               </div>
@@ -445,15 +372,15 @@ export default function SolisHousePowerFlow({
             {/* 3. Daily Discharge */}
             <div>
               <div className="flex items-baseline">
-                <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight font-mono">
-                  {dailyDischargeKwh.toFixed(2)}
+                <span className={isMobile ? "text-2xl sm:text-3xl font-extrabold text-slate-900 font-mono" : "text-3xl font-medium tabular-nums text-neutral-800"}>
+                  {isMobile ? dailyDischargeKwh.toFixed(2) : Number(dailyDischargeKwh.toFixed(1))}
                 </span>
                 <span className="text-xs sm:text-sm font-bold text-slate-700 ml-1">kWh</span>
               </div>
               <p className="text-xs text-slate-400 font-medium mt-0.5">Daily Discharge</p>
             </div>
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Embedded CSS for smooth SVG dashed line flow animations */}

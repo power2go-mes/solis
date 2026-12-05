@@ -3,164 +3,43 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
+import SolisRecordedDeviceDetails from "../SolisRecordedDeviceDetails";
 import {
-  Settings,
-  Plus,
   LayoutGrid,
   List,
 } from "lucide-react";
-import SolisMobileDeviceSettingsModal from "./SolisMobileDeviceSettingsModal";
-import SolisMobileDeviceDetailsScreen from "./SolisMobileDeviceDetailsScreen";
 
 interface SolisMobileDevicesViewProps {
+  stationId: string;
   devices: any;
   plantName?: string;
   plantId?: string;
   onSelectInverter?: (sn: string) => void;
-  onSelectPlant?: (plantId: string) => void;
 }
 
 export default function SolisMobileDevicesView({
+  stationId,
   devices,
   plantName = "P2G 50KW",
   plantId = "3212F1",
   onSelectInverter,
-  onSelectPlant,
 }: SolisMobileDevicesViewProps) {
   const searchParams = useSearchParams();
   const modalParam = searchParams.get("modal");
   const snParam = searchParams.get("sn");
 
-  const [filterType, setFilterType] = useState<"All" | "Inverter" | "Battery" | "Datalogger">("All");
+  const [filterType, setFilterType] = useState<"All" | "Inverter" | "Battery" | "Datalogger" | "Meter">("All");
   const [isGridMode, setIsGridMode] = useState<boolean>(true);
-  const [selectedDeviceForSettings, setSelectedDeviceForSettings] = useState<any | null>(null);
-  const [activeDetailDevice, setActiveDetailDevice] = useState<any | null>(() => {
-    if (modalParam === "details" || modalParam === "settings") {
-      return {
-        id: "inv-init",
-        type: "Inverter",
-        name: "Inverter",
-        sn: snParam || (plantName.includes("50KW") ? "1053050255210107" : "1053050258180112"),
-        status: plantName.includes("50KW") ? "Warning" : "Online",
-        image: "/images/solis_inverter_card.jpg",
-        ratedPowerKw: 50,
-      };
-    }
-    return null;
-  });
-
-  const inverters = devices?.inverters || [];
-  const batteries = devices?.batteries || [];
-  const dataloggers = devices?.dataloggers || [];
-  const meters = devices?.meters || [];
-
-  // Build full device items list
-  const allDevices: any[] = [];
-
-  // Inverters
-  if (inverters.length > 0) {
-    inverters.forEach((inv: any, idx: number) => {
-      allDevices.push({
-        id: `inv-${idx}`,
-        type: "Inverter",
-        name: "Inverter",
-        sn: inv.sn || (plantName.includes("50KW") ? "1053050255210107" : "1053050258180112"),
-        status: idx === 0 && plantName.includes("50KW") ? "Warning" : "Online",
-        image: "/images/solis_inverter_card.jpg",
-        ratedPowerKw: inv.ratedPowerKw || 50,
-      });
-    });
-  } else {
-    allDevices.push({
-      id: "inv-default",
-      type: "Inverter",
-      name: "Inverter",
-      sn: plantName.includes("50KW") ? "1053050255210107" : "1053050258180112",
-      status: plantName.includes("50KW") ? "Warning" : "Online",
-      image: "/images/solis_inverter_card.jpg",
-      ratedPowerKw: 50,
-    });
-  }
-
-  // Batteries
-  if (plantName.includes("50KW")) {
-    allDevices.push({
-      id: "bat-50k-2",
-      type: "Battery",
-      name: "Battery",
-      sn: "1053050255210107BAT02",
-      status: "Online",
-      image: "/images/solis_battery_card.jpg",
-      capacityKwh: 26,
-    });
-    allDevices.push({
-      id: "bat-50k-1",
-      type: "Battery",
-      name: "Battery",
-      sn: "1053050255210107BAT01",
-      status: "Online",
-      image: "/images/solis_battery_card.jpg",
-      capacityKwh: 26,
-    });
-  } else {
-    batteries.forEach((bat: any, idx: number) => {
-      allDevices.push({
-        id: `bat-${idx}`,
-        type: "Battery",
-        name: "Battery",
-        sn: bat.sn || `${inverters[0]?.sn || "1053050255210107"}BAT0${idx + 1}`,
-        status: "Online",
-        image: "/images/solis_battery_card.jpg",
-        capacityKwh: 52,
-      });
-    });
-
-    // If batteries list is empty but plant has battery, add default card
-    if (batteries.length === 0 && !plantName.includes("20KW") && !plantName.includes("15KW")) {
-      allDevices.push({
-        id: "bat-def-1",
-        type: "Battery",
-        name: "Battery",
-        sn: `${inverters[0]?.sn || "1053050255210107"}BAT01`,
-        status: "Online",
-        image: "/images/solis_battery_card.jpg",
-        capacityKwh: 52,
-      });
-    }
-  }
-
-  // Dataloggers
-  if (dataloggers.length > 0) {
-    dataloggers.forEach((dl: any, idx: number) => {
-      allDevices.push({
-        id: `dl-${idx}`,
-        type: "Datalogger",
-        name: "Datalogger",
-        sn: dl.sn || "7A12551308F022F8",
-        status: "Online",
-        image: "/images/solis_datalogger_card.jpg",
-      });
-    });
-  } else {
-    allDevices.push({
-      id: "dl-def-1",
-      type: "Datalogger",
-      name: "Datalogger",
-      sn: "7A12551308F022F8",
-      status: "Online",
-      image: "/images/solis_datalogger_card.jpg",
-    });
-  }
-
-  // Smart Meters
-  allDevices.push({
-    id: "mtr-1",
-    type: "Meter",
-    name: "Meter",
-    sn: `${(inverters[0]?.sn) || (plantName.includes("50KW") ? "1053050255210107" : "1053050258180112")}MTR01`,
-    status: "Online",
-    image: "/images/solis_meter_card.jpg",
-  });
+  const [activeDetailDevice, setActiveDetailDevice] = useState<any | null>(null);
+  const allDevices = [
+    ["Inverter", devices?.inverters, "/images/solis_inverter_card.jpg"],
+    ["Battery", devices?.batteries, "/images/solis_battery_card.jpg"],
+    ["Datalogger", devices?.dataloggers, "/images/solis_datalogger_card.jpg"],
+    ["Meter", devices?.meters, "/images/solis_meter_card.jpg"],
+  ].flatMap(([type, items, image]) => (Array.isArray(items) ? items : [])
+    .filter(item => item.sn)
+    .map(item => ({ ...item, id: type + ":" + item.sn, type, image,
+      name: item.name || type, status: item.status })));
 
   const displayedDevices = allDevices.filter((d) => {
     if (filterType === "All") return true;
@@ -170,7 +49,7 @@ export default function SolisMobileDevicesView({
   useEffect(() => {
     if (modalParam === "settings" || modalParam === "details") {
       if (allDevices.length > 0) {
-        const match = allDevices.find((d) => snParam ? d.sn === snParam : d.type === "Inverter") || allDevices[0];
+        const match = allDevices.find((d) => snParam ? d.sn === snParam : d.type === "Inverter");
         if (match) setActiveDetailDevice(match);
       }
     }
@@ -180,33 +59,30 @@ export default function SolisMobileDevicesView({
     setActiveDetailDevice(item);
   };
 
+  if (activeDetailDevice?.type === "Battery" || activeDetailDevice?.type === "Inverter") {
+    return <SolisRecordedDeviceDetails
+      key={activeDetailDevice.sn}
+      stationId={stationId}
+      plantName={plantName}
+      plantId={plantId}
+      serial={activeDetailDevice.sn}
+      kind={activeDetailDevice.type === "Battery" ? "battery" : "inverter"}
+      image={activeDetailDevice.image}
+      onBack={() => setActiveDetailDevice(null)}
+    />;
+  }
+
   if (activeDetailDevice) {
     return (
-      <SolisMobileDeviceDetailsScreen
-        device={activeDetailDevice}
-        plantName={plantName}
-        plantId={plantId}
-        onBack={() => setActiveDetailDevice(null)}
-        onSelectPlant={onSelectPlant}
-        onSelectDevice={(sn, type) => {
-          const match = allDevices.find((d) => d.sn === sn) || {
-            id: `dev-${sn}`,
-            type,
-            name: type,
-            sn,
-            status: "Online",
-            image:
-              type === "Inverter"
-                ? "/images/solis_inverter_card.jpg"
-                : type === "Battery"
-                ? "/images/solis_battery_card.jpg"
-                : type === "Meter"
-                ? "/images/solis_meter_card.jpg"
-                : "/images/solis_datalogger_card.jpg",
-          };
-          setActiveDetailDevice(match);
-        }}
-      />
+      <section className="space-y-3 rounded-2xl border border-gray-100 bg-white p-4">
+        <button type="button" onClick={() => setActiveDetailDevice(null)} className="text-sm font-semibold">← Devices</button>
+        <h2 className="text-lg font-semibold">{activeDetailDevice.name}</h2>
+        <p className="text-sm text-slate-600">{plantName} · {plantId}</p>
+        <dl className="space-y-2 text-sm">
+          <div><dt>Serial number</dt><dd className="break-all">{activeDetailDevice.sn}</dd></div>
+          {activeDetailDevice.status && <div><dt>Status</dt><dd>{activeDetailDevice.status}</dd></div>}
+        </dl>
+      </section>
     );
   }
 
@@ -215,7 +91,7 @@ export default function SolisMobileDevicesView({
       {/* 1. Filter Pills & Grid Toggle */}
       <div className="flex items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-1.5 overflow-x-auto text-xs font-medium">
-          {(["All", "Inverter", "Battery", "Datalogger"] as const).map((tab) => (
+          {(["All", "Inverter", "Battery", "Datalogger", "Meter"] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setFilterType(tab)}
@@ -240,27 +116,15 @@ export default function SolisMobileDevicesView({
       </div>
 
       {/* 2. Device Cards Grid (Exact 2-Col Solis Mobile Parity) */}
-      <div className={isGridMode ? "grid grid-cols-2 gap-3" : "space-y-2.5"}>
+      <div className={isGridMode ? "grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4" : "space-y-2.5"}>
+        {displayedDevices.length === 0 && <p role="status" className="col-span-full rounded-xl bg-white p-4 text-sm">No {filterType === "All" ? "devices" : filterType.toLowerCase() + " devices"} recorded for {plantName}.</p>}
         {displayedDevices.map((item) => (
-          <div
+          <button
+            type="button"
             key={item.id}
             onClick={() => handleDeviceClick(item)}
             className="bg-white rounded-2xl border border-gray-100 shadow-2xs p-3 flex flex-col justify-between relative hover:border-emerald-300 transition-all cursor-pointer group active:scale-[0.99]"
           >
-            {/* Top Right Settings Hexagon */}
-            <div className="flex justify-end">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedDeviceForSettings(item);
-                }}
-                className="text-slate-300 group-hover:text-[#10b981] p-0.5 transition-colors"
-                title="Settings"
-              >
-                <Settings className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
             {/* Thumbnail Image */}
             <div className="py-2 flex items-center justify-center">
               <div className="w-24 h-24 relative">
@@ -277,7 +141,7 @@ export default function SolisMobileDevicesView({
             {/* Bottom Meta */}
             <div className="pt-2 border-t border-gray-50">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span
+                {item.status && <span
                   className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
                     item.status === "Warning"
                       ? "bg-emerald-50 text-[#10b981] border border-emerald-200"
@@ -285,34 +149,17 @@ export default function SolisMobileDevicesView({
                   }`}
                 >
                   {item.status}
-                </span>
+                </span>}
                 <span className="text-xs font-bold text-slate-900">{item.name}</span>
               </div>
               <p className="text-[10px] text-slate-400 font-mono truncate mt-1">
                 SN:{item.sn}
               </p>
             </div>
-          </div>
+          </button>
         ))}
       </div>
 
-      {/* 3. Floating + Add Device Button */}
-      <div className="fixed bottom-20 right-4 z-40 pointer-events-auto">
-        <button
-          onClick={() => alert("Add Device wizard is authorized for Installer accounts.")}
-          className="w-11 h-11 rounded-full bg-white border border-gray-200 shadow-md flex items-center justify-center text-slate-700 hover:bg-gray-50 active:scale-95 transition-transform"
-          title="Add Device"
-        >
-          <Plus className="w-5 h-5 text-slate-600" />
-        </button>
-      </div>
-
-      {/* Device Settings Modal */}
-      <SolisMobileDeviceSettingsModal
-        device={selectedDeviceForSettings}
-        isOpen={Boolean(selectedDeviceForSettings)}
-        onClose={() => setSelectedDeviceForSettings(null)}
-      />
     </div>
   );
 }

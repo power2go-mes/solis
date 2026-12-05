@@ -30,7 +30,7 @@ import {
 
 import SolisHousePowerFlow from "./SolisHousePowerFlow";
 import SolisPlantInfoTab from "./SolisPlantInfoTab";
-import SolisDevicesTab from "./SolisDevicesTab";
+import SolisMobileDevicesView from "./mobile/SolisMobileDevicesView";
 import SolisAlarmsTab from "./SolisAlarmsTab";
 import SolisAlertsTab from "./SolisAlertsTab";
 import SolisLayoutTab from "./SolisLayoutTab";
@@ -219,6 +219,22 @@ function formatPktDisplayTime(): string {
   return `${day}/${month}/${year} ${hours}:${minutes}:${seconds} (UTC+05:00)`;
 }
 
+function fullDayAxis(labels: string[], resolution = 5) {
+  const indices = new Map(labels.map((label, index) => [label, index]));
+  const useClock = labels.length > 0 && labels.every(label => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(label));
+  const step = resolution >= 60 ? 60 : 5;
+  const slots = Array.from({ length: 1440 / step }, (_, index) => {
+    const minute = index * step;
+    return String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
+  });
+  const axis = useClock ? [...new Set([...slots, ...labels])].sort() : labels;
+  return {
+    axis,
+    align: (values: (number | null)[]) => axis.map(label => values[indices.get(label) ?? -1] ?? null),
+    showLabel: (_index: number, label: string) => !useClock || /^(?:[01][02468]|2[02]):00$/.test(label),
+  };
+}
+
 export default function SolisClientDashboard({
   selectedPlantId,
   plantsList,
@@ -256,6 +272,9 @@ export default function SolisClientDashboard({
   const [yearData, setYearData] = useState<EnergyBreakdownResult | null>(null);
   const [lifetimeData, setLifetimeData] = useState<EnergyBreakdownResult | null>(null);
   const [plantDetailsData, setPlantDetailsData] = useState<any>(null);
+  const [deviceInventory, setDeviceInventory] = useState<{ stationId: string; devices?: any; failed?: boolean } | null>(null);
+  const [inventoryRetry, setInventoryRetry] = useState(0);
+  const scopedInventory = deviceInventory?.stationId === selectedPlantId ? deviceInventory : null;
 
   // Favorites & Fullscreen state
   const [isFavorite, setIsFavorite] = useState<boolean>(() => {
@@ -752,7 +771,22 @@ export default function SolisClientDashboard({
   const loadSelectedPeriod = activeTab === "Day" ? loadDayCurve : activeTab === "Month" ? loadMonthData
     : activeTab === "Year" ? loadYearData : loadLifetimeData;
   const viewingOverview = activeSubnav === "Overview";
-  const needsPlantDetails = isModifyModalOpen || ["Info", "Device", "Alarm", "Alert"].includes(activeSubnav);
+  const needsPlantDetails = isModifyModalOpen || ["Info", "Alarm", "Alert"].includes(activeSubnav);
+
+  useEffect(() => {
+    if (activeSubnav !== "Device") return;
+    let cancelled = false;
+    fetchDashboardData(`/api/plant/details?view=mobile&stationId=${encodeURIComponent(selectedPlantId)}`, 120_000)
+      .then(async response => {
+        const payload = await response.json();
+        if (!response.ok || !payload.success || !payload.devices) throw new Error("Device inventory unavailable");
+        if (!cancelled) setDeviceInventory({ stationId: selectedPlantId, devices: payload.devices });
+      })
+      .catch(() => {
+        if (!cancelled) setDeviceInventory({ stationId: selectedPlantId, failed: true });
+      });
+    return () => { cancelled = true; };
+  }, [activeSubnav, selectedPlantId, inventoryRetry]);
 
   const fetchAllData = useCallback(async () => {
     if (viewingOverview) await Promise.all([loadTelemetry(), loadSelectedPeriod()]);
@@ -848,6 +882,7 @@ export default function SolisClientDashboard({
     const curve = dayCurveData;
 
     const timestamps = curve.timeLabels || (curve as any).timestamps || [];
+    const dayAxis = fullDayAxis(timestamps, curve.resolutionMinutes);
     const solarKw = curve.pvData || (curve as any).solarKw || [];
     const gridKw = curve.gridData || (curve as any).gridKw || [];
     const batKw = curve.batteryData || (curve as any).batteryKw || [];
@@ -883,13 +918,13 @@ export default function SolisClientDashboard({
       },
       xAxis: {
         type: "category",
-        data: timestamps,
+        data: dayAxis.axis,
         axisLine: { lineStyle: { color: "#e2e8f0" } },
         axisTick: { show: false },
         axisLabel: {
           color: "#94a3b8",
           fontSize: 10,
-          interval: (index: number) => index % 24 === 0, // Show every 2 hours
+          interval: dayAxis.showLabel,
         },
       },
       yAxis: {
@@ -904,7 +939,7 @@ export default function SolisClientDashboard({
       },
       series: [
         ...(visiblePowerSeries.PV ? [{
-          name: "PV", type: "line", smooth: true, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: solarKw,
+          name: "PV", type: "line", smooth: true, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: dayAxis.align(solarKw),
           lineStyle: { color: "#f5e026", width: 2 },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
@@ -913,7 +948,7 @@ export default function SolisClientDashboard({
           },
         }] : []),
         ...(visiblePowerSeries.Grid ? [{
-          name: "Grid", type: "line", smooth: true, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: gridKw,
+          name: "Grid", type: "line", smooth: true, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: dayAxis.align(gridKw),
           lineStyle: { color: "#0284c7", width: 2 },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
@@ -921,8 +956,8 @@ export default function SolisClientDashboard({
             ])
           },
         }] : []),
-        ...(visiblePowerSeries.Battery ? [{ name: "Battery", type: "line", smooth: true, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: batKw, lineStyle: { color: "#10b981", width: 2 } }] : []),
-        ...(visiblePowerSeries["Total Load"] ? [{ name: "Total Load", type: "line", smooth: true, showSymbol: loadKw.filter(value => value != null).length === 1, data: loadKw, lineStyle: { color: "#8b5cf6", width: 2 } }] : []),
+        ...(visiblePowerSeries.Battery ? [{ name: "Battery", type: "line", smooth: true, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: dayAxis.align(batKw), lineStyle: { color: "#10b981", width: 2 } }] : []),
+        ...(visiblePowerSeries["Total Load"] ? [{ name: "Total Load", type: "line", smooth: true, showSymbol: loadKw.filter(value => value != null).length === 1, data: dayAxis.align(loadKw), lineStyle: { color: "#8b5cf6", width: 2 } }] : []),
       ] as echarts.SeriesOption[],
     };
 
@@ -962,6 +997,7 @@ export default function SolisClientDashboard({
     const curve = dayCurveData;
 
     const timestamps = curve.timeLabels || (curve as any).timestamps || [];
+    const dayAxis = fullDayAxis(timestamps, curve.resolutionMinutes);
     const batterySoc = curve.socData || (curve as any).batterySoc || [];
 
     // The "Now" vertical marker should ONLY appear when viewing today's live curve
@@ -1011,13 +1047,13 @@ export default function SolisClientDashboard({
       },
       xAxis: {
         type: "category",
-        data: timestamps,
+        data: dayAxis.axis,
         axisLine: { lineStyle: { color: "#e2e8f0" } },
         axisTick: { show: false },
         axisLabel: {
           color: "#94a3b8",
           fontSize: 10,
-          interval: (index: number) => index % 24 === 0,
+          interval: dayAxis.showLabel,
         },
       },
       yAxis: [
@@ -1048,7 +1084,7 @@ export default function SolisClientDashboard({
       ],
       series: [
         ...(visibleSocSeries.SOC ? [{
-          name: "SOC", type: "line", smooth: true, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: batterySoc,
+          name: "SOC", type: "line", smooth: true, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: dayAxis.align(batterySoc),
           lineStyle: { color: "#10b981", width: 2 },
           markLine: nowIndex >= 0 ? {
             symbol: "none", silent: true,
@@ -1057,8 +1093,8 @@ export default function SolisClientDashboard({
             data: [{ xAxis: nowTimeStr }],
           } : undefined,
         }] : []),
-        ...(visibleSocSeries["Purchase Tariff"] ? [{ name: "Purchase Tariff", type: "line", yAxisIndex: 1, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: purchaseTariff, lineStyle: { color: "#38bdf8", width: 1.5 } }] : []),
-        ...(visibleSocSeries["Feed-in Tariff"] ? [{ name: "Feed-in Tariff", type: "line", yAxisIndex: 1, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: feedInTariff, lineStyle: { color: "#0284c7", width: 1.5 } }] : []),
+        ...(visibleSocSeries["Purchase Tariff"] ? [{ name: "Purchase Tariff", type: "line", yAxisIndex: 1, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: dayAxis.align(purchaseTariff), lineStyle: { color: "#38bdf8", width: 1.5 } }] : []),
+        ...(visibleSocSeries["Feed-in Tariff"] ? [{ name: "Feed-in Tariff", type: "line", yAxisIndex: 1, showSymbol: dayCurveData?.resolutionMinutes === 1440, data: dayAxis.align(feedInTariff), lineStyle: { color: "#0284c7", width: 1.5 } }] : []),
       ] as echarts.SeriesOption[],
     };
 
@@ -1451,7 +1487,7 @@ export default function SolisClientDashboard({
   const subnavItems = ["Overview", "Layout", "Info", "Device", "Alarm", "Alert"];
 
   return (
-    <div className="flex flex-col space-y-4">
+    <div className="relative flex flex-col space-y-4 2xl:pl-48">
       {/* ======================================================== */}
       {/* 1. TOP HEADER: Status, Plant Name, Time & Actions         */}
       {/* ======================================================== */}
@@ -1572,12 +1608,12 @@ export default function SolisClientDashboard({
       {/* ======================================================== */}
       {/* 2. SUB-NAVIGATION PILLS: Overview, Layout, Info...        */}
       {/* ======================================================== */}
-      <div className="flex items-center gap-2 border-b border-gray-200/80 pb-2 px-1 overflow-x-auto text-xs">
+      <div className="flex items-center gap-2 border-b border-gray-200/80 pb-2 px-1 overflow-x-auto text-xs 2xl:absolute 2xl:left-0 2xl:top-0 2xl:w-40 2xl:flex-col 2xl:items-stretch 2xl:border-0 2xl:text-base">
         {subnavItems.map((item) => (
           <button
             key={item}
             onClick={() => setActiveSubnav(item)}
-            className={`px-3 py-1 rounded-md font-medium transition-all ${activeSubnav === item
+            className={`px-3 py-1 rounded-md font-medium transition-all 2xl:py-3 2xl:text-left ${activeSubnav === item
               ? item === "Overview" || item === "Layout"
                 ? "bg-emerald-50 text-emerald-700 border border-emerald-300 font-semibold shadow-2xs"
                 : "bg-emerald-50 text-[#10b981] border border-emerald-300 font-semibold shadow-2xs"
@@ -1593,7 +1629,7 @@ export default function SolisClientDashboard({
       {/* 3. MAIN DASHBOARD BODY (BY ACTIVE SUBNAV)                 */}
       {/* ======================================================== */}
       {activeSubnav === "Overview" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 xl:gap-6">
           {/* ====================================================== */}
           {/* LEFT COLUMN: 3D Villa House & Operating Data (8 cols)  */}
           {/* ====================================================== */}
@@ -1614,7 +1650,7 @@ export default function SolisClientDashboard({
             />
 
             {/* Card 2: Operating Data Container */}
-            <div className="bg-white rounded-xl border border-gray-100 shadow-2xs p-4 sm:p-5">
+            <div className="rounded-[22px] border border-white bg-[#f7f8f9] p-4 shadow-[0_8px_30px_rgba(0,0,0,0.05)] xl:p-7">
               {/* Header: Title, Date Picker, Granularity Tabs, Icons */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-gray-100">
                 <div className="flex items-center gap-3">
@@ -1859,7 +1895,7 @@ export default function SolisClientDashboard({
                         <RotateCw className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <div ref={powerChartRef} className="w-full h-[220px]" />
+                    <div ref={powerChartRef} className="w-full h-[220px] xl:h-[360px]" />
                   </div>
 
                   {/* 2. Battery SOC & Tariff Curve */}
@@ -1884,7 +1920,7 @@ export default function SolisClientDashboard({
                         <RotateCw className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <div ref={socChartRef} className="w-full h-[200px]" />
+                    <div ref={socChartRef} className="w-full h-[200px] xl:h-[360px]" />
                   </div>
                 </div>
               )}
@@ -1938,13 +1974,13 @@ export default function SolisClientDashboard({
                 </span>
               </div>
               {/* 10 Segmented Green Bars */}
-              <div className="grid grid-cols-10 gap-1.5">
+              <div className="grid grid-cols-10 gap-1.5 xl:flex xl:gap-3">
                 {Array.from({ length: 10 }).map((_, idx) => {
                   const filled = (idx + 1) * 10 <= liveBatterySoc;
                   return (
                     <div
                       key={idx}
-                      className={`h-3 rounded-xs transition-all ${filled ? "bg-emerald-500 shadow-2xs" : "bg-gray-100"
+                      className={`h-3 rounded-xs transition-all xl:h-7 xl:w-3 xl:rounded-full ${filled ? "bg-emerald-500 shadow-2xs" : "bg-gray-100"
                         }`}
                     />
                   );
@@ -1962,7 +1998,7 @@ export default function SolisClientDashboard({
               </div>
 
               {/* Photo with GPS Chip Overlay */}
-              <div className="relative rounded-xl overflow-hidden h-36 bg-slate-100 border border-slate-200/60 mb-3.5">
+              <div className="relative mb-4 h-36 overflow-hidden rounded-xl bg-slate-100 xl:h-[clamp(160px,13vw,250px)]">
                 <Image
                   src="/solis/STATION_default_normal.png"
                   alt="Plant Solar Rooftop"
@@ -2147,14 +2183,19 @@ export default function SolisClientDashboard({
 
       {/* Card 4: Device Tab (Inverter, Battery, Datalogger, Meter) */}
       {activeSubnav === "Device" && (
-        <SolisDevicesTab
-          devices={plantDetailsData?.devices}
-          isLoading={isDetailsLoading}
-          onSelectPlantByName={(name) => {
-            const match = plantsList.find((p) => p.name.toLowerCase() === name.toLowerCase());
-            if (match) onSelectPlant(match.id);
-          }}
-        />
+        scopedInventory?.devices ? (
+          <SolisMobileDevicesView key={selectedPlantId} stationId={selectedPlantId} devices={scopedInventory.devices}
+            plantName={plantMeta.name} plantId={plantMeta.displayId} />
+        ) : (
+          <div role="status" className="rounded-xl bg-white p-5 text-sm">
+            {scopedInventory?.failed ? (
+              <button type="button" onClick={() => {
+                setDeviceInventory(null);
+                setInventoryRetry(count => count + 1);
+              }}>Could not load device inventory. Retry</button>
+            ) : "Loading plant devices…"}
+          </div>
+        )
       )}
 
       {/* Full Page Alarm/Alert Details View if drilled in */}

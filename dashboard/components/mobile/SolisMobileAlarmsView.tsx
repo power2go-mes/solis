@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
-import { Filter, AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import SolisAlarmDetailModal from "../SolisAlarmDetailModal";
 
 interface SolisMobileAlarmsViewProps {
@@ -16,47 +16,15 @@ export default function SolisMobileAlarmsView({
   plantName = "P2G 50KW",
   onViewDevice,
 }: SolisMobileAlarmsViewProps) {
-  const [activeTab, setActiveTab] = useState<"Current" | "History">("Current");
+  const [activeTab, setActiveTab] = useState<"Current" | "History" | "Alerts">("Current");
   const [selectedAlarmForModal, setSelectedAlarmForModal] = useState<any | null>(null);
 
   const rawRecords = alarmsData?.records || [];
 
-  // Filter records based on Current (Active) vs History (Resolved)
-  const currentAlarms = rawRecords.filter((a: any) => a.state === "1" || a.stateStr?.includes("Active"));
-  const historyAlarms = rawRecords.filter((a: any) => a.state === "2" || a.stateStr?.includes("Recovered"));
-
-  // Default fallback alarms if plant is P2G 50KW (as shown in reference screenshot)
-  const defaultP2GAlarms = [
-    {
-      id: "p2g-al-1",
-      alarmCode: "107C",
-      alarmMsg: "UN-V-Batt2",
-      severity: "Warning",
-      alarmDeviceSn: "1053050255210107",
-      alarmBeginTimeStr: "20/11/2026 00:26",
-      stateStr: "Active",
-    },
-    {
-      id: "p2g-al-2",
-      alarmCode: "107D",
-      alarmMsg: "NO-Battery2",
-      severity: "Notice",
-      alarmDeviceSn: "1053050255210107",
-      alarmBeginTimeStr: "20/11/2026 00:26",
-      stateStr: "Active",
-    },
-  ];
-
-  const displayedAlarms =
-    activeTab === "Current"
-      ? currentAlarms.length > 0
-        ? currentAlarms
-        : plantName.includes("50KW")
-        ? defaultP2GAlarms
-        : []
-      : historyAlarms.length > 0
-      ? historyAlarms
-      : rawRecords.slice(0, 10);
+  const displayedAlarms = rawRecords.filter((alarm: any) => {
+    const resolved = String(alarm.state) === "2" || /recover|resolv|clear/i.test(alarm.stateStr || "") || Boolean(alarm.alarmEndTimeStr);
+    return activeTab === "Alerts" ? alarm.isAlert : activeTab === "History" ? resolved : !resolved;
+  });
 
   const searchParams = useSearchParams();
   const modalParam = searchParams.get("modal");
@@ -64,7 +32,7 @@ export default function SolisMobileAlarmsView({
 
   useEffect(() => {
     if (modalParam === "alarm" || codeParam) {
-      const match = displayedAlarms.find((a: any) => codeParam ? a.alarmCode === codeParam : true) || displayedAlarms[0];
+      const match = displayedAlarms.find((a: any) => codeParam ? a.alarmCode === codeParam : true);
       if (match) handleAlarmCardClick(match);
     }
   }, [modalParam, codeParam]);
@@ -75,10 +43,10 @@ export default function SolisMobileAlarmsView({
       alarmCode: item.alarmCode,
       alarmName: item.alarmMsg || item.name || "System Alarm",
       severity: item.severity || (item.alarmLevel === "2" ? "Warning" : "Notice"),
-      deviceSn: item.alarmDeviceSn || item.deviceSn || "1053050255210107",
+      deviceSn: item.alarmDeviceSn || item.deviceSn || "Serial unavailable",
       plantName: plantName,
-      beginTime: item.alarmBeginTimeStr || "20/11/2026 00:26 (UTC+05:00)",
-      endTime: item.alarmEndTimeStr || (item.stateStr === "Active" ? undefined : "20/11/2026 00:30 (UTC+05:00)"),
+      beginTime: item.alarmBeginTimeStr || "Time unavailable",
+      endTime: item.alarmEndTimeStr,
       duration: item.duration || "Ongoing",
       status: item.stateStr || (activeTab === "Current" ? "Active" : "Recovered / Resolved"),
       advice: item.advice,
@@ -112,12 +80,9 @@ export default function SolisMobileAlarmsView({
           </button>
         </div>
 
-        <button
-          onClick={() => alert("Filter alarm categories")}
-          className="p-1.5 rounded-lg border border-gray-100 bg-white text-slate-500 hover:text-slate-800"
-          title="Filter"
-        >
-          <Filter className="w-4 h-4" />
+        <button type="button" onClick={() => setActiveTab("Alerts")} aria-pressed={activeTab === "Alerts"}
+          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs aria-pressed:text-emerald-700">
+          Alerts
         </button>
       </div>
 
@@ -126,8 +91,8 @@ export default function SolisMobileAlarmsView({
         {displayedAlarms.length === 0 ? (
           <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center text-xs text-slate-500">
             <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2 opacity-80" />
-            <p className="font-semibold text-slate-700">No active alarms</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">All devices operating normally</p>
+            <p className="font-semibold text-slate-700">{activeTab === "Current" ? "No active alarms" : activeTab === "Alerts" ? "No alerts recorded" : "No resolved alarms"}</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">{plantName}</p>
           </div>
         ) : (
           displayedAlarms.map((item: any) => {
@@ -164,13 +129,13 @@ export default function SolisMobileAlarmsView({
 
                 {/* Row 2: Inverter Device SN */}
                 <p className="text-[11px] text-slate-500">
-                  {plantName} Inverter: {item.alarmDeviceSn || item.deviceSn || "1053050255210107"}
+                  {plantName} Inverter: {item.alarmDeviceSn || item.deviceSn || "Serial unavailable"}
                 </p>
 
                 {/* Row 3: Timestamp & Status */}
                 <div className="flex items-center justify-between pt-0.5 w-full">
                   <span className="text-[10px] text-slate-400">
-                    {item.alarmBeginTimeStr || "20/11/2026 00:26"} (UTC+05:00) ~ Ongoing
+                    {item.alarmBeginTimeStr || "Time unavailable"}{item.alarmEndTimeStr ? " – " + item.alarmEndTimeStr : ""}
                   </span>
                   <span className="text-xs font-bold text-red-500 shrink-0">
                     {item.stateStr || "Active"}
