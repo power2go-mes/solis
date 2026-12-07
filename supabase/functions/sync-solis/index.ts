@@ -362,6 +362,11 @@ async function syncPlant(p: (typeof PLANTS)[0], todayDateStr: string, monthStr: 
 }
 
 serve(async (req: Request) => {
+  if (req.method !== "POST") return new Response(null, { status: 405 });
+  const cronSecret = Deno.env.get("SOLIS_CRON_SECRET");
+  if (!cronSecret || req.headers.get("x-solis-cron-secret") !== cronSecret) {
+    return new Response("Unauthorized", { status: 401 });
+  }
   try {
     const todayDateStr = getPktDateStr();
     const monthStr = getPktMonthStr();
@@ -378,7 +383,7 @@ serve(async (req: Request) => {
     });
 
     if (!loginRes?.success) {
-      return new Response(JSON.stringify({ error: "Solis login failed", details: loginRes }), {
+      return new Response(JSON.stringify({ error: "Solis login failed" }), {
         status: 401,
         headers: { "Content-Type": "application/json" },
       });
@@ -394,9 +399,11 @@ serve(async (req: Request) => {
       results.push(...batchResults);
     }
 
+    const success = results.every(result => !("error" in result));
     return new Response(
-      JSON.stringify({ success: true, timestamp: new Date().toISOString(), synced: results }),
+      JSON.stringify({ success, timestamp: new Date().toISOString(), synced: results }),
       {
+        status: success ? 200 : 502,
         headers: { "Content-Type": "application/json" },
       }
     );
