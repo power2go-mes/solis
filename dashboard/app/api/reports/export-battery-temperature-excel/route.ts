@@ -4,6 +4,7 @@ import path from "path";
 import https from "https";
 import crypto from "crypto";
 import * as XLSX from "xlsx";
+import { formatReportNumber, normalizeReportNumber } from "@/lib/reportNumberFormat";
 
 const SOLIS_HMAC_SECRET = "5704383536604a8bb94c83ebc059aa8c";
 const SOLIS_KEY_ID = "2424";
@@ -352,16 +353,16 @@ export async function GET(req: NextRequest) {
         b.rackName,
         b.batterySn,
         `${b.hostInverterSn} (${b.inverterModel})`,
-        b.liveMinCellTemp,
+        normalizeReportNumber(b.liveMinCellTemp),
         b.liveMinCellLoc,
-        b.liveMaxCellTemp,
+        normalizeReportNumber(b.liveMaxCellTemp),
         b.liveMaxCellLoc,
-        b.liveBmsTemp,
-        parseFloat(Math.abs(b.liveMaxCellTemp - b.liveMinCellTemp).toFixed(1)),
-        b.soc,
-        b.soh,
-        b.voltage,
-        b.current,
+        normalizeReportNumber(b.liveBmsTemp),
+        normalizeReportNumber(Math.abs(b.liveMaxCellTemp - b.liveMinCellTemp)),
+        normalizeReportNumber(b.soc),
+        normalizeReportNumber(b.soh),
+        normalizeReportNumber(b.voltage),
+        normalizeReportNumber(b.current),
       ]);
     });
 
@@ -424,9 +425,9 @@ export async function GET(req: NextRequest) {
         const minCellLocStr = rack.liveMinCellLoc || "0-0-1";
         const maxCellLocStr = rack.liveMaxCellLoc || "0-0-2";
 
-        rowObj[`${prefix} - Min Cell Temp (°C)`] = `${minC}°C (${minCellLocStr})`;
-        rowObj[`${prefix} - Max Cell Temp (°C)`] = `${maxC}°C (${maxCellLocStr})`;
-        rowObj[`${prefix} - BMS Temp (°C)`] = bmsT;
+        rowObj[`${prefix} - Min Cell Temp (°C)`] = `${formatReportNumber(minC)}°C (${minCellLocStr})`;
+        rowObj[`${prefix} - Max Cell Temp (°C)`] = `${formatReportNumber(maxC)}°C (${maxCellLocStr})`;
+        rowObj[`${prefix} - BMS Temp (°C)`] = normalizeReportNumber(bmsT);
       });
 
       historyRows.push(rowObj);

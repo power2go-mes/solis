@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 
 const VAPID_PUBLIC_KEY = "BDr870e2VZY_CI2KphF_dUqqkMKCUan-BsUrHBV0AFdHdeMwp85oqna2Y5mnE6A_f7d1afO4sQPsrJjARKDnPFA";
+const PROMPT_LAST_SHOWN_KEY = "solis_push_notification_prompt_last_shown";
+const PROMPT_SNOOZE_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -52,8 +54,31 @@ export function PushNotificationManager() {
               console.error("Auto subscribe failed:", subErr);
             }
           } else if (Notification.permission === "default") {
-            // Prompt after short delay for user friendliness
-            setTimeout(() => setShowPrompt(true), 1500);
+            let shouldShowPrompt = true;
+
+            try {
+              const lastShownAt = Number(localStorage.getItem(PROMPT_LAST_SHOWN_KEY));
+              const elapsedSinceLastShown = Date.now() - lastShownAt;
+              shouldShowPrompt = !(
+                Number.isFinite(lastShownAt) &&
+                lastShownAt > 0 &&
+                elapsedSinceLastShown >= 0 &&
+                elapsedSinceLastShown < PROMPT_SNOOZE_DURATION_MS
+              );
+            } catch (error) {
+              console.error("Could not read push prompt display time:", error);
+            }
+
+            if (shouldShowPrompt) {
+              setTimeout(() => {
+                try {
+                  localStorage.setItem(PROMPT_LAST_SHOWN_KEY, String(Date.now()));
+                } catch (error) {
+                  console.error("Could not save push prompt display time:", error);
+                }
+                setShowPrompt(true);
+              }, 1500);
+            }
           }
         });
       });

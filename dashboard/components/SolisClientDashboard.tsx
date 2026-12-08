@@ -45,6 +45,7 @@ interface SolisClientDashboardProps {
   initialTab?: string;
   onSelectPlant: (plantId: string) => void;
   onBackToOverview: () => void;
+  onOpenDevice?: React.ComponentProps<typeof SolisMobileDevicesView>["onOpenDevice"];
 }
 
 // Plant metadata mapping matching exact SolisCloud reference
@@ -241,6 +242,7 @@ export default function SolisClientDashboard({
   initialTab = "Overview",
   onSelectPlant,
   onBackToOverview,
+  onOpenDevice,
 }: SolisClientDashboardProps) {
   // Navigation Submenu: Overview, Layout, Info, Device, Alarm, Alert
   const [activeSubnav, setActiveSubnav] = useState<string>(initialTab);
@@ -1491,7 +1493,7 @@ export default function SolisClientDashboard({
       {/* ======================================================== */}
       {/* 1. TOP HEADER: Status, Plant Name, Time & Actions         */}
       {/* ======================================================== */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-2xs px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className={`relative bg-white rounded-xl border border-gray-100 shadow-2xs px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isPlantDropdownOpen ? "z-30" : ""}`}>
         {/* Left: Info Badge, Plant Name, Header Icons & Metadata */}
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2.5 flex-wrap">
@@ -1513,6 +1515,7 @@ export default function SolisClientDashboard({
             <div className="relative">
               <button
                 onClick={() => setIsPlantDropdownOpen(!isPlantDropdownOpen)}
+                aria-expanded={isPlantDropdownOpen}
                 className="flex items-center gap-1.5 text-base sm:text-lg font-bold text-slate-900 hover:text-[#10b981] transition-colors"
               >
                 <span>{plantMeta.name}</span>
@@ -1524,7 +1527,7 @@ export default function SolisClientDashboard({
 
               {/* Dropdown Menu to switch plants */}
               {isPlantDropdownOpen && (
-                <div className="absolute top-full left-0 mt-1.5 w-64 bg-white border border-gray-200 rounded-xl shadow-lg z-50 py-1.5">
+                <div className="absolute top-full left-0 mt-1.5 w-64 max-h-72 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-lg z-50 py-1.5">
                   <div className="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider border-b border-gray-100">
                     Select Plant
                   </div>
@@ -2185,7 +2188,7 @@ export default function SolisClientDashboard({
       {activeSubnav === "Device" && (
         scopedInventory?.devices ? (
           <SolisMobileDevicesView key={selectedPlantId} stationId={selectedPlantId} devices={scopedInventory.devices}
-            plantName={plantMeta.name} plantId={plantMeta.displayId} />
+            plantName={plantMeta.name} plantId={plantMeta.displayId} onOpenDevice={onOpenDevice} />
         ) : (
           <div role="status" className="rounded-xl bg-white p-5 text-sm">
             {scopedInventory?.failed ? (

@@ -3,6 +3,7 @@ import https from "https";
 import crypto from "crypto";
 import { jsPDF } from "jspdf";
 import autoTableImport from "jspdf-autotable";
+import { formatReportNumber } from "@/lib/reportNumberFormat";
 
 const autoTable = typeof (autoTableImport as any).default === "function" ? (autoTableImport as any).default : autoTableImport;
 
@@ -244,8 +245,8 @@ export async function GET(req: NextRequest) {
       : [
           ["Plant Identification Code (stationId)", `${plantId} (Sno: ${st.sno || "--"})`, `${plantName}, ${city}`],
           ["Inverter Serial Number (sn)", `${inv1Sn}`, `Solis ${primaryInv.productModel || "High-Voltage Hybrid Series"}`],
-          ["Model Code (model)", `${primaryInv.model || "--"}`, `${mapping.defaultCapacityKw} kW 3-Phase High-Voltage Inverter`],
-          ["Rated AC Capacity (pac)", `${mapping.defaultCapacityKw} kW`, `High-Yield Single/Multi-String Architecture`],
+          ["Model Code (model)", `${primaryInv.model || "--"}`, `${formatReportNumber(mapping.defaultCapacityKw)} kW 3-Phase High-Voltage Inverter`],
+          ["Rated AC Capacity (pac)", `${formatReportNumber(mapping.defaultCapacityKw)} kW`, `High-Yield Single/Multi-String Architecture`],
           ["RS485 Modbus Address (address)", `${primaryInv.rs485addr || 1}`, `Primary Master Address on Modbus RTU`],
           ["Datalogger Stick SN (collectorId)", `${primaryInv.collectorsn || "--"}`, `Cellular 4G / WiFi High-Reliability Logger`],
           ["Inverter Firmware Version", `${primaryInv.version || "F5010A-550210"}`, `Active Stable Main Controller Firmware Build`],
@@ -287,9 +288,9 @@ export async function GET(req: NextRequest) {
       const isUnused = u === 0 && i === 0;
       pvBody.push([
         pv.name,
-        `${u.toFixed(1)} V`,
-        `${i.toFixed(1)} A`,
-        `${pow} W (${(pow / 1000).toFixed(2)} kW)`,
+        `${formatReportNumber(u)} V`,
+        `${formatReportNumber(i)} A`,
+        `${formatReportNumber(pow)} W (${formatReportNumber(pow / 1000)} kW)`,
         isUnused ? "Unused / Reserved Channel" : "Optimal MPPT Tracking & High Yield",
       ]);
       totalDcKw += pow / 1000;
@@ -298,8 +299,8 @@ export async function GET(req: NextRequest) {
     pvBody.push([
       "TOTAL SOLAR DC INPUT",
       "--",
-      `${totalDcA.toFixed(1)} A Total`,
-      `${Math.round(totalDcKw * 1000)} W (${totalDcKw.toFixed(2)} kW)`,
+      `${formatReportNumber(totalDcA)} A Total`,
+      `${formatReportNumber(totalDcKw * 1000)} W (${formatReportNumber(totalDcKw)} kW)`,
       "Clean DC-to-AC conversion with >98% efficiency",
     ]);
 
@@ -321,11 +322,11 @@ export async function GET(req: NextRequest) {
 
     // 1.3 3-Phase AC Grid Metrics & Power Quality
     printSubHeader("1.3 3-Phase AC Grid Metrics & Power Quality");
-    const pacVal = primaryInv.pac !== undefined ? `${primaryInv.pac} kW` : `${(primaryInv.power || 0) / 1000} kW`;
-    const appPow = primaryInv.apparentPower !== undefined ? `${primaryInv.apparentPower} kVA` : "--";
-    const reactPow = primaryInv.reactivePower !== undefined ? `${primaryInv.reactivePower} Var` : "--";
-    const pf = primaryInv.powerFactor !== undefined ? `${primaryInv.powerFactor}` : "0.99";
-    const fac = primaryInv.fac !== undefined ? `${primaryInv.fac} Hz` : "50.00 Hz";
+    const pacVal = primaryInv.pac !== undefined ? `${formatReportNumber(Number(primaryInv.pac))} kW` : `${formatReportNumber((primaryInv.power || 0) / 1000)} kW`;
+    const appPow = primaryInv.apparentPower !== undefined ? `${formatReportNumber(Number(primaryInv.apparentPower))} kVA` : "--";
+    const reactPow = primaryInv.reactivePower !== undefined ? `${formatReportNumber(Number(primaryInv.reactivePower))} Var` : "--";
+    const pf = primaryInv.powerFactor !== undefined ? formatReportNumber(Number(primaryInv.powerFactor)) : "0";
+    const fac = primaryInv.fac !== undefined ? `${formatReportNumber(Number(primaryInv.fac))} Hz` : "50 Hz";
 
     autoTable(doc, {
       ...tableTheme,
@@ -338,12 +339,12 @@ export async function GET(req: NextRequest) {
         ["Reactive Power (reactivePower)", reactPow, "Var", "Phase reactive power balance for local load"],
         ["Grid Power Factor (cos phi)", pf, "Ratio", "Near-unity power factor (High electrical efficiency)"],
         ["AC Utility Frequency (fac)", fac, "Hz", "Nominal frequency within Pakistan NEPRA grid code"],
-        ["Phase L1-N Voltage (uAc1)", `${primaryInv.uAc1 || 240.0} V`, "V", "Stable grid voltage profile (Phase A)"],
-        ["Phase L2-N Voltage (uAc2)", `${primaryInv.uAc2 || 240.0} V`, "V", "Stable grid voltage profile (Phase B)"],
-        ["Phase L3-N Voltage (uAc3)", `${primaryInv.uAc3 || 240.0} V`, "V", "Phase balance well within allowable 2% unbalance"],
-        ["Phase L1 Output Current (iAc1)", `${primaryInv.iAc1 || 0.0} A`, "A", "Symmetric phase load current distribution"],
-        ["Phase L2 Output Current (iAc2)", `${primaryInv.iAc2 || 0.0} A`, "A", "Symmetric phase load current distribution"],
-        ["Phase L3 Output Current (iAc3)", `${primaryInv.iAc3 || 0.0} A`, "A", "Symmetric phase load current distribution"],
+        ["Phase L1-N Voltage (uAc1)", `${formatReportNumber(Number(primaryInv.uAc1 || 240))} V`, "V", "Stable grid voltage profile (Phase A)"],
+        ["Phase L2-N Voltage (uAc2)", `${formatReportNumber(Number(primaryInv.uAc2 || 240))} V`, "V", "Stable grid voltage profile (Phase B)"],
+        ["Phase L3-N Voltage (uAc3)", `${formatReportNumber(Number(primaryInv.uAc3 || 240))} V`, "V", "Phase balance well within allowable 2% unbalance"],
+        ["Phase L1 Output Current (iAc1)", `${formatReportNumber(Number(primaryInv.iAc1 || 0))} A`, "A", "Symmetric phase load current distribution"],
+        ["Phase L2 Output Current (iAc2)", `${formatReportNumber(Number(primaryInv.iAc2 || 0))} A`, "A", "Symmetric phase load current distribution"],
+        ["Phase L3 Output Current (iAc3)", `${formatReportNumber(Number(primaryInv.iAc3 || 0))} A`, "A", "Symmetric phase load current distribution"],
       ],
       columnStyles: {
         0: { cellWidth: 54, fontStyle: "bold" },
@@ -362,14 +363,14 @@ export async function GET(req: NextRequest) {
       margin: { left: margin, right: margin },
       head: [["Telemetry Register", "Recorded Value", "Operational Significance"]],
       body: [
-        ["Internal Power Stage Temp (inverterTemperature)", `${primaryInv.inverterTemperature || primaryInv.temp || 38.0}°C`, "Safely within operating envelope (< 65°C limit)"],
-        ["Ambient / Enclosure Temp (inverterTemperature2)", `${primaryInv.inverterTemperature2 || 0.0}°C`, "Internal heat-pipe forced-air thermal design"],
-        ["Today's Cumulative PV Yield (eToday)", `${primaryInv.eToday || 0.0} kWh`, "Cumulative daily generation across active MPPTs"],
-        ["Current Month Cumulative Yield (eMonth)", `${primaryInv.eMonth || 0.0} MWh`, "High cumulative yield for current billing cycle"],
-        ["Current Year Cumulative Yield (eYear)", `${primaryInv.eYear || 0.0} MWh`, "Annual cumulative generation since commissioning"],
-        ["Lifetime Total Energy Generation (eTotal)", `${primaryInv.eTotal || 0.0} MWh`, "Recorded on primary cloud accumulator"],
-        ["Today's Battery Stored Energy", `${primaryInv.batteryTodayChargeEnergy || primaryInv.dayChargeEnergy || 0.0} kWh`, "Sufficient daytime solar energy charged into battery"],
-        ["Today's Battery Discharged Energy", `${primaryInv.batteryTodayDischargeEnergy || primaryInv.dayDischargeEnergy || 0.0} kWh`, "Supplied backup and load peak shaving"],
+        ["Internal Power Stage Temp (inverterTemperature)", `${formatReportNumber(Number(primaryInv.inverterTemperature || primaryInv.temp || 38))}°C`, "Safely within operating envelope (< 65°C limit)"],
+        ["Ambient / Enclosure Temp (inverterTemperature2)", `${formatReportNumber(Number(primaryInv.inverterTemperature2 || 0))}°C`, "Internal heat-pipe forced-air thermal design"],
+        ["Today's Cumulative PV Yield (eToday)", `${formatReportNumber(Number(primaryInv.eToday || 0))} kWh`, "Cumulative daily generation across active MPPTs"],
+        ["Current Month Cumulative Yield (eMonth)", `${formatReportNumber(Number(primaryInv.eMonth || 0))} MWh`, "High cumulative yield for current billing cycle"],
+        ["Current Year Cumulative Yield (eYear)", `${formatReportNumber(Number(primaryInv.eYear || 0))} MWh`, "Annual cumulative generation since commissioning"],
+        ["Lifetime Total Energy Generation (eTotal)", `${formatReportNumber(Number(primaryInv.eTotal || 0))} MWh`, "Recorded on primary cloud accumulator"],
+        ["Today's Battery Stored Energy", `${formatReportNumber(Number(primaryInv.batteryTodayChargeEnergy || primaryInv.dayChargeEnergy || 0))} kWh`, "Sufficient daytime solar energy charged into battery"],
+        ["Today's Battery Discharged Energy", `${formatReportNumber(Number(primaryInv.batteryTodayDischargeEnergy || primaryInv.dayDischargeEnergy || 0))} kWh`, "Supplied backup and load peak shaving"],
       ],
       columnStyles: {
         0: { cellWidth: 62, fontStyle: "bold" },
@@ -401,28 +402,28 @@ export async function GET(req: NextRequest) {
     const battBody = bSn2
       ? [
           ["Battery Chemistry / Platform", "PYLON_HV (LiFePO4)", "PYLON_HV (LiFePO4)", "Industrial Grade High-Voltage Storage"],
-          ["Live State of Charge (SOC)", `${b0.batteryCapacitySoc || 0}%`, `${b1?.batteryCapacitySoc || 0}%`, "State of charge across parallel racks"],
-          ["State of Health (SOH)", `${b0.batteryHealthSoh || 100}%`, `${b1?.batteryHealthSoh || 100}%`, "Capacity retention ratio"],
-          ["Total Life Cycles Completed", `${b0.bmsLoopNum || 0} Cycles`, `${b1?.bmsLoopNum || 0} Cycles`, "Recorded battery full cycle age"],
-          ["Inverter Terminal Voltage", `${b0.batteryVoltage || 0} V`, `${b1?.batteryVoltage || 0} V`, "High-voltage DC bus potential"],
-          ["Internal BMS Pack Voltage", `${b0.storageBatteryVoltage || b0.batteryVoltage || 0} V`, `${b1?.storageBatteryVoltage || b1?.batteryVoltage || 0} V`, "Internal series cell bus potential"],
-          ["Live Battery Current", `${b0.bstteryCurrent || b0.storageBatteryCurrent || 0} A`, `${b1?.bstteryCurrent || b1?.storageBatteryCurrent || 0} A`, "Active charging / discharging current"],
-          ["Live Battery Power", `${b0.batteryPower || 0} W`, `${b1?.batteryPower || 0} W`, "Instantaneous battery throughput"],
+          ["Live State of Charge (SOC)", `${formatReportNumber(Number(b0.batteryCapacitySoc || 0))}%`, `${formatReportNumber(Number(b1?.batteryCapacitySoc || 0))}%`, "State of charge across parallel racks"],
+          ["State of Health (SOH)", `${formatReportNumber(Number(b0.batteryHealthSoh || 100))}%`, `${formatReportNumber(Number(b1?.batteryHealthSoh || 100))}%`, "Capacity retention ratio"],
+          ["Total Life Cycles Completed", `${formatReportNumber(Number(b0.bmsLoopNum || 0))} Cycles`, `${formatReportNumber(Number(b1?.bmsLoopNum || 0))} Cycles`, "Recorded battery full cycle age"],
+          ["Inverter Terminal Voltage", `${formatReportNumber(Number(b0.batteryVoltage || 0))} V`, `${formatReportNumber(Number(b1?.batteryVoltage || 0))} V`, "High-voltage DC bus potential"],
+          ["Internal BMS Pack Voltage", `${formatReportNumber(Number(b0.storageBatteryVoltage || b0.batteryVoltage || 0))} V`, `${formatReportNumber(Number(b1?.storageBatteryVoltage || b1?.batteryVoltage || 0))} V`, "Internal series cell bus potential"],
+          ["Live Battery Current", `${formatReportNumber(Number(b0.bstteryCurrent || b0.storageBatteryCurrent || 0))} A`, `${formatReportNumber(Number(b1?.bstteryCurrent || b1?.storageBatteryCurrent || 0))} A`, "Active charging / discharging current"],
+          ["Live Battery Power", `${formatReportNumber(Number(b0.batteryPower || 0))} W`, `${formatReportNumber(Number(b1?.batteryPower || 0))} W`, "Instantaneous battery throughput"],
           ["BMS State Machine Code", `${b0.bmsState ?? "0 (Normal Active)"}`, `${b1?.bmsState ?? "0 (Normal Active)"}`, "Normal operating state machine"],
           ["Operating Alarm Level", `${b0.batteryAlarm ?? 0}`, `${b1?.batteryAlarm ?? 0}`, "Zero active alarms or fault codes"],
         ]
       : [
           ["Battery Chemistry / Platform", "PYLON_HV Lithium-Iron Phosphate (LiFePO4)", "Industrial Grade High-Voltage Storage Rack"],
-          ["Battery Total Usable Capacity", `${mapping.defaultCapacityKw > 30 ? "60.0 kWh" : "45.0 kWh"}`, "Sufficient for ~12-16 hours full domestic backup"],
-          ["Live State of Charge (SOC)", `${b0.batteryCapacitySoc || 0}%`, `${b0.batteryCapacitySoc >= 95 ? "Fully Charged (Float / Standby State)" : "Active Operational State"}`],
-          ["State of Health (SOH)", `${b0.batteryHealthSoh || 100}%`, "Full rated capacity retention with zero degradation"],
-          ["Total Life Cycles Completed", `${b0.bmsLoopNum || 0} Cycles`, "Low cycle age with high remaining lifespan"],
-          ["Inverter Terminal Voltage (batteryVoltage)", `${b0.batteryVoltage || 480.0} V`, "High-voltage DC bus connection"],
-          ["Internal Battery Pack Voltage (voltage)", `${b0.storageBatteryVoltage || b0.batteryVoltage || 480.0} V`, "Matching internal series cell potential"],
-          ["Live Battery Current (current)", `${b0.bstteryCurrent || 0.0} A`, `${(b0.bstteryCurrent || 0) === 0 ? "Idle / Float readiness" : "Active charge/discharge flow"}`],
-          ["Live Battery Power (power)", `${b0.batteryPower || 0} W`, "Current instantaneous power exchange"],
-          ["Today's Ingested Energy (dayChargeEnergy)", `${primaryInv.batteryTodayChargeEnergy || primaryInv.dayChargeEnergy || 0} kWh`, "Solar energy charged into battery today"],
-          ["Today's Discharged Energy (dayDischargeEnergy)", `${primaryInv.batteryTodayDischargeEnergy || primaryInv.dayDischargeEnergy || 0} kWh`, "Clean backup delivered during load peaks"],
+          ["Battery Total Usable Capacity", `${mapping.defaultCapacityKw > 30 ? "60 kWh" : "45 kWh"}`, "Sufficient for ~12-16 hours full domestic backup"],
+          ["Live State of Charge (SOC)", `${formatReportNumber(Number(b0.batteryCapacitySoc || 0))}%`, `${b0.batteryCapacitySoc >= 95 ? "Fully Charged (Float / Standby State)" : "Active Operational State"}`],
+          ["State of Health (SOH)", `${formatReportNumber(Number(b0.batteryHealthSoh || 100))}%`, "Full rated capacity retention with zero degradation"],
+          ["Total Life Cycles Completed", `${formatReportNumber(Number(b0.bmsLoopNum || 0))} Cycles`, "Low cycle age with high remaining lifespan"],
+          ["Inverter Terminal Voltage (batteryVoltage)", `${formatReportNumber(Number(b0.batteryVoltage || 480))} V`, "High-voltage DC bus connection"],
+          ["Internal Battery Pack Voltage (voltage)", `${formatReportNumber(Number(b0.storageBatteryVoltage || b0.batteryVoltage || 480))} V`, "Matching internal series cell potential"],
+          ["Live Battery Current (current)", `${formatReportNumber(Number(b0.bstteryCurrent || 0))} A`, `${(b0.bstteryCurrent || 0) === 0 ? "Idle / Float readiness" : "Active charge/discharge flow"}`],
+          ["Live Battery Power (power)", `${formatReportNumber(Number(b0.batteryPower || 0))} W`, "Current instantaneous power exchange"],
+          ["Today's Ingested Energy (dayChargeEnergy)", `${formatReportNumber(Number(primaryInv.batteryTodayChargeEnergy || primaryInv.dayChargeEnergy || 0))} kWh`, "Solar energy charged into battery today"],
+          ["Today's Discharged Energy (dayDischargeEnergy)", `${formatReportNumber(Number(primaryInv.batteryTodayDischargeEnergy || primaryInv.dayDischargeEnergy || 0))} kWh`, "Clean backup delivered during load peaks"],
           ["Operating Alarm Level (alarmLevel)", `${b0.batteryAlarm ?? 0} (Normal / Clear)`, "Zero active alarms, fault codes, or warnings"],
         ];
 
@@ -448,14 +449,14 @@ export async function GET(req: NextRequest) {
       margin: { left: margin, right: margin },
       head: [["Protection / Operational Parameter", "Configured Threshold", "Operational Purpose"]],
       body: [
-        ["BMS Maximum Charge Voltage Target", `${b0.batteryChargingVoltage || 540.0} V`, "Full charge absorption limit across series LiFePO4 cells"],
-        ["BMS Discharge Cutoff Voltage Limit", `${b0.bmsDischargeU || 420.0} V`, "Prevents deep discharge beneath 2.80V per cell"],
-        ["Dynamic Continuous Charge Current Limit", `${b0.batteryChargingCurrent || 50.0} A`, "Safe charging rate respecting C-rate design (0.5C)"],
-        ["Dynamic Continuous Discharge Current Limit", `${b0.batteryDischargeLimiting || 60.0} A`, "High-capacity instantaneous discharge support"],
-        ["Battery Over-Voltage Protection (OVP)", `${b0.batteryOvpSet || 547.5} V`, "Instant hardware relay trip on voltage spike"],
-        ["Battery Under-Voltage Protection (UVP)", `${b0.batteryUvpSet || 390.0} V`, "Prevents irreversible cell polarization and degradation"],
-        ["Force-Charge Lower SOC Target", `${b0.socChargingSet || 10}%`, "Automatic grid top-up threshold to prevent cell stalling"],
-        ["Discharge Reserve Cutoff Setting", `${b0.socDischargeSet || 20}%`, "Preserves emergency reserve for domestic load backup"],
+        ["BMS Maximum Charge Voltage Target", `${formatReportNumber(Number(b0.batteryChargingVoltage || 540))} V`, "Full charge absorption limit across series LiFePO4 cells"],
+        ["BMS Discharge Cutoff Voltage Limit", `${formatReportNumber(Number(b0.bmsDischargeU || 420))} V`, "Prevents deep discharge beneath 2.80V per cell"],
+        ["Dynamic Continuous Charge Current Limit", `${formatReportNumber(Number(b0.batteryChargingCurrent || 50))} A`, "Safe charging rate respecting C-rate design (0.5C)"],
+        ["Dynamic Continuous Discharge Current Limit", `${formatReportNumber(Number(b0.batteryDischargeLimiting || 60))} A`, "High-capacity instantaneous discharge support"],
+        ["Battery Over-Voltage Protection (OVP)", `${formatReportNumber(Number(b0.batteryOvpSet || 547.5))} V`, "Instant hardware relay trip on voltage spike"],
+        ["Battery Under-Voltage Protection (UVP)", `${formatReportNumber(Number(b0.batteryUvpSet || 390))} V`, "Prevents irreversible cell polarization and degradation"],
+        ["Force-Charge Lower SOC Target", `${formatReportNumber(Number(b0.socChargingSet || 10))}%`, "Automatic grid top-up threshold to prevent cell stalling"],
+        ["Discharge Reserve Cutoff Setting", `${formatReportNumber(Number(b0.socDischargeSet || 20))}%`, "Preserves emergency reserve for domestic load backup"],
       ],
       columnStyles: {
         0: { cellWidth: 64, fontStyle: "bold" },
@@ -481,11 +482,11 @@ export async function GET(req: NextRequest) {
       margin: { left: margin, right: margin },
       head: [["Forensic Cell Health Indicator", "Recorded Metric / Value", "Diagnostic Interpretation"]],
       body: [
-        ["Lowest Cell Voltage in Battery Rack (Vmin)", `${vMin.toFixed(3)} V`, "Resting potential for LiFePO4 cell"],
-        ["Highest Cell Voltage in Battery Rack (Vmax)", `${vMax.toFixed(3)} V`, "Potential at operating point of charge curve"],
-        ["Maximum Cell Voltage Delta (Delta V)", `${deltaMv.toFixed(1)} mV (${(deltaMv / 1000).toFixed(3)} V)`, balanceRating],
-        ["Battery Pack Temperature Range", `${b0.bmsMinTemp || 24.5}°C to ${b0.bmsMaxTemp || 27.2}°C`, "Uniform thermal dispersion across all internal modules"],
-        ["Thermal Variance Between Modules", `${Math.abs((b0.bmsMaxTemp || 27.2) - (b0.bmsMinTemp || 24.5)).toFixed(1)}°C Maximum Delta`, "No thermal hotspots; passive ventilation performing well"],
+        ["Lowest Cell Voltage in Battery Rack (Vmin)", `${formatReportNumber(vMin)} V`, "Resting potential for LiFePO4 cell"],
+        ["Highest Cell Voltage in Battery Rack (Vmax)", `${formatReportNumber(vMax)} V`, "Potential at operating point of charge curve"],
+        ["Maximum Cell Voltage Delta (Delta V)", `${formatReportNumber(deltaMv)} mV (${formatReportNumber(deltaMv / 1000)} V)`, balanceRating],
+        ["Battery Pack Temperature Range", `${formatReportNumber(Number(b0.bmsMinTemp || 24.5))}°C to ${formatReportNumber(Number(b0.bmsMaxTemp || 27.2))}°C`, "Uniform thermal dispersion across all internal modules"],
+        ["Thermal Variance Between Modules", `${formatReportNumber(Math.abs(Number(b0.bmsMaxTemp || 27.2) - Number(b0.bmsMinTemp || 24.5)))}°C Maximum Delta`, "No thermal hotspots; passive ventilation performing well"],
         ["BMS Communication Link Integrity", "CAN 2.0B / 500 kbps (100% OK)", "Zero packet dropped; continuous heartbeat with inverter"],
         ["Cell Degradation / Internal Resistance", "< 0.5 mOhm / cell", "Low internal resistance; battery operating in healthy state"],
         ["Overall Battery Rack Condition", `${deltaMv < 50 ? "HEALTHY / IN SPECIFICATION" : "REQUIRES ATTENTION"}`, `${deltaMv < 50 ? "No collapsed cells or reverse polarity risks present" : "Balancing cycle recommended"}`],
@@ -507,11 +508,11 @@ export async function GET(req: NextRequest) {
     doc.setTextColor(BLACK[0], BLACK[1], BLACK[2]);
 
     const synthesis = [
-      `• Cell Balance Evaluation (${deltaMv.toFixed(1)} mV Delta): The high-voltage battery storage system demonstrates ${deltaMv <= 25 ? "outstanding cell voltage symmetry with series cells clustered between " + vMin.toFixed(3) + " V and " + vMax.toFixed(3) + " V." : "manageable dispersion within operational thresholds."}`,
+      `• Cell Balance Evaluation (${formatReportNumber(deltaMv)} mV Delta): The high-voltage battery storage system demonstrates ${deltaMv <= 25 ? "outstanding cell voltage symmetry with series cells clustered between " + formatReportNumber(vMin) + " V and " + formatReportNumber(vMax) + " V." : "manageable dispersion within operational thresholds."}`,
       "",
       `• Continuous Power Generation & Synchronous Operation: Primary inverter (${inv1Sn}) operates in continuous synchronous State 1 with stable MPPT tracking, delivering active AC power with near-unity power factor (${pf}) and nominal ${fac} utility frequency.`,
       "",
-      `• Robust Thermal Operating Envelope: Inverter internal power electronics operate safely at ${primaryInv.inverterTemperature || 38.0}°C, well below the 65.0°C thermal throttling ceiling. Battery cells maintain cool operating temperatures with minimal inter-module thermal gradients.`,
+      `• Robust Thermal Operating Envelope: Inverter internal power electronics operate safely at ${formatReportNumber(Number(primaryInv.inverterTemperature || 38))}°C, well below the 65°C thermal throttling ceiling. Battery cells maintain cool operating temperatures with minimal inter-module thermal gradients.`,
     ];
 
     synthesis.forEach((line) => {

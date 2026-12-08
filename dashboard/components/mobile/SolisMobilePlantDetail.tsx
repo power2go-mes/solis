@@ -41,6 +41,7 @@ interface SolisMobilePlantDetailProps {
   initialTab?: string;
   onSelectPlant: (plantId: string) => void;
   onBack: () => void;
+  onOpenDevice?: React.ComponentProps<typeof SolisMobileDevicesView>["onOpenDevice"];
 }
 
 // Plant metadata mapping matching exact mobile screenshots
@@ -208,6 +209,7 @@ export default function SolisMobilePlantDetail({
   initialTab = "Overview",
   onSelectPlant,
   onBack,
+  onOpenDevice,
 }: SolisMobilePlantDetailProps) {
   // Navigation tabs at bottom
   const [activeBottomNav, setActiveBottomNav] = useState<string>(initialTab);
@@ -961,6 +963,7 @@ export default function SolisMobilePlantDetail({
             devices={plantDetailsData?.devices}
             plantName={meta.name}
             plantId={meta.displayId}
+            onOpenDevice={onOpenDevice}
           />
         </div>
       )}

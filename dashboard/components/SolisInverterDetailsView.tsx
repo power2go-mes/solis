@@ -1,5 +1,7 @@
 "use client";
 
+import SolisRecordedDeviceDetails from "./SolisRecordedDeviceDetails";
+
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import Image from "next/image";
 import * as echarts from "echarts";
@@ -46,6 +48,7 @@ interface InverterRecord {
 }
 
 interface SolisInverterDetailsViewProps {
+  sourcePlant?: { id: string; name: string };
   initialSn?: string;
   onBackToDevices?: () => void;
   onOpenAlarmDetail?: (alarm: any) => void;
@@ -327,6 +330,7 @@ const INVERTER_PARAMETERS: InverterParamDef[] = [
 
 export default function SolisInverterDetailsView({
   initialSn = "1053010259280019",
+  sourcePlant,
   onBackToDevices,
   onOpenAlarmDetail,
   onOpenOperationLog,
@@ -619,6 +623,22 @@ export default function SolisInverterDetailsView({
       chart.dispose();
     };
   }, [selectedParams, chartData]);
+
+  if (!ALL_INVERTERS.some(inverter => inverter.sn === selectedSn)) {
+    if (sourcePlant) return <SolisRecordedDeviceDetails
+      stationId={sourcePlant.id} plantId={sourcePlant.id} plantName={sourcePlant.name}
+      kind="inverter" serial={selectedSn} image="/images/solis_inverter_card.jpg"
+      onBack={() => onBackToDevices?.()}
+    />;
+    return (
+      <section className="space-y-3 rounded-xl border bg-white p-5">
+        <button type="button" onClick={onBackToDevices} className="text-sm font-semibold">← Devices</button>
+        <h2 className="text-xl font-semibold">Inverter Details</h2>
+        <p className="break-all text-sm">Serial number: {selectedSn}</p>
+        <p className="text-sm text-slate-600">This serial is not in the Device Overview directory.</p>
+      </section>
+    );
+  }
 
   return (
     <div className="flex bg-[#f5f7fa] min-h-screen text-slate-800 antialiased">

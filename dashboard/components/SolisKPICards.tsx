@@ -25,7 +25,11 @@ export default function SolisKPICards({ summary, loading = false }: SolisKPICard
           <div>
             <div className="flex items-baseline">
               <span className="text-2xl font-semibold text-slate-800 tracking-tight">
-                {loading ? "..." : Math.round(Number(summary.currentPowerKw || 0))}
+                {loading ? (
+                  <span className="p2g-skeleton h-7 w-12 rounded-md" aria-hidden="true" />
+                ) : (
+                  Math.round(Number(summary.currentPowerKw || 0))
+                )}
               </span>
               <span className="text-xs font-normal text-slate-500 ml-1">kW</span>
             </div>
@@ -66,7 +70,11 @@ export default function SolisKPICards({ summary, loading = false }: SolisKPICard
           <div>
             <div className="flex items-baseline">
               <span className="text-2xl font-semibold text-slate-800 tracking-tight">
-                {loading ? "..." : Math.round(Number(summary.dailyChargeKwh || 0))}
+                {loading ? (
+                  <span className="p2g-skeleton h-7 w-12 rounded-md" aria-hidden="true" />
+                ) : (
+                  Math.round(Number(summary.dailyChargeKwh || 0))
+                )}
               </span>
               <span className="text-xs font-normal text-slate-500 ml-1">kWh</span>
             </div>
@@ -77,7 +85,11 @@ export default function SolisKPICards({ summary, loading = false }: SolisKPICard
           <div>
             <div className="flex items-baseline">
               <span className="text-2xl font-semibold text-slate-800 tracking-tight">
-                {loading ? "..." : Math.round(Number(summary.dailyDischargeKwh || 0))}
+                {loading ? (
+                  <span className="p2g-skeleton h-7 w-12 rounded-md" aria-hidden="true" />
+                ) : (
+                  Math.round(Number(summary.dailyDischargeKwh || 0))
+                )}
               </span>
               <span className="text-xs font-normal text-slate-500 ml-1">kWh</span>
             </div>
@@ -107,7 +119,11 @@ export default function SolisKPICards({ summary, loading = false }: SolisKPICard
           <div>
             <div className="flex items-baseline">
               <span className="text-2xl font-semibold text-slate-800 tracking-tight">
-                {loading ? "..." : Number(summary.monthlyChargeMwh || 0).toFixed(2)}
+                {loading ? (
+                  <span className="p2g-skeleton h-7 w-14 rounded-md" aria-hidden="true" />
+                ) : (
+                  Number(summary.monthlyChargeMwh || 0).toFixed(2)
+                )}
               </span>
               <span className="text-xs font-normal text-slate-500 ml-1">MWh</span>
             </div>
@@ -118,7 +134,11 @@ export default function SolisKPICards({ summary, loading = false }: SolisKPICard
           <div>
             <div className="flex items-baseline">
               <span className="text-2xl font-semibold text-slate-800 tracking-tight">
-                {loading ? "..." : Number(summary.monthlyDischargeMwh || 0).toFixed(2)}
+                {loading ? (
+                  <span className="p2g-skeleton h-7 w-14 rounded-md" aria-hidden="true" />
+                ) : (
+                  Number(summary.monthlyDischargeMwh || 0).toFixed(2)
+                )}
               </span>
               <span className="text-xs font-normal text-slate-500 ml-1">MWh</span>
             </div>
@@ -167,7 +187,11 @@ export default function SolisKPICards({ summary, loading = false }: SolisKPICard
           <div>
             <div className="flex items-baseline">
               <span className="text-2xl font-semibold text-slate-800 tracking-tight">
-                {loading ? "..." : Number(summary.totalChargeMwh || 0).toFixed(2)}
+                {loading ? (
+                  <span className="p2g-skeleton h-7 w-14 rounded-md" aria-hidden="true" />
+                ) : (
+                  Number(summary.totalChargeMwh || 0).toFixed(2)
+                )}
               </span>
               <span className="text-xs font-normal text-slate-500 ml-1">MWh</span>
             </div>
@@ -178,7 +202,11 @@ export default function SolisKPICards({ summary, loading = false }: SolisKPICard
           <div>
             <div className="flex items-baseline">
               <span className="text-2xl font-semibold text-slate-800 tracking-tight">
-                {loading ? "..." : Number(summary.totalDischargeMwh || 0).toFixed(2)}
+                {loading ? (
+                  <span className="p2g-skeleton h-7 w-14 rounded-md" aria-hidden="true" />
+                ) : (
+                  Number(summary.totalDischargeMwh || 0).toFixed(2)
+                )}
               </span>
               <span className="text-xs font-normal text-slate-500 ml-1">MWh</span>
             </div>

@@ -5,6 +5,7 @@ import https from "https";
 import crypto from "crypto";
 import { jsPDF } from "jspdf";
 import autoTableImport from "jspdf-autotable";
+import { formatReportNumber } from "@/lib/reportNumberFormat";
 
 const autoTable = typeof (autoTableImport as any).default === "function" ? (autoTableImport as any).default : autoTableImport;
 
@@ -378,9 +379,9 @@ export async function GET(req: NextRequest) {
         const minCellLocStr = rack.liveMinCellLoc || "0-0-1";
         const maxCellLocStr = rack.liveMaxCellLoc || "0-0-2";
 
-        rowCols.push(`${minC.toFixed(1)}°C\n(${minCellLocStr})`);
-        rowCols.push(`${maxC.toFixed(1)}°C\n(${maxCellLocStr})`);
-        rowCols.push(`${bmsT.toFixed(1)}°C`);
+        rowCols.push(`${formatReportNumber(minC)}°C\n(${minCellLocStr})`);
+        rowCols.push(`${formatReportNumber(maxC)}°C\n(${maxCellLocStr})`);
+        rowCols.push(`${formatReportNumber(bmsT)}°C`);
       });
 
       historyRows.push(rowCols);
@@ -453,12 +454,12 @@ export async function GET(req: NextRequest) {
       b.rackName,
       b.batterySn,
       `${b.hostInverterSn}\n(${b.inverterModel})`,
-      `${b.liveMinCellTemp.toFixed(1)}°C\n(${b.liveMinCellLoc})`,
-      `${b.liveMaxCellTemp.toFixed(1)}°C\n(${b.liveMaxCellLoc})`,
-      `${b.liveBmsTemp.toFixed(1)}°C`,
-      `${Math.abs(b.liveMaxCellTemp - b.liveMinCellTemp).toFixed(1)}°C`,
-      `SOC: ${b.soc}%\nSOH: ${b.soh}%`,
-      `${b.voltage.toFixed(1)} V\n${b.current >= 0 ? "+" : ""}${b.current.toFixed(1)} A`,
+      `${formatReportNumber(b.liveMinCellTemp)}°C\n(${b.liveMinCellLoc})`,
+      `${formatReportNumber(b.liveMaxCellTemp)}°C\n(${b.liveMaxCellLoc})`,
+      `${formatReportNumber(b.liveBmsTemp)}°C`,
+      `${formatReportNumber(Math.abs(b.liveMaxCellTemp - b.liveMinCellTemp))}°C`,
+      `SOC: ${formatReportNumber(b.soc)}%\nSOH: ${formatReportNumber(b.soh)}%`,
+      `${formatReportNumber(b.voltage)} V\n${b.current >= 0 ? "+" : ""}${formatReportNumber(b.current)} A`,
       Math.abs(b.liveMaxCellTemp - b.liveMinCellTemp) <= 5.0 ? "Normal Dispersion" : "Thermal Notice",
     ]);
 
@@ -719,9 +720,9 @@ export async function GET(req: NextRequest) {
     doc.setFontSize(7.5);
     doc.setTextColor(60, 65, 75);
 
-    const liveMax = batteryFleet.length ? Math.max(...batteryFleet.map((b) => b.liveMaxCellTemp)).toFixed(1) : "0";
-    const liveMin = batteryFleet.length ? Math.min(...batteryFleet.map((b) => b.liveMinCellTemp)).toFixed(1) : "0";
-    const liveAvgBms = batteryFleet.length ? (batteryFleet.reduce((a, b) => a + b.liveBmsTemp, 0) / batteryFleet.length).toFixed(1) : "0";
+    const liveMax = batteryFleet.length ? formatReportNumber(Math.max(...batteryFleet.map((b) => b.liveMaxCellTemp))) : "0";
+    const liveMin = batteryFleet.length ? formatReportNumber(Math.min(...batteryFleet.map((b) => b.liveMinCellTemp))) : "0";
+    const liveAvgBms = batteryFleet.length ? formatReportNumber(batteryFleet.reduce((a, b) => a + b.liveBmsTemp, 0) / batteryFleet.length) : "0";
 
     doc.text(`• Full-Horizon Analysis: Continuous thermal monitoring spanning ${totalDays} recorded days from commissioning (${chartFirstDate}) to today (${chartLastDate}).`, margin + 4, boxY + 10.5);
     doc.text(`• Live Thermal Status: Global fleet cell temperatures currently span ${liveMin}°C (Min) to ${liveMax}°C (Max), with combined BMS average at ${liveAvgBms}°C.`, margin + 4, boxY + 15.5);

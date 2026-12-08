@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Pool } from "pg";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { formatReportNumber } from "@/lib/reportNumberFormat";
 
 const pool = new Pool({
   connectionString:
@@ -89,7 +90,7 @@ export async function GET(request: NextRequest) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9.5);
     doc.text(
-      `Capacity: ${capacityKwp} kWp  |  Span: ${firstDate} to ${lastDate} (${rows.length} days)  |  Generated: ${new Date().toISOString().slice(0, 10)}`,
+      `Capacity: ${formatReportNumber(capacityKwp)} kWp  |  Span: ${firstDate} to ${lastDate} (${rows.length} days)  |  Generated: ${new Date().toISOString().slice(0, 10)}`,
       14,
       18.5
     );
@@ -108,21 +109,21 @@ export async function GET(request: NextRequest) {
       body: [
         ...rows.map((r) => [
           r.date,
-          Number(r.pv_kwh).toFixed(2),
-          Number(r.import_kwh).toFixed(2),
-          Number(r.export_kwh).toFixed(2),
-          Number(r.load_kwh).toFixed(2),
-          Number(r.charge_kwh).toFixed(2),
-          Number(r.discharge_kwh).toFixed(2),
+          formatReportNumber(Number(r.pv_kwh)),
+          formatReportNumber(Number(r.import_kwh)),
+          formatReportNumber(Number(r.export_kwh)),
+          formatReportNumber(Number(r.load_kwh)),
+          formatReportNumber(Number(r.charge_kwh)),
+          formatReportNumber(Number(r.discharge_kwh)),
         ]),
         [
           "TOTAL",
-          totals.pv.toFixed(2),
-          totals.imp.toFixed(2),
-          totals.exp.toFixed(2),
-          totals.load.toFixed(2),
-          totals.chg.toFixed(2),
-          totals.dis.toFixed(2),
+          formatReportNumber(totals.pv),
+          formatReportNumber(totals.imp),
+          formatReportNumber(totals.exp),
+          formatReportNumber(totals.load),
+          formatReportNumber(totals.chg),
+          formatReportNumber(totals.dis),
         ],
       ],
       theme: "grid",

@@ -38,60 +38,78 @@ nextjs-portal, [data-nextjs-toast], #__next-build-watcher {
 @keyframes viewFadeIn {
   0% {
     opacity: 0;
-    transform: translateY(10px) scale(0.995);
+    transform: translate3d(0, 18px, 0) scale(0.985);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .view-transition {
-  animation: viewFadeIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: viewFadeIn 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .view-transition > *,
 .noc-screen > * {
-  animation: nocContentEnter 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: nocContentEnter 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .view-transition > *:nth-child(2),
 .noc-screen > *:nth-child(2) {
-  animation-delay: 45ms;
+  animation-delay: 65ms;
 }
 
 .view-transition > *:nth-child(3),
 .noc-screen > *:nth-child(3) {
-  animation-delay: 90ms;
+  animation-delay: 130ms;
 }
 
 .view-transition > *:nth-child(4),
 .noc-screen > *:nth-child(4) {
-  animation-delay: 135ms;
+  animation-delay: 195ms;
+}
+
+.view-transition > *:nth-child(5),
+.noc-screen > *:nth-child(5) {
+  animation-delay: 260ms;
+}
+
+.view-transition > *:nth-child(6),
+.noc-screen > *:nth-child(6) {
+  animation-delay: 325ms;
 }
 
 .noc-motion-list > * {
-  animation: nocContentEnter 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: nocContentEnter 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .noc-motion-list > *:nth-child(2) {
-  animation-delay: 45ms;
+  animation-delay: 55ms;
 }
 
 .noc-motion-list > *:nth-child(3) {
-  animation-delay: 90ms;
+  animation-delay: 110ms;
 }
 
 .noc-motion-list > *:nth-child(4) {
-  animation-delay: 135ms;
+  animation-delay: 165ms;
 }
 
 .noc-motion-list > *:nth-child(5) {
-  animation-delay: 180ms;
+  animation-delay: 220ms;
 }
 
 .noc-motion-list > *:nth-child(6) {
-  animation-delay: 225ms;
+  animation-delay: 275ms;
+}
+
+.noc-motion-list > *:nth-child(7) {
+  animation-delay: 330ms;
+}
+
+.noc-motion-list > *:nth-child(8) {
+  animation-delay: 385ms;
 }
 
 .noc-motion-card {
@@ -100,35 +118,140 @@ nextjs-portal, [data-nextjs-toast], #__next-build-watcher {
 }
 
 .noc-panel-enter {
-  animation: nocContentEnter 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: nocContentEnter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .noc-panel-enter > * {
-  animation: nocContentEnter 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: nocContentEnter 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .noc-panel-enter > *:nth-child(2) {
-  animation-delay: 45ms;
+  animation-delay: 60ms;
 }
 
 .noc-panel-enter > *:nth-child(3) {
-  animation-delay: 90ms;
+  animation-delay: 120ms;
 }
 
 @keyframes nocContentEnter {
   0% {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translate3d(0, 14px, 0) scale(0.985);
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
+}
+
+.p2g-boot-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(16, 185, 129, 0.13), transparent 55%),
+    #f7f9fa;
+}
+
+.p2g-boot-card {
+  width: min(100%, 22rem);
+  padding: 2rem;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 1.75rem;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 24px 70px -32px rgba(15, 23, 42, 0.34);
+  text-align: center;
+  animation: bootCardEnter 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.p2g-boot-emblem {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  margin: 0 auto 1rem;
+  border-radius: 1.25rem;
+  color: #047857;
+  background: linear-gradient(145deg, #ecfdf5, #d1fae5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 24px -16px rgba(5, 150, 105, 0.8);
+}
+
+.p2g-boot-ring {
+  position: absolute;
+  inset: -0.4rem;
+  border: 1.5px solid rgba(16, 185, 129, 0.16);
+  border-top-color: rgba(5, 150, 105, 0.8);
+  border-radius: 1.55rem;
+  animation: bootRingSpin 1.8s linear infinite;
+}
+
+.p2g-boot-progress {
+  height: 0.3rem;
+  margin-top: 1.25rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e8f4ee;
+}
+
+.p2g-boot-progress > span {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #10b981, #34d399, #059669);
+  animation: bootProgressSweep 1.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.p2g-skeleton {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: #e8f2ed;
+  isolation: isolate;
+}
+
+.p2g-skeleton::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.82), transparent);
+  animation: skeletonSweep 1.25s ease-in-out infinite;
+}
+
+@keyframes bootCardEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes bootRingSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes bootProgressSweep {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(250%); }
+}
+
+@keyframes skeletonSweep {
+  100% { transform: translateX(100%); }
 }
 
 @media (hover: hover) and (pointer: fine) {
   .noc-motion-card:hover {
-    translate: 0 -2px;
+    translate: 0 -3px;
+    scale: 1.01;
     box-shadow: 0 10px 24px -12px rgba(15, 23, 42, 0.24);
   }
 }
@@ -168,7 +291,11 @@ nextjs-portal, [data-nextjs-toast], #__next-build-watcher {
   .noc-screen > *,
   .noc-motion-list > *,
   .noc-panel-enter,
-  .noc-panel-enter > * {
+  .noc-panel-enter > *,
+  .p2g-boot-card,
+  .p2g-boot-ring,
+  .p2g-boot-progress > span,
+  .p2g-skeleton::after {
     animation: none;
   }
 
@@ -176,8 +303,25 @@ nextjs-portal, [data-nextjs-toast], #__next-build-watcher {
   button:not(:disabled),
   a[href],
   [role="button"],
-  [role="tab"] {
+  [role="tab"],
+  .card-hover-smooth,
+  .btn-smooth,
+  .tab-transition,
+  .backdrop-blur-smooth {
     transition: none;
+  }
+
+  .noc-motion-card:hover,
+  .noc-motion-card:active,
+  button:not(:disabled):active,
+  a[href]:active,
+  [role="button"]:active,
+  [role="tab"]:active,
+  .card-hover-smooth:hover,
+  .btn-smooth:active {
+    transform: none;
+    translate: 0 0;
+    scale: 1;
   }
 }
 

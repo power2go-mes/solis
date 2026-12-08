@@ -80,12 +80,12 @@ function cellLabel(location?: string | null) {
 const CustomTooltip = ({ active, payload, label, cell, unit }: any) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="max-w-[min(16rem,75vw)] break-words bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs shadow-xl">
-      <p className="text-gray-300 font-medium mb-1">{label}</p>
+    <div className="max-w-[min(16rem,75vw)] break-words bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs shadow-xl">
+      <p className="text-slate-700 font-medium mb-1">{label}</p>
       {payload.map((p: any, i: number) => (
         <p key={i} style={{ color: p.color }} className="mb-0.5">
           {p.name}: <span className="font-bold">{p.value != null ? `${p.value.toFixed(unit === "kW" ? 2 : 1)} ${unit}` : "—"}</span>
-          {cell && <span className="ml-2 text-gray-300">{cellLabel(p.payload?.[`location_${p.dataKey}`])}</span>}
+          {cell && <span className="ml-2 text-slate-600">{cellLabel(p.payload?.[`location_${p.dataKey}`])}</span>}
         </p>
       ))}
     </div>
@@ -261,18 +261,18 @@ export default function BmsTempHistoryChart({
 
 
   return (
-    <div className="w-full min-w-0 bg-gray-900 rounded-xl border border-gray-700 p-3 sm:p-4 space-y-4">
+    <div className="w-full min-w-0 bg-white rounded-xl border border-slate-200 p-3 sm:p-4 space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <HistoryIcon className="shrink-0 text-orange-400" size={18} />
-          <h3 className="text-white font-semibold text-sm">{title}</h3>
-          {plantName && <span className="text-gray-400 text-xs">— {plantName}</span>}
+          <h3 className="text-slate-800 font-semibold text-sm">{title}</h3>
+          {plantName && <span className="text-slate-500 text-xs">— {plantName}</span>}
         </div>
         <button
           onClick={() => fetchData(false, true)}
           disabled={loading}
-          className="flex items-center gap-1 text-xs text-gray-400 hover:text-white px-2 py-1 rounded-md bg-gray-800 hover:bg-gray-700 transition"
+          className="flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900 px-2 py-1 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 transition"
         >
           <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
           Refresh
@@ -283,18 +283,18 @@ export default function BmsTempHistoryChart({
       {!hideFilters && (
       <div className="flex flex-wrap gap-2 items-center">
         <div className="flex items-center gap-1">
-          <label className="text-xs text-gray-400">From</label>
+          <label className="text-xs text-slate-600">From</label>
           <input
             type="date"
             aria-label="From date"
             value={dateFrom}
             max={dateTo}
             onChange={(e) => setDateFrom(e.target.value)}
-            className="bg-gray-800 text-white text-xs rounded px-2 py-1 border border-gray-600 focus:outline-none focus:border-blue-500"
+            className="bg-white text-slate-700 text-xs rounded px-2 py-1 border border-slate-300 focus:outline-none focus:border-blue-500"
           />
         </div>
         <div className="flex items-center gap-1">
-          <label className="text-xs text-gray-400">To</label>
+          <label className="text-xs text-slate-600">To</label>
           <input
             type="date"
             aria-label="To date"
@@ -302,14 +302,14 @@ export default function BmsTempHistoryChart({
             min={dateFrom}
             max={today}
             onChange={(e) => setDateTo(e.target.value)}
-            className="bg-gray-800 text-white text-xs rounded px-2 py-1 border border-gray-600 focus:outline-none focus:border-blue-500"
+            className="bg-white text-slate-700 text-xs rounded px-2 py-1 border border-slate-300 focus:outline-none focus:border-blue-500"
           />
         </div>
         <select
           aria-label="Reading interval"
           value={granularity}
           onChange={(e) => setGranularity(e.target.value as any)}
-          className="bg-gray-800 text-white text-xs rounded px-2 py-1 border border-gray-600 focus:outline-none focus:border-blue-500"
+          className="bg-white text-slate-700 text-xs rounded px-2 py-1 border border-slate-300 focus:outline-none focus:border-blue-500"
         >
           <option value="5min">5-minute</option>
           <option value="hourly">Hourly</option>
@@ -320,7 +320,7 @@ export default function BmsTempHistoryChart({
           disabled={cell ? !!batterySn : !!inverterSn}
           value={cell ? pack : selectedInverter}
           onChange={e => cell ? setSelectedBattery(e.target.value) : setSelectedInverter(e.target.value)}
-          className="min-w-0 max-w-full bg-gray-800 text-white text-xs rounded px-2 py-1 border border-gray-600"
+          className="min-w-0 max-w-full bg-white text-slate-700 text-xs rounded px-2 py-1 border border-slate-300"
         >
           <option value="all">{cell ? "All Batteries" : "All Inverters"}</option>
           {cell ? batteries.map(b => <option key={b.sn} value={b.sn}>{batteryLabel(b.sn)}</option>)
@@ -336,7 +336,7 @@ export default function BmsTempHistoryChart({
             <button
               key={s.key}
               onClick={s.toggle}
-              className={`flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition ${s.state ? "border-current opacity-100" : "border-gray-600 opacity-40"
+              className={`flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition ${s.state ? "border-current opacity-100" : "border-slate-300 opacity-50"
                 }`}
               style={{ color: s.color, borderColor: s.state ? s.color : undefined }}
             >
@@ -348,16 +348,16 @@ export default function BmsTempHistoryChart({
       </div>
       )}
 
-      {!loading && !error && hasData && <p className="text-xs text-gray-400">
+      {!loading && !error && hasData && <p className="text-xs text-slate-500">
         {readingCount} {readingCount === 1 ? "reading" : "readings"}
       </p>}
       {load && !loading && !error && chartData.length === 1 && (
-        <p className="text-xs text-amber-300">
+        <p className="text-xs text-amber-700">
           Only one Total Load interval is available for these dates.
         </p>
       )}
       {!loading && unavailableInverters.length > 0 && (
-        <p className="text-xs text-amber-300">
+        <p className="text-xs text-amber-700">
           SolisCloud had no bypass load readings for part of this selection for{" "}
           {unavailableInverters.map(sn => availableInverters?.find(i => i.sn === sn)?.label || sn).join(", ")}.
         </p>
@@ -366,17 +366,17 @@ export default function BmsTempHistoryChart({
       {/* Chart */}
       <div className="relative h-64 w-full min-w-0 sm:h-72 lg:h-80">
         {loading && (
-          <div className="absolute inset-0 flex items-center justify-center bg-gray-900/70 rounded-lg z-10">
-            <RefreshCw className="animate-spin text-blue-400" size={24} />
+          <div className="absolute inset-0 flex items-center justify-center bg-white/70 rounded-lg z-10">
+            <RefreshCw className="animate-spin text-blue-600" size={24} />
           </div>
         )}
         {error && !loading && (
-          <div className="flex items-center justify-center h-full text-red-400 text-sm gap-2">
+          <div className="flex items-center justify-center h-full text-red-600 text-sm gap-2">
             <AlertTriangle size={16} /> {error}
           </div>
         )}
         {!error && !loading && !hasData && (
-          <div className="flex flex-col items-center justify-center h-full text-center text-gray-500 text-sm gap-2">
+          <div className="flex flex-col items-center justify-center h-full text-center text-slate-500 text-sm gap-2">
             <HistoryIcon size={28} />
             <span>{load && !hasScope ? "Plant telemetry is unavailable for this selection." : "No readings for this selection."}</span>
 
@@ -385,24 +385,24 @@ export default function BmsTempHistoryChart({
         {!error && hasData && (
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <LineChart data={chartData} margin={{ top: 5, right: 16, left: 0, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
               <XAxis
                 dataKey="label"
-                tick={{ fill: "#9ca3af", fontSize: 10 }}
+                tick={{ fill: "#64748b", fontSize: 10 }}
                 interval="preserveStartEnd"
                 minTickGap={20}
                 tickLine={false}
               />
               <YAxis
                 width={52}
-                tick={{ fill: "#9ca3af", fontSize: 10 }}
+                tick={{ fill: "#64748b", fontSize: 10 }}
                 tickFormatter={(v) => power ? String(v) : `${v}°`}
                 domain={["auto", "auto"]}
-                label={{ value: unit, position: "insideLeft", offset: 0, fill: "#9ca3af", fontSize: 10 }}
+                label={{ value: unit, position: "insideLeft", offset: 0, fill: "#64748b", fontSize: 10 }}
               />
               <Tooltip content={<CustomTooltip cell={cell} unit={unit} />} />
               <Legend
-                formatter={(value) => <span style={{ color: "#d1d5db", fontSize: 11 }}>{value}</span>}
+                formatter={(value) => <span style={{ color: "#475569", fontSize: 11 }}>{value}</span>}
               />
               {phaseLoad ? (
                 <>
@@ -500,14 +500,14 @@ export default function BmsTempHistoryChart({
                   );
                 })
               )}
-              {chartData.length > 50 && <Brush dataKey="label" height={18} stroke="#4b5563" fill="#1f2937" travellerWidth={6} />}
+              {chartData.length > 50 && <Brush dataKey="label" height={18} stroke="#cbd5e1" fill="#f1f5f9" travellerWidth={6} />}
             </LineChart>
           </ResponsiveContainer>
         )}
       </div>
 
       {/* Footer note */}
-      <p className="text-[10px] text-gray-600 text-right">
+      <p className="text-[10px] text-slate-500 text-right">
         {phaseLoad ? "Apparent power (kVA) from voltage × current. The dashed line shows the sum of the three displayed phases."
           : load ? "Dashed values are estimates from inverter readings or archived plant curves."
           : inverterLoad ? "SolisCloud bypass load in kW. Five-minute intervals appear five minutes after they close. Inverters can report at different times."

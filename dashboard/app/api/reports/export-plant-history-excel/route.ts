@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Pool } from "pg";
 import * as XLSX from "xlsx";
+import { normalizeReportNumber } from "@/lib/reportNumberFormat";
 
 const pool = new Pool({
   connectionString:
@@ -51,12 +52,12 @@ export async function GET(request: NextRequest) {
 
     const rows = res.rows.map((r) => ({
       Date: r.date,
-      "PV Generation (kWh)": Number(r.pv_kwh),
-      "Grid Import (kWh)": Number(r.import_kwh),
-      "Grid Export (kWh)": Number(r.export_kwh),
-      "Consumption (kWh)": Number(r.load_kwh),
-      "Battery Charge (kWh)": Number(r.charge_kwh),
-      "Battery Discharge (kWh)": Number(r.discharge_kwh),
+      "PV Generation (kWh)": normalizeReportNumber(Number(r.pv_kwh)),
+      "Grid Import (kWh)": normalizeReportNumber(Number(r.import_kwh)),
+      "Grid Export (kWh)": normalizeReportNumber(Number(r.export_kwh)),
+      "Consumption (kWh)": normalizeReportNumber(Number(r.load_kwh)),
+      "Battery Charge (kWh)": normalizeReportNumber(Number(r.charge_kwh)),
+      "Battery Discharge (kWh)": normalizeReportNumber(Number(r.discharge_kwh)),
     }));
 
     const wb = XLSX.utils.book_new();

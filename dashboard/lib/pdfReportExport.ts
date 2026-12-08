@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { formatReportNumber } from "./reportNumberFormat";
 
 // -------------------------------------------------------------
 // 1. PLANT REPORT TYPES & EXPORT
@@ -67,34 +68,20 @@ export function exportPlantReportToPdf({
   doc.setFont("helvetica", "normal");
   doc.text(reportDate, 98, 30);
 
-  doc.setFont("helvetica", "bold");
-  doc.text("Station Scope:", 135, 30);
-  doc.setFont("helvetica", "normal");
-  doc.text(selectedStationName, 160, 30);
-
-  doc.setFont("helvetica", "bold");
-  doc.text("Generated At:", 220, 30);
-  doc.setFont("helvetica", "normal");
-  const genTime = new Intl.DateTimeFormat("en-PK", {
-    timeZone: "Asia/Karachi",
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date());
-  doc.text(genTime, 245, 30);
-
   // Table Data (No duplicate green KPI box, no redundant total summary row)
-  // Rule: kWh values have no decimals (Math.round), MWh values have required 2 decimal places
+  // Keep units in the column headings and values compact.
+  const yieldUnit = period === "Month" || period === "Year" ? "MWh" : "kWh";
   const tableData = rows.map((r) => [
     r.name,
-    `${r.capacityKwp} kWp`,
-    period === "Month" || period === "Year"
-      ? `${(r.yieldKwh / 1000).toFixed(2)} MWh`
-      : `${Math.round(r.yieldKwh)} kWh`,
-    `${Math.round(r.chargeKwh)} kWh`,
-    `${Math.round(r.dischargeKwh)} kWh`,
-    `${Math.round(r.consumptionKwh)} kWh`,
-    `${Math.round(r.gridSoldKwh)} kWh`,
-    `${Math.round(r.gridPurchasedKwh)} kWh`,
+    formatReportNumber(r.capacityKwp),
+    formatReportNumber(
+      yieldUnit === "MWh" ? r.yieldKwh / 1000 : r.yieldKwh
+    ),
+    formatReportNumber(r.chargeKwh),
+    formatReportNumber(r.dischargeKwh),
+    formatReportNumber(r.consumptionKwh),
+    formatReportNumber(r.gridSoldKwh),
+    formatReportNumber(r.gridPurchasedKwh),
   ]);
 
   autoTable(doc, {
@@ -102,13 +89,13 @@ export function exportPlantReportToPdf({
     head: [
       [
         "Plant Name",
-        "Capacity",
-        `${period} Yield`,
-        "Charge",
-        "Discharge",
-        "Consumption",
-        "Grid Export",
-        "Grid Import",
+        "Capacity (kWp)",
+        `${period} Yield (${yieldUnit})`,
+        "Charge (kWh)",
+        "Discharge (kWh)",
+        "Consumption (kWh)",
+        "Grid Export (kWh)",
+        "Grid Import (kWh)",
       ],
     ],
     body: tableData,
@@ -131,12 +118,12 @@ export function exportPlantReportToPdf({
     columnStyles: {
       0: { cellWidth: 55, halign: "left", fontStyle: "bold" },
       1: { cellWidth: 28, halign: "center" },
-      2: { cellWidth: 32, halign: "right", fontStyle: "bold" },
-      3: { cellWidth: 30, halign: "right" },
-      4: { cellWidth: 30, halign: "right" },
-      5: { cellWidth: 32, halign: "right" },
-      6: { cellWidth: 31, halign: "right" },
-      7: { cellWidth: 31, halign: "right" },
+      2: { cellWidth: 32, halign: "center", fontStyle: "bold" },
+      3: { cellWidth: 30, halign: "center" },
+      4: { cellWidth: 30, halign: "center" },
+      5: { cellWidth: 32, halign: "center" },
+      6: { cellWidth: 31, halign: "center" },
+      7: { cellWidth: 31, halign: "center" },
     },
     margin: { left: 14, right: 14 },
     didDrawPage: (data) => {
@@ -271,8 +258,8 @@ export function exportInverterReportToPdf({
     r.model,
     `${r.ratedPowerKw} kW`,
     period === "Month" || period === "Year"
-      ? `${(r.yieldKwh / 1000).toFixed(2)} MWh`
-      : `${Math.round(r.yieldKwh)} kWh`,
+      ? `${formatReportNumber(r.yieldKwh / 1000)} MWh`
+      : `${formatReportNumber(r.yieldKwh)} kWh`,
     r.pv1Voltage == null ? "—" : `${r.pv1Voltage} V`,
     r.pv2Voltage == null ? "—" : `${r.pv2Voltage} V`,
     r.temperatureC == null ? "—" : `${r.temperatureC}°C`,

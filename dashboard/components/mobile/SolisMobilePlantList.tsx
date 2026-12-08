@@ -210,7 +210,9 @@ export default function SolisMobilePlantList({
                 : "bg-white border border-gray-200 text-slate-700"
             }`}
           >
-            <span className="text-base font-bold font-mono">{totalCount}</span>
+            <span className="text-base font-bold font-mono">
+              {loading && !plants.length ? <span className="p2g-skeleton inline-block h-5 w-6 rounded" aria-hidden="true" /> : totalCount}
+            </span>
             <span className="text-[11px] font-medium mt-0.5">All</span>
           </button>
 
@@ -223,7 +225,9 @@ export default function SolisMobilePlantList({
                 : "bg-white border border-gray-200 text-slate-700"
             }`}
           >
-            <span className="text-base font-bold font-mono">{onlineCount}</span>
+            <span className="text-base font-bold font-mono">
+              {loading && !plants.length ? <span className="p2g-skeleton inline-block h-5 w-6 rounded" aria-hidden="true" /> : onlineCount}
+            </span>
             <span className="text-[11px] font-medium mt-0.5">Online</span>
           </button>
 
@@ -236,7 +240,9 @@ export default function SolisMobilePlantList({
                 : "bg-white border border-gray-200 text-slate-700"
             }`}
           >
-            <span className="text-base font-bold font-mono">{alarmCount}</span>
+            <span className="text-base font-bold font-mono">
+              {loading && !plants.length ? <span className="p2g-skeleton inline-block h-5 w-6 rounded" aria-hidden="true" /> : alarmCount}
+            </span>
             <span className="text-[11px] font-medium mt-0.5">Alarm</span>
           </button>
 
@@ -249,7 +255,9 @@ export default function SolisMobilePlantList({
                 : "bg-white border border-gray-200 text-slate-700"
             }`}
           >
-            <span className="text-base font-bold font-mono">{offlineCount}</span>
+            <span className="text-base font-bold font-mono">
+              {loading && !plants.length ? <span className="p2g-skeleton inline-block h-5 w-6 rounded" aria-hidden="true" /> : offlineCount}
+            </span>
             <span className="text-[11px] font-medium mt-0.5">Offline</span>
           </button>
         </div>
@@ -323,13 +331,44 @@ export default function SolisMobilePlantList({
         {/* 4. PLANT CARDS FEED (VERTICAL FEED)                      */}
         {/* ======================================================== */}
         <div className="noc-motion-list space-y-3">
-          {sortedPlants.length === 0 && (
+          {loading && sortedPlants.length === 0 ? (
+            <>
+              <span className="sr-only" role="status">Loading plant data</span>
+              {Array.from({ length: 3 }, (_, index) => (
+                <div
+                  key={`plant-skeleton-${index}`}
+                  className="noc-motion-card rounded-2xl border border-gray-100 bg-white p-3.5 shadow-2xs"
+                  aria-hidden="true"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="p2g-skeleton h-5 w-14 rounded-md" />
+                    <span className="p2g-skeleton h-4 w-36 rounded-md" />
+                  </div>
+                  <span className="p2g-skeleton mt-3 h-3 w-44 rounded-md" />
+                  <div className="mt-4 flex items-center justify-between gap-3 border-b border-gray-50 pb-3">
+                    <div className="grid flex-1 grid-cols-3 gap-2">
+                      {Array.from({ length: 3 }, (_, metricIndex) => (
+                        <span
+                          key={`plant-skeleton-metric-${index}-${metricIndex}`}
+                          className="p2g-skeleton h-8 rounded-md"
+                        />
+                      ))}
+                    </div>
+                    <span className="p2g-skeleton h-14 w-20 shrink-0 rounded-xl" />
+                  </div>
+                  <div className="mt-3 flex items-center justify-between">
+                    <span className="p2g-skeleton h-3 w-28 rounded-md" />
+                    <span className="p2g-skeleton h-3 w-10 rounded-md" />
+                  </div>
+                </div>
+              ))}
+            </>
+          ) : sortedPlants.length === 0 ? (
             <div role="status" className="rounded-2xl border border-gray-100 bg-white p-6 text-center text-sm text-slate-600">
-              {loading ? "Loading plants…" : loadFailed ? "Plant data is temporarily unavailable." : "No plants match the selected filters."}
+              {loadFailed ? "Plant data is temporarily unavailable." : "No plants match the selected filters."}
               {loadFailed && <button type="button" onClick={retry} className="mx-auto mt-3 block rounded-lg border px-4 py-2 font-semibold">Try again</button>}
             </div>
-          )}
-          {sortedPlants.map((plant) => {
+          ) : sortedPlants.map((plant) => {
             const isOnline = plant.status === "Online";
 
             return (

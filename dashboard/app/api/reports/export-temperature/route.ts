@@ -5,6 +5,7 @@ import https from "https";
 import crypto from "crypto";
 import { jsPDF } from "jspdf";
 import autoTableImport from "jspdf-autotable";
+import { formatReportNumber } from "@/lib/reportNumberFormat";
 
 const autoTable = typeof (autoTableImport as any).default === "function" ? (autoTableImport as any).default : autoTableImport;
 
@@ -305,9 +306,9 @@ export async function GET(req: NextRequest) {
     const BLACK = [20, 20, 20];
 
     const tableRows = records.map((d: any) => {
-      const min = d.minTempC !== null && d.minTempC !== undefined ? `${d.minTempC.toFixed(1)}°C` : "--";
-      const max = d.maxTempC !== null && d.maxTempC !== undefined ? `${d.maxTempC.toFixed(1)}°C` : "--";
-      const avg = d.avgTempC !== null && d.avgTempC !== undefined ? `${d.avgTempC.toFixed(1)}°C` : "--";
+      const min = d.minTempC !== null && d.minTempC !== undefined ? `${formatReportNumber(d.minTempC)}°C` : "--";
+      const max = d.maxTempC !== null && d.maxTempC !== undefined ? `${formatReportNumber(d.maxTempC)}°C` : "--";
+      const avg = d.avgTempC !== null && d.avgTempC !== undefined ? `${formatReportNumber(d.avgTempC)}°C` : "--";
       const peakTime = d.peakTime && d.peakTime !== "--" ? d.peakTime : (d.points === 0 ? "Offline / No Log" : "--");
       return [d.date, min, max, avg, peakTime];
     });
@@ -539,12 +540,12 @@ export async function GET(req: NextRequest) {
     // Dynamic stats
     const allMax = activeData.length ? Math.max(...activeData.map((d: any) => d.maxTempC)) : 0;
     const allMin = activeData.length ? Math.min(...activeData.map((d: any) => d.minTempC)) : 0;
-    const avgOverall = activeData.length ? (activeData.reduce((acc: number, d: any) => acc + d.avgTempC, 0) / activeData.length).toFixed(1) : "0";
+    const avgOverall = activeData.length ? formatReportNumber(activeData.reduce((acc: number, d: any) => acc + d.avgTempC, 0) / activeData.length) : "0";
     const peakRec = activeData.find((d: any) => d.maxTempC === allMax);
 
-    doc.text(`• Lifetime Inverter Peak Temperature: ${allMax}°C recorded on ${peakRec?.date || "--"} at ${peakRec?.peakTime || "--"}.`, margin + 4, boxY + 10.5);
-    doc.text(`• Coolest Night Temperature: ${allMin}°C logged during ambient cooldown periods.`, margin + 4, boxY + 15);
-    doc.text(`• System Thermal Health: Operating plateau averages ${avgOverall}°C, safely below the 65.0°C Solis inverter thermal throttling limit.`, margin + 4, boxY + 19.5);
+    doc.text(`• Lifetime Inverter Peak Temperature: ${formatReportNumber(allMax)}°C recorded on ${peakRec?.date || "--"} at ${peakRec?.peakTime || "--"}.`, margin + 4, boxY + 10.5);
+    doc.text(`• Coolest Night Temperature: ${formatReportNumber(allMin)}°C logged during ambient cooldown periods.`, margin + 4, boxY + 15);
+    doc.text(`• System Thermal Health: Operating plateau averages ${avgOverall}°C, safely below the 65°C Solis inverter thermal throttling limit.`, margin + 4, boxY + 19.5);
 
     const totalPages = (doc as any).getNumberOfPages ? (doc as any).getNumberOfPages() : doc.internal.pages.length - 1;
     for (let p = 1; p <= totalPages; p++) {

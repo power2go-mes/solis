@@ -360,7 +360,7 @@ export default function SolisPlantTable({
 
       {/* 3. Table Container (Exact Solis Layout & Operation Column) */}
       <div className="w-full overflow-x-auto">
-        <table className="w-full text-left border-collapse min-w-[1280px]">
+        <table className="w-full text-left border-collapse min-w-[1280px]" aria-busy={loading}>
           <thead>
             <tr className="bg-[#fcfdfd] border-t border-b border-gray-100 text-[11px] font-normal text-slate-500 select-none">
               <th className="py-3 px-3.5 whitespace-nowrap">Plant Status</th>
@@ -487,14 +487,24 @@ export default function SolisPlantTable({
           </thead>
           <tbody className="divide-y divide-gray-100 text-xs text-slate-700">
             {loading ? (
-              <tr>
-                <td colSpan={14} className="py-12 text-center text-slate-400">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <div className="w-6 h-6 border-2 border-[#10b981] border-t-transparent rounded-full animate-spin" />
-                    <span>Loading SolisCloud plant registry...</span>
-                  </div>
-                </td>
-              </tr>
+              <>
+                <tr className="sr-only">
+                  <td colSpan={14}>Loading SolisCloud plant registry</td>
+                </tr>
+                {Array.from({ length: 4 }, (_, rowIndex) => (
+                  <tr key={`plant-loading-row-${rowIndex}`} aria-hidden="true">
+                    {Array.from({ length: 14 }, (_, columnIndex) => (
+                      <td key={`plant-loading-cell-${rowIndex}-${columnIndex}`} className="py-3.5 px-3.5">
+                        <span
+                          className={`p2g-skeleton h-3.5 ${
+                            columnIndex === 1 ? "w-32" : columnIndex === 0 ? "w-16" : "w-12"
+                          }`}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </>
             ) : paginatedPlants.length === 0 ? (
               <tr>
                 <td colSpan={14} className="py-12 text-center text-slate-400">

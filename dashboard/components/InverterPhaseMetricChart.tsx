@@ -55,7 +55,7 @@ export default function InverterPhaseMetricChart({
   const isVoltage = type === "voltage";
   const unit = isVoltage ? "V" : "A";
   const title = isVoltage ? "Inverter AC Voltage (L1 / L2 / L3)" : "Inverter AC Current (L1 / L2 / L3)";
-  const iconColor = isVoltage ? "text-amber-400" : "text-sky-400";
+  const iconColor = isVoltage ? "text-amber-600" : "text-sky-600";
   const Icon = isVoltage ? Gauge : Activity;
 
   const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" });
@@ -153,18 +153,18 @@ export default function InverterPhaseMetricChart({
   const inverterLabel = inverterObj ? inverterObj.label : selectedInverter;
 
   return (
-    <div className="w-full min-w-0 bg-gray-900 rounded-xl border border-gray-700 p-3 sm:p-4 space-y-4">
+    <div className="w-full min-w-0 bg-white rounded-xl border border-slate-200 p-3 sm:p-4 space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <Icon className={`shrink-0 ${iconColor}`} size={18} />
-          <h3 className="text-white font-semibold text-sm">{title}</h3>
-          <span className="text-gray-400 text-xs">— {inverterLabel}</span>
+          <h3 className="text-slate-800 font-semibold text-sm">{title}</h3>
+          <span className="text-slate-500 text-xs">— {inverterLabel}</span>
         </div>
         <button
           onClick={() => fetchData(false, true)}
           disabled={loading}
-          className="flex items-center gap-1 text-xs text-gray-400 hover:text-white px-2 py-1 rounded-md bg-gray-800 hover:bg-gray-700 transition"
+          className="flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900 px-2 py-1 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 transition"
         >
           <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
           Refresh
@@ -177,12 +177,12 @@ export default function InverterPhaseMetricChart({
         <div className="flex flex-wrap gap-2 items-center">
           {/* Inverter Selector */}
           <div className="flex items-center gap-1">
-            <Cpu size={14} className="text-gray-400" />
+            <Cpu size={14} className="text-slate-500" />
             <select
               aria-label="Select Inverter"
               value={selectedInverter}
               onChange={(e) => setSelectedInverter(e.target.value)}
-              className="text-xs bg-gray-800 text-gray-200 border border-gray-700 rounded px-2 py-1 focus:outline-hidden focus:border-amber-500 font-medium"
+              className="text-xs bg-white text-slate-700 border border-slate-300 rounded px-2 py-1 focus:outline-hidden focus:border-amber-500 font-medium"
             >
               {availableInverters.map(inv => (
                 <option key={inv.sn} value={inv.sn}>
@@ -194,18 +194,18 @@ export default function InverterPhaseMetricChart({
 
           {/* Date range */}
           <div className="flex items-center gap-1">
-            <label className="text-xs text-gray-400">From</label>
+            <label className="text-xs text-slate-600">From</label>
             <input
               type="date"
               aria-label="From date"
               value={dateFrom}
               max={dateTo}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="text-xs bg-gray-800 text-gray-200 border border-gray-700 rounded px-2 py-1 focus:outline-hidden"
+              className="text-xs bg-white text-slate-700 border border-slate-300 rounded px-2 py-1 focus:outline-hidden"
             />
           </div>
           <div className="flex items-center gap-1">
-            <label className="text-xs text-gray-400">To</label>
+            <label className="text-xs text-slate-600">To</label>
             <input
               type="date"
               aria-label="To date"
@@ -213,7 +213,7 @@ export default function InverterPhaseMetricChart({
               min={dateFrom}
               max={today}
               onChange={(e) => setDateTo(e.target.value)}
-              className="text-xs bg-gray-800 text-gray-200 border border-gray-700 rounded px-2 py-1 focus:outline-hidden"
+              className="text-xs bg-white text-slate-700 border border-slate-300 rounded px-2 py-1 focus:outline-hidden"
             />
           </div>
 
@@ -222,7 +222,7 @@ export default function InverterPhaseMetricChart({
             aria-label="Granularity"
             value={granularity}
             onChange={(e) => setGranularity(e.target.value as any)}
-            className="text-xs bg-gray-800 text-gray-200 border border-gray-700 rounded px-2 py-1 focus:outline-hidden"
+            className="text-xs bg-white text-slate-700 border border-slate-300 rounded px-2 py-1 focus:outline-hidden"
           >
             <option value="5min">5 min</option>
             <option value="hourly">Hourly</option>
@@ -238,8 +238,8 @@ export default function InverterPhaseMetricChart({
             onClick={() => togglePhase("l1")}
             className={`text-xs px-2.5 py-1 rounded-md border transition flex items-center gap-1.5 ${
               activePhases.l1
-                ? "bg-gray-800 text-red-400 font-medium border-red-900/60 shadow-2xs"
-                : "bg-gray-900 text-gray-500 border-gray-800 hover:text-gray-300"
+                ? "bg-red-50 text-red-700 font-medium border-red-200 shadow-2xs"
+                : "bg-white text-slate-500 border-slate-200 hover:text-slate-700"
             }`}
           >
             <span className="w-2 h-2 rounded-full bg-[#ef4444] inline-block" />
@@ -250,8 +250,8 @@ export default function InverterPhaseMetricChart({
             onClick={() => togglePhase("l2")}
             className={`text-xs px-2.5 py-1 rounded-md border transition flex items-center gap-1.5 ${
               activePhases.l2
-                ? "bg-gray-800 text-yellow-400 font-medium border-yellow-900/60 shadow-2xs"
-                : "bg-gray-900 text-gray-500 border-gray-800 hover:text-gray-300"
+                ? "bg-amber-50 text-amber-700 font-medium border-amber-200 shadow-2xs"
+                : "bg-white text-slate-500 border-slate-200 hover:text-slate-700"
             }`}
           >
             <span className="w-2 h-2 rounded-full bg-[#eab308] inline-block" />
@@ -262,8 +262,8 @@ export default function InverterPhaseMetricChart({
             onClick={() => togglePhase("l3")}
             className={`text-xs px-2.5 py-1 rounded-md border transition flex items-center gap-1.5 ${
               activePhases.l3
-                ? "bg-gray-800 text-blue-400 font-medium border-blue-900/60 shadow-2xs"
-                : "bg-gray-900 text-gray-500 border-gray-800 hover:text-gray-300"
+                ? "bg-blue-50 text-blue-700 font-medium border-blue-200 shadow-2xs"
+                : "bg-white text-slate-500 border-slate-200 hover:text-slate-700"
             }`}
           >
             <span className="w-2 h-2 rounded-full bg-[#3b82f6] inline-block" />
@@ -275,31 +275,31 @@ export default function InverterPhaseMetricChart({
       {/* Main Chart Area */}
       <div className="h-72 w-full min-w-0">
         {loading && !chartData.length ? (
-          <div className="h-full flex items-center justify-center text-gray-500 text-xs">
+          <div className="h-full flex items-center justify-center text-slate-500 text-xs">
             Loading AC {type} telemetry...
           </div>
         ) : error ? (
-          <div className="h-full flex items-center justify-center text-rose-400 text-xs">
+          <div className="h-full flex items-center justify-center text-rose-600 text-xs">
             {error}
           </div>
         ) : !chartData.some(row => (activePhases.l1 && row.l1 != null) ||
           (activePhases.l2 && row.l2 != null) || (activePhases.l3 && row.l3 != null)) ? (
-          <div className="flex h-full items-center justify-center px-3 text-center text-xs text-gray-400">
+          <div className="flex h-full items-center justify-center px-3 text-center text-xs text-slate-500">
             {requestScope ? "No readings for the selected phases and dates." : "No inverter is available for this selection."}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <LineChart data={chartData} margin={{ top: 10, right: 25, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.5} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
               <XAxis
                 dataKey="label"
-                stroke="#9ca3af"
+                stroke="#64748b"
                 fontSize={11}
                 tickLine={false}
                 interval="preserveStartEnd"
               />
               <YAxis
-                stroke={isVoltage ? "#f59e0b" : "#38bdf8"}
+                stroke={isVoltage ? "#b45309" : "#0284c7"}
                 fontSize={11}
                 tickLine={false}
                 domain={isVoltage ? ['auto', 'auto'] : [0, 'auto']}
@@ -310,14 +310,14 @@ export default function InverterPhaseMetricChart({
                 content={({ active, payload, label }: any) => {
                   if (!active || !payload?.length) return null;
                   return (
-                    <div className="bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-xs shadow-xl min-w-44">
-                      <p className="text-gray-300 font-medium mb-1.5 border-b border-gray-800 pb-1">{label}</p>
+                    <div className="bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs shadow-xl min-w-44">
+                      <p className="text-slate-700 font-medium mb-1.5 border-b border-slate-100 pb-1">{label}</p>
                       {payload.map((p: any) => (
                         <div key={p.dataKey} className="flex items-center justify-between gap-4 py-0.5">
                           <span style={{ color: p.color }} className="font-medium">
                             {p.name}:
                           </span>
-                          <span className="font-bold text-gray-100">
+                          <span className="font-bold text-slate-900">
                             {p.value != null ? `${Number(p.value).toFixed(isVoltage ? 1 : 2)} ${unit}` : "—"}
                           </span>
                         </div>
@@ -328,7 +328,7 @@ export default function InverterPhaseMetricChart({
               />
               <Legend
                 wrapperStyle={{ fontSize: 11, paddingTop: 6 }}
-                formatter={(val: string) => <span className="text-gray-300">{val}</span>}
+                formatter={(val: string) => <span className="text-slate-700">{val}</span>}
               />
 
               {activePhases.l1 && (
@@ -366,14 +366,14 @@ export default function InverterPhaseMetricChart({
               )}
 
               {chartData.length > 50 && (
-                <Brush dataKey="label" height={18} stroke="#4b5563" fill="#1f2937" travellerWidth={6} />
+                <Brush dataKey="label" height={18} stroke="#cbd5e1" fill="#f1f5f9" travellerWidth={6} />
               )}
             </LineChart>
           </ResponsiveContainer>
         )}
       </div>
 
-      <p className="text-[10px] text-gray-500 text-right">
+      <p className="text-[10px] text-slate-500 text-right">
         Exact SolisCloud AC {isVoltage ? "Voltage in Volts (V)" : "Current in Amperes (A)"} per phase for {inverterLabel}.
       </p>
     </div>

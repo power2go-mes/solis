@@ -130,20 +130,20 @@ export default function InverterAcComparisonChart({
   }, [rawData, inverter1.sn, granularity]);
 
   return (
-    <div className="w-full min-w-0 bg-gray-900 rounded-xl border border-gray-700 p-3 sm:p-4 space-y-4">
+    <div className="w-full min-w-0 bg-white rounded-xl border border-slate-200 p-3 sm:p-4 space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <Scale className="shrink-0 text-cyan-400" size={18} />
-          <h3 className="text-white font-semibold text-sm">
+          <h3 className="text-slate-800 font-semibold text-sm">
             Inverter Dual Comparison (INV1 vs INV2 — All 6 Parameters)
           </h3>
-          <span className="text-gray-400 text-xs">— {plantName}</span>
+          <span className="text-slate-500 text-xs">— {plantName}</span>
         </div>
         <button
           onClick={() => fetchData(false, true)}
           disabled={loading}
-          className="flex items-center gap-1 text-xs text-gray-400 hover:text-white px-2 py-1 rounded-md bg-gray-800 hover:bg-gray-700 transition"
+          className="flex items-center gap-1 text-xs text-slate-600 hover:text-slate-900 px-2 py-1 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 transition"
         >
           <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
           Refresh
@@ -154,11 +154,11 @@ export default function InverterAcComparisonChart({
       <div className="flex flex-wrap gap-2 items-center justify-between">
         <div className="flex flex-wrap gap-2 items-center">
           {/* Comparison Mode Selector */}
-          <div className="flex items-center bg-gray-800 rounded-lg p-0.5 border border-gray-700">
+          <div className="flex items-center bg-slate-50 rounded-lg p-0.5 border border-slate-200">
             <button
               onClick={() => setParamMode("current")}
               className={`px-2.5 py-1 text-xs rounded-md transition ${
-                paramMode === "current" ? "bg-cyan-600 text-white font-semibold" : "text-gray-400 hover:text-white"
+                paramMode === "current" ? "bg-cyan-600 text-white font-semibold" : "text-slate-600 hover:text-slate-900"
               }`}
             >
               Current (A)
@@ -166,7 +166,7 @@ export default function InverterAcComparisonChart({
             <button
               onClick={() => setParamMode("voltage")}
               className={`px-2.5 py-1 text-xs rounded-md transition ${
-                paramMode === "voltage" ? "bg-cyan-600 text-white font-semibold" : "text-gray-400 hover:text-white"
+                paramMode === "voltage" ? "bg-cyan-600 text-white font-semibold" : "text-slate-600 hover:text-slate-900"
               }`}
             >
               Voltage (V)
@@ -174,7 +174,7 @@ export default function InverterAcComparisonChart({
             <button
               onClick={() => setParamMode("power")}
               className={`px-2.5 py-1 text-xs rounded-md transition ${
-                paramMode === "power" ? "bg-cyan-600 text-white font-semibold" : "text-gray-400 hover:text-white"
+                paramMode === "power" ? "bg-cyan-600 text-white font-semibold" : "text-slate-600 hover:text-slate-900"
               }`}
             >
               Phase apparent power (kVA)
@@ -182,7 +182,7 @@ export default function InverterAcComparisonChart({
             <button
               onClick={() => setParamMode("all")}
               className={`px-2.5 py-1 text-xs rounded-md transition ${
-                paramMode === "all" ? "bg-cyan-600 text-white font-semibold" : "text-gray-400 hover:text-white"
+                paramMode === "all" ? "bg-cyan-600 text-white font-semibold" : "text-slate-600 hover:text-slate-900"
               }`}
             >
               All 6 (V & A)
@@ -193,18 +193,18 @@ export default function InverterAcComparisonChart({
           {!hideFilters && (
           <>
           <div className="flex items-center gap-1">
-            <label className="text-xs text-gray-400">From</label>
+            <label className="text-xs text-slate-600">From</label>
             <input
               type="date"
               aria-label="From date"
               value={dateFrom}
               max={dateTo}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="text-xs bg-gray-800 text-gray-200 border border-gray-700 rounded px-2 py-1 focus:outline-hidden focus:border-cyan-500"
+              className="text-xs bg-white text-slate-700 border border-slate-300 rounded px-2 py-1 focus:outline-hidden focus:border-cyan-500"
             />
           </div>
           <div className="flex items-center gap-1">
-            <label className="text-xs text-gray-400">To</label>
+            <label className="text-xs text-slate-600">To</label>
             <input
               type="date"
               aria-label="To date"
@@ -212,7 +212,7 @@ export default function InverterAcComparisonChart({
               min={dateFrom}
               max={today}
               onChange={(e) => setDateTo(e.target.value)}
-              className="text-xs bg-gray-800 text-gray-200 border border-gray-700 rounded px-2 py-1 focus:outline-hidden focus:border-cyan-500"
+              className="text-xs bg-white text-slate-700 border border-slate-300 rounded px-2 py-1 focus:outline-hidden focus:border-cyan-500"
             />
           </div>
 
@@ -221,7 +221,7 @@ export default function InverterAcComparisonChart({
             aria-label="Granularity"
             value={granularity}
             onChange={(e) => setGranularity(e.target.value as any)}
-            className="text-xs bg-gray-800 text-gray-200 border border-gray-700 rounded px-2 py-1 focus:outline-hidden focus:border-cyan-500"
+            className="text-xs bg-white text-slate-700 border border-slate-300 rounded px-2 py-1 focus:outline-hidden focus:border-cyan-500"
           >
             <option value="5min">5 min</option>
             <option value="hourly">Hourly</option>
@@ -232,12 +232,12 @@ export default function InverterAcComparisonChart({
         </div>
 
         {/* Legend indicator */}
-        <div className="flex items-center gap-3 text-xs text-gray-400">
+        <div className="flex items-center gap-3 text-xs text-slate-600">
           <span className="flex items-center gap-1">
-            <span className="w-3 h-0.5 bg-gray-100 inline-block" /> Solid: <b>INV1 (Master)</b>
+            <span className="w-3 h-0.5 bg-slate-700 inline-block" /> Solid: <b>INV1 (Master)</b>
           </span>
           <span className="flex items-center gap-1">
-            <span className="w-3 h-0.5 border-t-2 border-dashed border-gray-100 inline-block" /> Dashed: <b>INV2 (Slave)</b>
+            <span className="w-3 h-0.5 border-t-2 border-dashed border-slate-700 inline-block" /> Dashed: <b>INV2 (Slave)</b>
           </span>
         </div>
       </div>
@@ -245,24 +245,24 @@ export default function InverterAcComparisonChart({
       {/* Main Chart Area */}
       <div className="h-80 w-full min-w-0">
         {loading && !chartData.length ? (
-          <div className="h-full flex items-center justify-center text-gray-500 text-xs">
+          <div className="h-full flex items-center justify-center text-slate-500 text-xs">
             Loading Dual Inverter comparison...
           </div>
         ) : error ? (
-          <div className="h-full flex items-center justify-center text-rose-400 text-xs">
+          <div className="h-full flex items-center justify-center text-rose-600 text-xs">
             {error}
           </div>
         ) : !chartData.length ? (
-          <div className="h-full flex items-center justify-center text-gray-500 text-xs">
+          <div className="h-full flex items-center justify-center text-slate-500 text-xs">
             No telemetry data available for this range
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData} margin={{ top: 10, right: 25, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.5} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
               <XAxis
                 dataKey="label"
-                stroke="#9ca3af"
+                stroke="#64748b"
                 fontSize={11}
                 tickLine={false}
                 interval="preserveStartEnd"
@@ -271,7 +271,7 @@ export default function InverterAcComparisonChart({
               {/* Primary Y Axis */}
               <YAxis
                 yAxisId="primary"
-                stroke="#9ca3af"
+                stroke="#64748b"
                 fontSize={11}
                 tickLine={false}
                 domain={paramMode === "voltage" ? ['auto', 'auto'] : [0, 'auto']}
@@ -284,7 +284,7 @@ export default function InverterAcComparisonChart({
                 <YAxis
                   yAxisId="current"
                   orientation="right"
-                  stroke="#38bdf8"
+                  stroke="#0284c7"
                   fontSize={11}
                   tickLine={false}
                   domain={[0, 'auto']}
@@ -297,15 +297,15 @@ export default function InverterAcComparisonChart({
                 content={({ active, payload, label }: any) => {
                   if (!active || !payload?.length) return null;
                   return (
-                    <div className="bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-xs shadow-xl min-w-56">
-                      <p className="text-gray-300 font-medium mb-1.5 border-b border-gray-800 pb-1">{label}</p>
+                    <div className="bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs shadow-xl min-w-56">
+                      <p className="text-slate-700 font-medium mb-1.5 border-b border-slate-100 pb-1">{label}</p>
                       <div className="space-y-1">
                         {payload.map((p: any) => (
                           <div key={p.dataKey} className="flex items-center justify-between gap-4">
                             <span style={{ color: p.color }} className="font-medium">
                               {p.name}:
                             </span>
-                            <span className="font-bold text-gray-100">
+                            <span className="font-bold text-slate-900">
                               {p.value != null ? `${Number(p.value).toFixed(p.dataKey.includes("u") ? 1 : 2)}` : "—"}
                             </span>
                           </div>
@@ -317,7 +317,7 @@ export default function InverterAcComparisonChart({
               />
               <Legend
                 wrapperStyle={{ fontSize: 11, paddingTop: 6 }}
-                formatter={(val: string) => <span className="text-gray-300">{val}</span>}
+                formatter={(val: string) => <span className="text-slate-700">{val}</span>}
               />
 
               {/* CURRENT COMPARISON (A) */}
@@ -537,14 +537,14 @@ export default function InverterAcComparisonChart({
               )}
 
               {chartData.length > 50 && (
-                <Brush dataKey="label" height={18} stroke="#4b5563" fill="#1f2937" travellerWidth={6} />
+                <Brush dataKey="label" height={18} stroke="#cbd5e1" fill="#f1f5f9" travellerWidth={6} />
               )}
             </LineChart>
           </ResponsiveContainer>
         )}
       </div>
 
-      <p className="text-[10px] text-gray-500 text-right">
+      <p className="text-[10px] text-slate-500 text-right">
         Side-by-side comparison of Menu Karachi INV1 ({inverter1.sn}) vs INV2 ({inverter2.sn}) across all three phases (L1 / L2 / L3). Solid = Master (INV1), Dashed = Slave (INV2).
       </p>
     </div>

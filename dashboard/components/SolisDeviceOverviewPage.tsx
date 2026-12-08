@@ -1,5 +1,7 @@
 "use client";
 
+import SolisRecordedDeviceDetails from "./SolisRecordedDeviceDetails";
+
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { useBackgroundRefresh } from "@/lib/useBackgroundRefresh";
 import Image from "next/image";
@@ -14,9 +16,6 @@ import {
   HelpCircle,
   ExternalLink,
 } from "lucide-react";
-import SolisInverterDetailsView from "./SolisInverterDetailsView";
-import SolisBatteryDetailsView from "./SolisBatteryDetailsView";
-import SolisMeterDetailsView from "./SolisMeterDetailsView";
 
 export interface DeviceInverterItem {
   status: "Online" | "Offline" | "Warning" | "Alarm";
@@ -82,7 +81,10 @@ interface SolisDeviceOverviewPageProps {
   onSelectMeter?: (sn: string) => void;
   initialTab?: DeviceCategoryTab;
   initialSn?: string;
-  initialDetailMode?: "inverter" | "battery" | "meter" | null;
+  initialDetailMode?: "inverter" | "battery" | "meter" | "datalogger" | null;
+  onBackFromPlantDevice?: () => void;
+  sourcePlant?: { id: string; name: string };
+  plants?: readonly { id: string; name: string }[];
 }
 
 type DeviceCategoryTab =
@@ -536,11 +538,13 @@ export default function SolisDeviceOverviewPage({
   initialTab = "Inverter",
   initialSn = "",
   initialDetailMode = null,
+  onBackFromPlantDevice,
+  sourcePlant,
+  plants = [],
 }: SolisDeviceOverviewPageProps) {
   // Active detail view mode: null (shows table) | "inverter" | "battery" | "meter"
-  const [detailMode, setDetailMode] = useState<"inverter" | "battery" | "meter" | null>(initialDetailMode);
+  const [detailMode, setDetailMode] = useState<"inverter" | "battery" | "meter" | "datalogger" | null>(initialDetailMode);
   const [activeSn, setActiveSn] = useState<string>(initialSn);
-  const [activePlantName, setActivePlantName] = useState<string>("");
 
   // Subtab selection
   const [activeTab, setActiveTab] = useState<DeviceCategoryTab>(initialTab);
@@ -600,6 +604,11 @@ export default function SolisDeviceOverviewPage({
     } : battery;
   }), [deviceTelemetry.batteries]);
 
+  const formatReading = (value: number | null | undefined, unit: string) =>
+    value == null ? "—" : `${value} ${unit}`;
+  const formatRecordedTime = (value: string | null | undefined) =>
+    value ? new Date(value).toLocaleString("en-GB", { timeZone: "Asia/Karachi" }) : "—";
+
   const handleRefresh = async () => {
     setIsRefreshing(true);
     await loadDeviceTelemetry();
@@ -617,9 +626,9 @@ export default function SolisDeviceOverviewPage({
       } : inverter;
     }).filter((inv) => {
       // Status filter
-      if (statusFilter === "Online" && inv.status !== "Online") return false;
-      if (statusFilter === "Alarm" && inv.status !== "Alarm" && inv.status !== "Warning") return false;
-      if (statusFilter === "Offline" && inv.status !== "Offline") return false;
+
+
+
 
       // Search SN
       if (searchSn.trim()) {
@@ -638,7 +647,7 @@ export default function SolisDeviceOverviewPage({
       // Model filter
       if (modelFilter.trim()) {
         const m = modelFilter.toLowerCase().trim();
-        const matchModel = `${inv.ratedPowerKw}kW`.toLowerCase().includes(m);
+        const matchModel = `$—`.toLowerCase().includes(m);
         if (!matchModel) return false;
       }
 
@@ -657,40 +666,15 @@ export default function SolisDeviceOverviewPage({
 
   // Export CSV
   const handleExportCSV = () => {
-    let headers: string[] = [];
-    let rows: string[][] = [];
-
-    if (activeTab === "Inverter") {
-      headers = ["Status", "Name", "Inverter SN", "Rated Power (kW)", "Power (kW)", "Daily Yield (kWh)", "Total Yield (MWh)", "Plant", "Warranty Expiry", "Update Time"];
-      rows = filteredInverters.map(inv => [
-        inv.status,
-        inv.name,
-        inv.sn,
-        String(inv.ratedPowerKw),
-        String(inv.powerKw),
-        String(inv.dailyYieldKwh),
-        String(inv.totalYieldMwh),
-        inv.plantName,
-        inv.warrantyExpiry,
-        inv.updateTime,
-      ]);
-    } else if (activeTab === "Battery") {
-      headers = ["Status", "Battery SN", "Model", "Capacity (kWh)", "SOC (%)", "Power (kW)", "Voltage (V)", "Temp (C)", "Plant"];
-      rows = batteries.map(bat => [
-        bat.status,
-        bat.sn,
-        bat.model,
-        String(bat.capacityKwh),
-        String(bat.socPercent),
-        String(bat.powerKw),
-        String(bat.voltageV),
-        String(bat.temperatureC),
-        bat.plantName,
-      ]);
-    } else {
-      headers = ["Status", "Device SN", "Model", "Plant", "Update Time"];
-      rows = INITIAL_DATALOGGERS.map(d => [d.status, d.sn, d.model, d.plantName, d.updateTime]);
-    }
+    const headers = ["Device SN", "Plant", "Power (kW)", "SOC (%)", "Voltage (V)", "Temperature (°C)", "Recorded At"];
+    const directory = activeTab === "Inverter" ? filteredInverters : activeTab === "Battery" ? batteries
+      : activeTab === "Meter" ? INITIAL_METERS : INITIAL_DATALOGGERS;
+    const rows = directory.map(device => {
+      const inv = activeTab === "Inverter" ? deviceTelemetry.inverters.find(row => row.sn === device.sn) : undefined;
+      const bat = activeTab === "Battery" ? deviceTelemetry.batteries.find(row => row.sn === device.sn) : undefined;
+      return [device.sn, device.plantName, inv?.powerKw ?? bat?.powerKw, bat?.socPercent,
+        bat?.voltageV, bat?.temperatureC, inv?.recordedAt].map(value => String(value ?? ""));
+    });
 
     const csvContent =
       "data:text/csv;charset=utf-8," +
@@ -704,42 +688,29 @@ export default function SolisDeviceOverviewPage({
     document.body.removeChild(link);
   };
 
-  // If viewing Inverter Details
-  if (detailMode === "inverter") {
+  const backToDevices = onBackFromPlantDevice ?? (() => setDetailMode(null));
+  if (detailMode) {
+    const directory = detailMode === "battery" ? INITIAL_BATTERIES
+      : detailMode === "inverter" ? INITIAL_INVERTERS
+      : detailMode === "meter" ? INITIAL_METERS : INITIAL_DATALOGGERS;
+    const entry = directory.find(device => device.sn === activeSn);
+    const plant = sourcePlant ?? plants.find(item =>
+      item.name.trim().toLowerCase() === entry?.plantName.trim().toLowerCase());
+    if (plant && (detailMode === "battery" || detailMode === "inverter")) {
+      return <SolisRecordedDeviceDetails key={detailMode + ":" + plant.id + ":" + activeSn}
+        stationId={plant.id} plantId={plant.id} plantName={plant.name}
+        serial={activeSn} kind={detailMode}
+        image={detailMode === "battery" ? "/images/solis_battery_card.jpg" : "/images/solis_inverter_card.jpg"}
+        onBack={backToDevices} />;
+    }
     return (
-      <SolisInverterDetailsView
-        initialSn={activeSn || "1053050259280019"}
-        onBackToDevices={() => setDetailMode(null)}
-        onSelectPlantByName={onSelectPlantByName}
-        onSelectBattery={() => setDetailMode("battery")}
-        onSelectMeter={() => setDetailMode("meter")}
-      />
-    );
-  }
-
-  // If viewing Battery Details
-  if (detailMode === "battery") {
-    return (
-      <SolisBatteryDetailsView
-        batterySn={activeSn || "1053050255210107BAT01"}
-        plantName={activePlantName || "P2G 50KW"}
-        onBackToDevices={() => setDetailMode(null)}
-        onSelectPlantByName={onSelectPlantByName}
-      />
-    );
-  }
-
-  // If viewing Meter Details
-  if (detailMode === "meter") {
-    return (
-      <SolisMeterDetailsView
-        meterSn={activeSn || "1053050258180112MTR01"}
-        plantName={activePlantName || "Towfiq chinoy"}
-        plantId="3649E0"
-        dataloggerSn="7A12580709004122"
-        onBackToDevices={() => setDetailMode(null)}
-        onSelectPlantByName={onSelectPlantByName}
-      />
+      <section className="space-y-3 rounded-xl border bg-white p-5">
+        <button type="button" onClick={backToDevices} className="text-sm font-semibold">← Devices</button>
+        <h2 className="text-xl font-semibold capitalize">{detailMode} Details</h2>
+        <p className="break-all text-sm">Serial number: {activeSn || "Unavailable"}</p>
+        {plant && <p className="text-sm">{plant.name}</p>}
+        <p className="text-sm text-slate-600">{plant ? "No recorded readings are available for this device type." : "No verified plant association is available for this serial."}</p>
+      </section>
     );
   }
 
@@ -1012,64 +983,6 @@ export default function SolisDeviceOverviewPage({
               )
             </button>
 
-            {/* Online */}
-            <button
-              onClick={() => setStatusFilter("Online")}
-              className={`text-xs px-3.5 py-1.5 rounded-xl transition-all font-medium ${
-                statusFilter === "Online"
-                  ? "border border-orange-300 bg-orange-50/70 text-[#10b981] font-semibold shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent"
-              }`}
-            >
-              Online(
-              {activeTab === "Inverter"
-                ? "6"
-                : activeTab === "Battery"
-                ? "8"
-                : activeTab === "Datalogger"
-                ? "7"
-                : activeTab === "Meter"
-                ? "3"
-                : "0"}
-              )
-            </button>
-
-            {/* Alarm */}
-            <button
-              onClick={() => setStatusFilter("Alarm")}
-              className={`text-xs px-3.5 py-1.5 rounded-xl transition-all font-medium ${
-                statusFilter === "Alarm"
-                  ? "border border-orange-300 bg-orange-50/70 text-[#10b981] font-semibold shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent"
-              }`}
-            >
-              Alarm(
-              {activeTab === "Inverter" ? "1" : "0"}
-              )
-            </button>
-
-            {/* Offline */}
-            <button
-              onClick={() => setStatusFilter("Offline")}
-              className={`text-xs px-3.5 py-1.5 rounded-xl transition-all font-medium flex items-center gap-1 ${
-                statusFilter === "Offline"
-                  ? "border border-orange-300 bg-orange-50/70 text-[#10b981] font-semibold shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent"
-              }`}
-            >
-              <span>
-                Offline(
-                {activeTab === "Inverter"
-                  ? "2"
-                  : activeTab === "Battery"
-                  ? "3"
-                  : activeTab === "Datalogger"
-                  ? "2"
-                  : "0"}
-                )
-              </span>
-              <HelpCircle className="w-3.5 h-3.5 text-slate-400" />
-            </button>
           </div>
 
           {/* Export to CSV Button */}
@@ -1240,24 +1153,12 @@ export default function SolisDeviceOverviewPage({
                     <td data-label="Status" className="py-3.5 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
                         <span
-                          className={`w-2 h-2 rounded-full ${
-                            inv.status === "Online"
-                              ? "bg-emerald-500"
-                              : inv.status === "Warning" || inv.status === "Alarm"
-                              ? "bg-[#10b981]"
-                              : "bg-slate-400"
-                          }`}
+                          className="w-2 h-2 rounded-full bg-slate-400"
                         />
                         <span
-                          className={`text-xs font-medium ${
-                            inv.status === "Online"
-                              ? "text-slate-700"
-                              : inv.status === "Warning" || inv.status === "Alarm"
-                              ? "text-[#10b981] font-semibold"
-                              : "text-slate-500"
-                          }`}
+                          className="text-xs font-medium text-slate-500"
                         >
-                          {inv.status}
+                          Unavailable
                         </span>
                       </div>
                     </td>
@@ -1285,22 +1186,22 @@ export default function SolisDeviceOverviewPage({
 
                     {/* Rated Power */}
                     <td data-label="Rated power" className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-600">
-                      {inv.ratedPowerKw}kW
+                      —
                     </td>
 
                     {/* Power */}
                     <td data-label="Power" className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-700">
-                      {inv.powerKw}kW
+                      {formatReading(deviceTelemetry.inverters.find(row => row.sn === inv.sn)?.powerKw, "kW")}
                     </td>
 
                     {/* Daily Yield */}
                     <td data-label="Daily yield" className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-800">
-                      {inv.dailyYieldKwh}kWh
+                      —
                     </td>
 
                     {/* Total Yield */}
                     <td data-label="Total yield" className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-800">
-                      {inv.totalYieldMwh >= 1 ? `${inv.totalYieldMwh}MWh` : `${inv.totalYieldMwh * 1000}kWh`}
+                      —
                     </td>
 
                     {/* Plant (Clickable -> Navigates to Plant) */}
@@ -1319,17 +1220,17 @@ export default function SolisDeviceOverviewPage({
 
                     {/* Warranty Expiry */}
                     <td data-label="Warranty expiry" className="py-3.5 px-3 whitespace-nowrap text-slate-500">
-                      {inv.warrantyExpiry}
+                      —
                     </td>
 
                     {/* Update Time */}
                     <td data-label="Update time" className="py-3.5 px-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">
-                      {inv.updateTime}
+                      {formatRecordedTime(deviceTelemetry.inverters.find(row => row.sn === inv.sn)?.recordedAt)}
                     </td>
 
                     {/* Commissioning Date */}
                     <td data-label="Commissioning date" className="py-3.5 px-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">
-                      {inv.commissioningDate}
+                      —
                     </td>
 
                     {/* Operation */}
@@ -1378,17 +1279,16 @@ export default function SolisDeviceOverviewPage({
                       <div className="flex items-center gap-1.5">
                         <span
                           className={`w-2 h-2 rounded-full ${
-                            bat.status === "Online" ? "bg-emerald-500" : "bg-slate-400"
+                            "bg-slate-400"
                           }`}
                         />
-                        <span className="text-xs font-medium">{bat.status}</span>
+                        <span className="text-xs font-medium">Unavailable</span>
                       </div>
                     </td>
                     <td data-label="Battery SN" className="py-3.5 px-3 whitespace-nowrap">
                       <button
                         onClick={() => {
                           setActiveSn(bat.sn);
-                          setActivePlantName(bat.plantName);
                           setDetailMode("battery");
                           if (onSelectBattery) onSelectBattery(bat.sn);
                         }}
@@ -1398,16 +1298,16 @@ export default function SolisDeviceOverviewPage({
                         <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100" />
                       </button>
                     </td>
-                    <td data-label="Model" className="py-3.5 px-3 whitespace-nowrap text-slate-600">{bat.model}</td>
-                    <td data-label="Capacity" className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-800">{bat.capacityKwh}kWh</td>
+                    <td data-label="Model" className="py-3.5 px-3 whitespace-nowrap text-slate-600">—</td>
+                    <td data-label="Capacity" className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-800">—</td>
                     <td data-label="SOC" className="py-3.5 px-3 whitespace-nowrap">
                       <span className="font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
-                        {bat.socPercent}%
+                        {formatReading(deviceTelemetry.batteries.find(row => row.sn === bat.sn)?.socPercent, "%")}
                       </span>
                     </td>
-                    <td data-label="Power" className="py-3.5 px-3 whitespace-nowrap font-medium">{bat.powerKw}kW</td>
-                    <td data-label="Voltage" className="py-3.5 px-3 whitespace-nowrap font-mono">{bat.voltageV}V</td>
-                    <td data-label="Temperature" className="py-3.5 px-3 whitespace-nowrap">{bat.temperatureC > 0 ? `${bat.temperatureC}Â°C` : "--"}</td>
+                    <td data-label="Power" className="py-3.5 px-3 whitespace-nowrap font-medium">{formatReading(deviceTelemetry.batteries.find(row => row.sn === bat.sn)?.powerKw, "kW")}</td>
+                    <td data-label="Voltage" className="py-3.5 px-3 whitespace-nowrap font-mono">{formatReading(deviceTelemetry.batteries.find(row => row.sn === bat.sn)?.voltageV, "V")}</td>
+                    <td data-label="Temperature" className="py-3.5 px-3 whitespace-nowrap">{formatReading(deviceTelemetry.batteries.find(row => row.sn === bat.sn)?.temperatureC, "°C")}</td>
                     <td data-label="Plant" className="py-3.5 px-3 whitespace-nowrap">
                       <button
                         onClick={() => {
@@ -1419,12 +1319,11 @@ export default function SolisDeviceOverviewPage({
                         {bat.plantName}
                       </button>
                     </td>
-                    <td data-label="Warranty expiry" className="py-3.5 px-3 whitespace-nowrap text-slate-500">{bat.warrantyExpiry}</td>
+                    <td data-label="Warranty expiry" className="py-3.5 px-3 whitespace-nowrap text-slate-500">—</td>
                     <td data-label="Actions" className="py-3.5 px-3 whitespace-nowrap text-center">
                       <button
                         onClick={() => {
                           setActiveSn(bat.sn);
-                          setActivePlantName(bat.plantName);
                           setDetailMode("battery");
                           if (onSelectBattery) onSelectBattery(bat.sn);
                         }}
@@ -1462,17 +1361,22 @@ export default function SolisDeviceOverviewPage({
                       <div className="flex items-center gap-1.5">
                         <span
                           className={`w-2 h-2 rounded-full ${
-                            d.status === "Online" ? "bg-emerald-500" : "bg-slate-400"
+                            "bg-slate-400"
                           }`}
                         />
-                        <span className="text-xs font-medium">{d.status}</span>
+                        <span className="text-xs font-medium">Unavailable</span>
                       </div>
                     </td>
-                    <td data-label="Datalogger SN" className="py-3.5 px-3 font-mono font-medium text-slate-800">{d.sn}</td>
-                    <td data-label="Model" className="py-3.5 px-3 text-slate-600">{d.model}</td>
+                    <td data-label="Datalogger SN" className="py-3.5 px-3 font-mono font-medium">
+                      <button type="button" className="text-emerald-700 hover:underline" onClick={() => {
+                        setActiveSn(d.sn);
+                        setDetailMode("datalogger");
+                      }}>{d.sn}</button>
+                    </td>
+                    <td data-label="Model" className="py-3.5 px-3 text-slate-600">—</td>
                     <td data-label="Signal quality" className="py-3.5 px-3">
                       <span className="bg-slate-100 text-slate-700 font-medium px-2 py-0.5 rounded-md">
-                        {d.signalStrength}
+                        —
                       </span>
                     </td>
                     <td data-label="Plant" className="py-3.5 px-3">
@@ -1486,17 +1390,12 @@ export default function SolisDeviceOverviewPage({
                         {d.plantName}
                       </button>
                     </td>
-                    <td data-label="Update time" className="py-3.5 px-3 font-mono text-[11px] text-slate-500">{d.updateTime}</td>
+                    <td data-label="Update time" className="py-3.5 px-3 font-mono text-[11px] text-slate-500">—</td>
                     <td data-label="Actions" className="py-3.5 px-3 text-center">
                       <button
                         onClick={() => {
-                          const isOnline = d.status === "Online";
-                          const timeNow = new Date().toLocaleTimeString("en-US", { hour12: false });
-                          alert(
-                            isOnline
-                              ? `Datalogger ${d.sn} Diagnostics [${timeNow}]: Heartbeat OK, Signal Strong (88%), Telemetry packets continuous.`
-                              : `Datalogger ${d.sn} Diagnostics [${timeNow}]: Device Offline. No response from remote endpoint.`
-                          );
+                          setActiveSn(d.sn);
+                          setDetailMode("datalogger");
                         }}
                         className="px-3 py-1 rounded-lg border border-gray-200 bg-white text-slate-600 font-medium text-xs hover:border-orange-300 hover:bg-orange-50/50 hover:text-[#10b981] shadow-2xs transition-all cursor-pointer"
                       >
@@ -1533,14 +1432,13 @@ export default function SolisDeviceOverviewPage({
                     <td data-label="Status" className="py-3.5 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                        <span className="text-xs font-medium">{m.status}</span>
+                        <span className="text-xs font-medium">Unavailable</span>
                       </div>
                     </td>
                     <td data-label="Meter SN" className="py-3.5 px-3 font-mono font-medium">
                       <button
                         onClick={() => {
                           setActiveSn(m.sn);
-                          setActivePlantName(m.plantName);
                           setDetailMode("meter");
                           if (onSelectMeter) onSelectMeter(m.sn);
                         }}
@@ -1549,11 +1447,11 @@ export default function SolisDeviceOverviewPage({
                         {m.sn}
                       </button>
                     </td>
-                    <td data-label="Model" className="py-3.5 px-3 text-slate-600">{m.model}</td>
-                    <td data-label="Daily import" className="py-3.5 px-3 font-medium text-slate-800">{m.dailyImportKwh} kWh</td>
-                    <td data-label="Daily export" className="py-3.5 px-3 font-medium text-slate-800">{m.dailyExportKwh} kWh</td>
-                    <td data-label="Voltage" className="py-3.5 px-3 font-mono">{m.voltageV} V</td>
-                    <td data-label="Current" className="py-3.5 px-3 font-mono">{m.currentA} A</td>
+                    <td data-label="Model" className="py-3.5 px-3 text-slate-600">—</td>
+                    <td data-label="Daily import" className="py-3.5 px-3 font-medium text-slate-800">—</td>
+                    <td data-label="Daily export" className="py-3.5 px-3 font-medium text-slate-800">—</td>
+                    <td data-label="Voltage" className="py-3.5 px-3 font-mono">—</td>
+                    <td data-label="Current" className="py-3.5 px-3 font-mono">—</td>
                     <td data-label="Plant" className="py-3.5 px-3">
                       <button
                         onClick={() => {
@@ -1569,7 +1467,6 @@ export default function SolisDeviceOverviewPage({
                       <button
                         onClick={() => {
                           setActiveSn(m.sn);
-                          setActivePlantName(m.plantName);
                           setDetailMode("meter");
                           if (onSelectMeter) onSelectMeter(m.sn);
                         }}

@@ -4,6 +4,7 @@ import path from "path";
 import https from "https";
 import crypto from "crypto";
 import * as XLSX from "xlsx";
+import { normalizeReportNumber } from "@/lib/reportNumberFormat";
 
 const SOLIS_HMAC_SECRET = "5704383536604a8bb94c83ebc059aa8c";
 const SOLIS_KEY_ID = "2424";
@@ -300,9 +301,9 @@ export async function GET(req: NextRequest) {
     // Detail rows
     const excelRows = records.map((d: any) => ({
       "Date": d.date,
-      "Min Temp (°C)": d.minTempC !== null && d.minTempC !== undefined ? Number(d.minTempC) : "--",
-      "Max Temp (°C)": d.maxTempC !== null && d.maxTempC !== undefined ? Number(d.maxTempC) : "--",
-      "Daily Avg (°C)": d.avgTempC !== null && d.avgTempC !== undefined ? Number(d.avgTempC) : "--",
+      "Min Temp (°C)": d.minTempC !== null && d.minTempC !== undefined ? normalizeReportNumber(Number(d.minTempC)) : "--",
+      "Max Temp (°C)": d.maxTempC !== null && d.maxTempC !== undefined ? normalizeReportNumber(Number(d.maxTempC)) : "--",
+      "Daily Avg (°C)": d.avgTempC !== null && d.avgTempC !== undefined ? normalizeReportNumber(Number(d.avgTempC)) : "--",
       "Peak Time (PKT)": d.peakTime && d.peakTime !== "--" ? d.peakTime : (d.points === 0 ? "Offline / No Log" : "--"),
       "Telemetry Points": d.points || 0,
     }));

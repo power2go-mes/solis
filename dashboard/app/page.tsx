@@ -45,6 +45,24 @@ import {
   SolisPlantOverviewItem,
 } from "@/lib/types";
 
+function DashboardBootScreen() {
+  return (
+    <div className="p2g-boot-screen" role="status" aria-live="polite">
+      <div className="p2g-boot-card">
+        <div className="p2g-boot-emblem" aria-hidden="true">
+          <span className="p2g-boot-ring" />
+          <Zap className="h-7 w-7" />
+        </div>
+        <p className="text-sm font-bold tracking-[0.18em] text-slate-800">P2G-CLOUD</p>
+        <p className="mt-1 text-xs text-slate-500">Preparing your energy dashboard</p>
+        <div className="p2g-boot-progress" aria-hidden="true">
+          <span />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SolisCloudDashboard() {
   const [desktop, setDesktop] = useState<boolean | null>(null);
   useEffect(() => {
@@ -91,7 +109,24 @@ function SolisCloudDashboard() {
   );
   const [deviceInitialTab, setDeviceInitialTab] = useState<"Inverter" | "Battery" | "Datalogger" | "Meter">("Inverter");
   const [deviceInitialSn, setDeviceInitialSn] = useState<string>("");
-  const [deviceInitialDetailMode, setDeviceInitialDetailMode] = useState<"inverter" | "battery" | "meter" | null>(null);
+  const [deviceInitialDetailMode, setDeviceInitialDetailMode] = useState<"inverter" | "battery" | "meter" | "datalogger" | null>(null);
+  const [deviceFromPlant, setDeviceFromPlant] = useState(false);
+  const [returnToDeviceTab, setReturnToDeviceTab] = useState(false);
+  const openPlantDevice = (type: "Inverter" | "Battery" | "Datalogger" | "Meter", sn: string) => {
+    const modes = { Inverter: "inverter", Battery: "battery", Datalogger: "datalogger", Meter: "meter" } as const;
+    setDeviceInitialTab(type);
+    setDeviceInitialSn(sn);
+    setDeviceInitialDetailMode(modes[type]);
+    setDeviceFromPlant(true);
+    navigateToView("device_overview");
+  };
+  const backToPlantDevices = () => {
+    setReturnToDeviceTab(true);
+    setDeviceFromPlant(false);
+    setDeviceInitialDetailMode(null);
+    setDeviceInitialSn("");
+    navigateToView("plant_detail");
+  };
 
   // Layout UI State
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
@@ -188,6 +223,7 @@ function SolisCloudDashboard() {
 
   // Handle Plant Row Click -> Navigate to detailed plant dashboard
   const handleSelectPlant = (plantId: string) => {
+    setReturnToDeviceTab(false);
     setSelectedPlantId(plantId);
     loadTelemetry(plantId);
     navigateToView("plant_detail");
@@ -205,6 +241,8 @@ function SolisCloudDashboard() {
 
   return (
     <div className="min-h-screen bg-[#f7f9fa] font-sans text-slate-800 flex flex-col antialiased relative overflow-hidden">
+      {desktop === null && <DashboardBootScreen />}
+
       {/* Decorative Solis Faint Watermark at Top */}
       <div className="absolute top-0 left-0 right-0 h-72 pointer-events-none opacity-40 overflow-hidden z-0">
         <svg
@@ -391,6 +429,9 @@ function SolisCloudDashboard() {
               /* EXACT SOLISCLOUD DEVICE OVERVIEW PAGE (MEDIA_1795195322999)     */
               /* ============================================================== */
               <SolisDeviceOverviewPage
+                plants={plantsList}
+                onBackFromPlantDevice={deviceFromPlant ? backToPlantDevices : undefined}
+                sourcePlant={deviceFromPlant ? { id: selectedPlantId, name: plantsList.find(p => p.id === selectedPlantId)?.name ?? selectedPlantId } : undefined}
                 initialTab={deviceInitialTab}
                 initialSn={deviceInitialSn}
                 initialDetailMode={deviceInitialDetailMode}
@@ -423,9 +464,10 @@ function SolisCloudDashboard() {
               /* ============================================================== */
               <div className="space-y-4 animate-in fade-in duration-200">
                 <SolisClientDashboard
+                  onOpenDevice={openPlantDevice}
                   selectedPlantId={selectedPlantId}
                   plantsList={plantsList}
-                  initialTab={tabParam}
+                  initialTab={returnToDeviceTab ? "Device" : tabParam}
                   onSelectPlant={(newId) => {
                     setSelectedPlantId(newId);
                     loadTelemetry(newId);
@@ -556,6 +598,9 @@ function SolisCloudDashboard() {
                 </button>
               </div>
               <SolisDeviceOverviewPage
+                plants={plantsList}
+                onBackFromPlantDevice={deviceFromPlant ? backToPlantDevices : undefined}
+                sourcePlant={deviceFromPlant ? { id: selectedPlantId, name: plantsList.find(p => p.id === selectedPlantId)?.name ?? selectedPlantId } : undefined}
                 initialTab={deviceInitialTab}
                 initialSn={deviceInitialSn}
                 initialDetailMode={deviceInitialDetailMode}
@@ -584,9 +629,10 @@ function SolisCloudDashboard() {
             </div>
           ) : (
             <SolisMobilePlantDetail
+              onOpenDevice={openPlantDevice}
               selectedPlantId={selectedPlantId}
               plantsList={plantsList}
-              initialTab={tabParam}
+              initialTab={returnToDeviceTab ? "Device" : tabParam}
               onSelectPlant={(plantId) => handleSelectPlant(plantId)}
               onBack={() => navigateToView("plant_overview")}
             />
@@ -613,7 +659,7 @@ function SolisCloudDashboard() {
 
 export default function Page() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<DashboardBootScreen />}>
       <SolisCloudDashboard />
     </Suspense>
   );

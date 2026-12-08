@@ -14,7 +14,7 @@ interface SolisMobileDevicesViewProps {
   devices: any;
   plantName?: string;
   plantId?: string;
-  onSelectInverter?: (sn: string) => void;
+  onOpenDevice?: (type: "Inverter" | "Battery" | "Datalogger" | "Meter", sn: string) => void;
 }
 
 export default function SolisMobileDevicesView({
@@ -22,7 +22,7 @@ export default function SolisMobileDevicesView({
   devices,
   plantName = "P2G 50KW",
   plantId = "3212F1",
-  onSelectInverter,
+  onOpenDevice,
 }: SolisMobileDevicesViewProps) {
   const searchParams = useSearchParams();
   const modalParam = searchParams.get("modal");
@@ -56,7 +56,8 @@ export default function SolisMobileDevicesView({
   }, [modalParam, snParam, allDevices.length]);
 
   const handleDeviceClick = (item: any) => {
-    setActiveDetailDevice(item);
+    if (onOpenDevice) onOpenDevice(item.type, item.sn);
+    else setActiveDetailDevice(item);
   };
 
   if (activeDetailDevice?.type === "Battery" || activeDetailDevice?.type === "Inverter") {

@@ -34,7 +34,16 @@ const PLANTS = [
   { id: "1298491919450734544", name: "P2G 15KW", capacityKwp: 20.0, location: "Karachi, Pakistan" },
 ];
 
-let sessionCookie: string | null = null;
+type Session = { cookies?: Map<string, string>; token?: string };
+
+function findToken(value: unknown, depth = 0): string | undefined {
+  if (!value || typeof value !== "object" || depth > 5) return;
+  for (const [key, entry] of Object.entries(value)) {
+    if (/^(token|accesstoken|sessiontoken|logintoken)$/i.test(key.replace(/[_-]/g, "")) && typeof entry === "string" && entry) return entry;
+    const nested = findToken(entry, depth + 1);
+    if (nested) return nested;
+  }
+}
 
 function bufferToBase64(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf);
@@ -77,7 +86,7 @@ async function hmacSha1Base64(keyStr: string, dataStr: string): Promise<string> 
   return bufferToBase64(signature);
 }
 
-async function postRequest(apiPath: string, body: Record<string, unknown>): Promise<any> {
+async function postRequest(session: Session, apiPath: string, body: Record<string, unknown>): Promise<any> {
   const bodyStr = JSON.stringify(body);
   const date = new Date().toUTCString();
   const contentMd5 = await md5Base64(bodyStr);
@@ -97,9 +106,8 @@ async function postRequest(apiPath: string, body: Record<string, unknown>): Prom
     "Platform": "Web",
   };
 
-  if (sessionCookie) {
-    headers["Cookie"] = sessionCookie;
-  }
+  if (session.cookies?.size) headers.Cookie = [...session.cookies.values()].join("; ");
+  if (session.token) headers.token = session.token;
 
   const res = await fetch(SOLIS_API_BASE + apiPath, {
     method: "POST",
@@ -107,15 +115,19 @@ async function postRequest(apiPath: string, body: Record<string, unknown>): Prom
     body: bodyStr,
   });
 
-  const setCookie = res.headers.get("set-cookie");
-  if (setCookie) {
-    const tokenMatch = setCookie.match(/token=[^;]+/);
-    if (tokenMatch) sessionCookie = tokenMatch[0];
+  for (const cookie of res.headers.getSetCookie()) {
+    const pair = cookie.split(";")[0];
+    const name = pair.split("=")[0].toLowerCase();
+    if (name !== "token" && name !== "acw_tc") continue;
+    (session.cookies ??= new Map()).set(name, pair);
+    if (name === "token") session.token = pair.slice(pair.indexOf("=") + 1);
   }
 
   const text = await res.text();
   try {
-    return JSON.parse(text);
+    const json = JSON.parse(text);
+    session.token = findToken(json) || res.headers.get("token") || session.token;
+    return json;
   } catch {
     return { status: res.status, rawText: text.slice(0, 100) };
   }
@@ -137,23 +149,207 @@ function numOrNull(val: unknown): number | null {
   return isNaN(n) ? null : n;
 }
 
-async function syncPlant(p: (typeof PLANTS)[0], todayDateStr: string, monthStr: string) {
+const inverterSerials: Record<string, string[]> = {
+  "1298491919451014032": ["1053050258180112"],
+  "1298491919450797504": ["1053050258180057","1053050258140015"],
+  "1298491919450873747": ["1053010259280019"],
+  "1298491919450958553": ["1053050258110159"],
+  "1298491919450740581": ["1053050255210107"],
+  "1298491919450840394": ["1031731257050184"],
+  "1298491919450851319": ["1033161256090193"],
+  "1298491919450734544": ["1033320253150969"],
+  "1298491919451011621": ["1033310268130488"],
+  "1298491919450021639": ["1053050256160016"],
+};
+
+const bmsFields = {
+  soc_percent: "batteryCapacitySoc",
+  soh_percent: "batteryHealthSoh",
+  bms_state: "bmsBmsState",
+  bms_alarm: "batteryAlarm",
+  loop_cycles: "bmsLoopNum",
+  charging_voltage_target: "batteryChargingVoltage",
+  charge_current_limit: "batteryChargingCurrent",
+  discharge_current_limit: "batteryDischargeLimiting",
+  discharge_cutoff_voltage: "bmsDischargeU",
+  min_cell_voltage: "bmsMinU",
+  max_cell_voltage: "bmsMaxU",
+  avg_temp_c: "bmsTemp",
+  min_temp_c: "bmsMinTemp",
+  max_temp_c: "bmsMaxTemp",
+  module_count: "bmsMNum",
+  string_count: "bmsStrNum",
+  capacity_ah: "bmsCapacityTotal",
+  rated_kwh: "capacity",
+  discharge_cutoff_soc: "socDischargeSet",
+  charge_reserve_soc: "socChargingSet",
+  uvp_protection_v: "batteryUvpSet",
+  ovp_protection_v: "batteryOvpSet",
+  fcv_float_v: "batteryFcvSet",
+  acv_absorption_v: "batteryAcvSet",
+};
+
+const inverterIds: Record<string, string> = {
+  "1053050258180112": "1308675217950425926",
+  "1053050258180057": "1308675217950425937",
+  "1053050258140015": "1308675217950425397",
+  "1053010259280019": "1308675217950513392",
+  "1053050258110159": "1308675217950440077",
+  "1053050255210107": "1308675217949880638",
+  "1031731257050184": "1308675217950080058",
+  "1033161256090193": "1308675217950003743",
+  "1033320253150969": "1308675217949806488",
+  "1053050256160016": "1308675217950224152"
+};
+
+async function saveInverterSnapshot(plant: (typeof PLANTS)[0], sn: string, at: string, d: Record<string, unknown>) {
+  const strings = Object.fromEntries([1, 2, 3, 4].flatMap(i => [
+    [`pv${i}_voltage`, numOrNull(d[`uPv${i}`])],
+    [`pv${i}_current`, numOrNull(d[`iPv${i}`])],
+    [`pv${i}_power_w`, numOrNull(d[`pow${i}`])],
+  ]));
+  const phases = Object.fromEntries(["a", "b", "c"].flatMap((phase, index) => [
+    [`phase_${phase}_voltage`, numOrNull(d[`uAc${index + 1}`])],
+    [`phase_${phase}_current`, numOrNull(d[`iAc${index + 1}`])],
+  ]));
+  const identity = { station_id: plant.id, inverter_sn: sn, recorded_at: at };
+  const values = Object.fromEntries(Object.entries({
+    ...strings, ...phases,
+    station_name: plant.name, location: plant.location,
+    inverter_model: d.model, datalogger_sn: d.collectorsn,
+    inverter_temp_c: numOrNull(d.inverterTemperature), inverter_dc_bus_voltage: numOrNull(d.dcBus),
+    inverter_pac_output_kw: numOrNull(d.pac), solar_power_kw: numOrNull(d.dcPac),
+    solar_yield_today_kwh: numOrNull(d.eToday), grid_power_factor: numOrNull(d.powerFactor),
+    grid_frequency_hz: numOrNull(d.fac), bypass_load_power_kw: numOrNull(d.bypassLoadPower),
+    battery_power_kw: numOrNull(d.batteryPower), battery_soc: numOrNull(d.batteryCapacitySoc),
+    battery_voltage: numOrNull(d.storageBatteryVoltage ?? d.batteryVoltage),
+    battery_charge_today_kwh: d.batteryTodayChargeEnergyUnit === "kWh" ? numOrNull(d.batteryTodayChargeEnergy) : null,
+    battery_discharge_today_kwh: d.batteryTodayDischargeEnergyUnit === "kWh" ? numOrNull(d.batteryTodayDischargeEnergy) : null,
+    inverter_state: d.state == null ? null : String(d.state),
+    inverter_alarm_state: d.alarmState == null ? null : String(d.alarmState),
+    summary: {}, raw_data: d,
+  }).filter(([, value]) => value != null && value !== ""));
+  const { data } = await supabase.from("solis_telemetry").update(values).match(identity).select("id").throwOnError();
+  if (!data?.length) await supabase.from("solis_telemetry").insert({ ...identity, ...values }).throwOnError();
+}
+
+async function saveInverterCurve(session: Session, sn: string, date: string) {
+  const result = await postRequest(session, "/api/chart/inverter/day", {
+    id: inverterIds[sn], sn, time: date, timeZone: 5,
+  });
+  if (result?.success === false || !Array.isArray(result?.data)) throw new Error("Inverter curve unavailable");
+  const points = new Map();
+  const kw = (value: unknown) => {
+    const watts = numOrNull(value);
+    return watts == null ? null : watts / 1000;
+  };
+  for (const row of result.data) {
+    const stamp = numOrNull(row.dataTimestamp);
+    const label = String(row.timeStr || row.dataTimestampStr || "").match(/\b\d{2}:\d{2}(?::\d{2})?\b/)?.[0];
+    const time = label ?? (stamp ? new Date(stamp + 18_000_000).toISOString().slice(11, 19) : "");
+    if (!time) continue;
+    const timeStr = time.length === 5 ? time + ":00" : time;
+    points.set(timeStr, {
+      inverter_sn: sn, curve_date: date, time_str: timeStr,
+      pac_kw: kw(row.pac), battery_power_kw: kw(row.batteryPower),
+      battery_soc: numOrNull(row.batteryCapacitySoc), battery_voltage: numOrNull(row.batteryVoltage),
+      inverter_temp_c: numOrNull(row.inverterTemperature), e_today: numOrNull(row.eToday),
+      bypass_load_kw: kw(row.bypassLoadPower),
+      u_ac1: numOrNull(row.uAc1), u_ac2: numOrNull(row.uAc2), u_ac3: numOrNull(row.uAc3),
+      i_ac1: numOrNull(row.iAc1), i_ac2: numOrNull(row.iAc2), i_ac3: numOrNull(row.iAc3),
+    });
+  }
+  const rows = [...points.values()];
+  for (let i = 0; i < rows.length; i += 100) {
+    await supabase.from("solis_inverter_day_curve").upsert(rows.slice(i, i + 100), {
+      onConflict: "inverter_sn,curve_date,time_str",
+    }).throwOnError();
+  }
+  return rows.length;
+}
+
+async function syncBms(session: Session, plant: (typeof PLANTS)[0], date: string) {
+  const stationId = plant.id;
+  let packs = 0;
+  let errors = 0;
+  let inverterSnapshots = 0;
+  let inverterPoints = 0;
+  let inverterErrors = 0;
+  for (const sn of inverterSerials[stationId] ?? []) {
+    try {
+      inverterPoints += await saveInverterCurve(session, sn, date);
+    } catch {
+      inverterErrors++;
+    }
+    try {
+      const response = await postRequest(session, "/api/inverter/detail", { sn });
+      const detail = response?.data;
+      const timestamp = numOrNull(detail?.dataTimestamp);
+      if (!timestamp || response.success === false) {
+        errors++;
+        continue;
+      }
+      const recordedAt = new Date(timestamp < 1e12 ? timestamp * 1000 : timestamp).toISOString();
+      try {
+        await saveInverterSnapshot(plant, sn, recordedAt, detail);
+        inverterSnapshots++;
+      } catch (error) {
+        inverterErrors++;
+        console.error("Inverter snapshot failed", stationId, sn, error?.code ?? error?.name);
+      }
+      for (const battery of Array.isArray(detail.batteryList) ? detail.batteryList : []) {
+        if (!battery.batterySn) continue;
+        const power = numOrNull(battery.batteryPowerBms);
+        const min = numOrNull(battery.bmsMinU), max = numOrNull(battery.bmsMaxU);
+        const fields = Object.fromEntries(Object.entries(bmsFields).map(([column, field]) =>
+          [column, numOrNull(battery[field])]));
+        const values = Object.fromEntries(Object.entries({
+          ...fields,
+          battery_voltage: numOrNull(battery.storageBatteryVoltage ?? battery.batteryVoltage),
+          battery_current: numOrNull(battery.bstteryCurrent ?? battery.storageBatteryCurrent),
+          bms_power_kw: power == null ? null : power / 1000,
+          cell_voltage_delta_mv: min == null || max == null ? null : Math.round(Math.abs(max - min) * 1000),
+          min_cell_location: battery.bmsMinuLocStr, max_cell_location: battery.bmsMaxuLocStr,
+          min_temp_location: battery.bmsMintempLocStr, max_temp_location: battery.bmsMaxtempLocStr,
+          failure_info_01: battery.batteryFailureInformation01 == null ? null : String(battery.batteryFailureInformation01),
+          failure_info_02: battery.batteryFailureInformation02 == null ? null : String(battery.batteryFailureInformation02),
+          battery_type: battery.batteryTypeName, raw: battery,
+        }).filter(([, value]) => value != null && value !== ""));
+        const identity = { station_id: stationId, inverter_sn: sn, battery_sn: battery.batterySn, recorded_at: recordedAt };
+        const { data } = await supabase.from("solis_bms_telemetry").update(values)
+          .match(identity).select("id").throwOnError();
+        if (!data?.length) await supabase.from("solis_bms_telemetry").insert({ ...identity, ...values }).throwOnError();
+        packs++;
+      }
+    } catch (error) {
+      console.error("BMS sync failed", stationId, sn, error?.code ?? error?.name);
+      errors++;
+    }
+  }
+  return { packs, errors, inverterSnapshots, inverterPoints, inverterErrors };
+}
+
+async function syncPlant(session: Session, p: (typeof PLANTS)[0], todayDateStr: string, monthStr: string) {
   // 1. Live detailMix
-  const mixRes = await postRequest("/api/station/detailMix", {
+  const fetchStation = () => postRequest(session, "/api/station/detailMix", {
     id: p.id,
     localTime: Date.now(),
     localTimeZone: 5,
     language: "2",
   });
-  const mix = mixRes?.data || {};
+  let mix = (await fetchStation())?.data;
 
   // 2. Today's Full Day Curve
-  const curveRes = await postRequest("/api/chart/station/day/v2", {
+  const curveRes = await postRequest(session, "/api/chart/station/day/v2", {
     id: p.id,
     time: todayDateStr,
     timeZone: 5,
   });
-  const dayData = curveRes?.data || {};
+  if (!curveRes?.data || curveRes.success === false) {
+    const code = String(curveRes?.code ?? "");
+    throw new Error(/^[\w-]{1,20}$/.test(code) ? `Day curve unavailable (${code})` : "Day curve unavailable");
+  }
+  const dayData = curveRes.data;
 
   const timeArray = dayData.time || [];
   const timeStrArray = dayData.timeStr || [];
@@ -214,9 +410,12 @@ async function syncPlant(p: (typeof PLANTS)[0], todayDateStr: string, monthStr: 
       const chunk = curveRows.slice(i, i + chunkSize);
       await supabase.from("solis_battery_power_curve").upsert(chunk, {
         onConflict: "station_id,curve_date,time_str",
-      });
+      }).throwOnError();
     }
   }
+
+  if (!mix) mix = (await fetchStation())?.data;
+  if (!mix) throw new Error(`Station detail unavailable (${curveRows.length} curve points saved)`);
 
   // 3. Live Telemetry Latest
   const liveSolarKw = latestCurvePoint?.solar_power_kw ?? Number(mix.power || 0);
@@ -264,12 +463,12 @@ async function syncPlant(p: (typeof PLANTS)[0], todayDateStr: string, monthStr: 
     summary: summaryObj,
     raw_data: mix,
     updated_at: new Date().toISOString(),
-  }, { onConflict: "station_id" });
+  }, { onConflict: "station_id" }).throwOnError();
 
   // 4. Today's Daily Energy
   let monthlyDays: any[] = [];
   try {
-    const monthRes = await postRequest("/api/chart/station/month", {
+    const monthRes = await postRequest(session, "/api/chart/station/month", {
       id: p.id,
       month: monthStr,
       timeZone: 5,
@@ -318,11 +517,11 @@ async function syncPlant(p: (typeof PLANTS)[0], todayDateStr: string, monthStr: 
     currency: String(todayRecord?.moneyStr || mix.money || "PKR"),
     raw: todayRecord || mix,
     updated_at: new Date().toISOString(),
-  }, { onConflict: "station_id,energy_date" });
+  }, { onConflict: "station_id,energy_date" }).throwOnError();
 
   // 5. Alarms & Alerts (Sync active alarms)
   try {
-    const alarmRes = await postRequest("/api/alarm/list", {
+    const alarmRes = await postRequest(session, "/api/alarm/list", {
       pageNo: 1,
       pageSize: 50,
       stationId: p.id,
@@ -354,7 +553,7 @@ async function syncPlant(p: (typeof PLANTS)[0], todayDateStr: string, monthStr: 
       });
       await supabase.from("solis_alarm_logs").upsert(alarmRows, {
         onConflict: "station_id,device_sn,alarm_code,alarm_begin_time",
-      });
+      }).throwOnError();
     }
   } catch (_) {}
 
@@ -371,35 +570,43 @@ serve(async (req: Request) => {
     const todayDateStr = getPktDateStr();
     const monthStr = getPktMonthStr();
 
-    // Authenticate with SolisCloud
-    const passMd5 = await md5Hex(SOLIS_PASSWORD);
-    const loginRes = await postRequest("/api/user/login2", {
-      userInfo: SOLIS_USERNAME,
-      passWord: passMd5,
-      yingZhenType: 1,
-      localTime: Date.now(),
-      localTimeZone: 5,
-      language: "2",
-    });
+    const accounts = [
+      { label: "Main", username: SOLIS_USERNAME, password: SOLIS_PASSWORD, plants: PLANTS },
+      { label: "Najeeb", username: Deno.env.get("SOLIS_NAJEEB_USERNAME"), password: Deno.env.get("SOLIS_NAJEEB_PASSWORD"),
+        plants: [{ id: "1298491919451011621", name: "Najeeb omar", capacityKwp: 12, location: "Karachi, Pakistan" }] },
+      { label: "Adnan", username: Deno.env.get("SOLIS_ADNAN_USERNAME"), password: Deno.env.get("SOLIS_ADNAN_PASSWORD"),
+        plants: [{ id: "1298491919450021639", name: "Adnan home", capacityKwp: 46.2, location: "Pakistan" }] },
+    ];
+    const results = (await Promise.all(accounts.map(async account => {
+      const session: Session = {};
+      try {
+        if (!account.username || !account.password) throw new Error("Missing account credentials");
+        const login = await postRequest(session, "/api/user/login2", {
+          userInfo: account.username, passWord: await md5Hex(account.password), yingZhenType: 1,
+          localTime: Date.now(), localTimeZone: 5, language: "2",
+        });
+        if (!login?.success) throw new Error("Solis login failed");
+      } catch {
+        return account.plants.map(plant => ({ plant: plant.name, error: "Solis account login failed" }));
+      }
+      const accountResults = [];
+      for (let i = 0; i < account.plants.length; i += 2) {
+        accountResults.push(...await Promise.all(account.plants.slice(i, i + 2).map(plant =>
+          (async () => {
+            const bms = await syncBms(session, plant, todayDateStr);
+            const result = await syncPlant(session, plant, todayDateStr, monthStr).catch(error => ({
+              plant: plant.name, error: error instanceof Error ? error.message : String(error?.code ?? "Plant sync failed"),
+            }));
+            return { ...result, bmsPacks: bms.packs, bmsErrors: bms.errors,
+              inverterSnapshots: bms.inverterSnapshots, inverterPoints: bms.inverterPoints, inverterErrors: bms.inverterErrors };
+          })()
+        )));
+      }
+      return accountResults;
+    }))).flat();
 
-    if (!loginRes?.success) {
-      return new Response(JSON.stringify({ error: "Solis login failed" }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    // Sync all plants in parallel batches of 4 to stay well within edge function timeout
-    const results = [];
-    for (let i = 0; i < PLANTS.length; i += 4) {
-      const batch = PLANTS.slice(i, i + 4);
-      const batchResults = await Promise.all(
-        batch.map((p) => syncPlant(p, todayDateStr, monthStr).catch((e) => ({ plant: p.name, error: e.message })))
-      );
-      results.push(...batchResults);
-    }
-
-    const success = results.every(result => !("error" in result));
+    const success = results.every(result => !("error" in result) &&
+      !("bmsErrors" in result && (result.bmsErrors || result.inverterErrors)));
     return new Response(
       JSON.stringify({ success, timestamp: new Date().toISOString(), synced: results }),
       {
