@@ -11,12 +11,23 @@ export function exportToExcel(
   const wb = XLSX.utils.book_new();
 
   for (const { sheetName, data } of sheets) {
-    const ws = XLSX.utils.json_to_sheet(data);
-    if (options?.centered && data.length) {
-      ws["!cols"] = Object.keys(data[0]).map(header => ({
-        wch: Math.max(header.length, ...data.map(row => String(row[header] ?? "").length)) + 6,
+    const exportRows = data.map((row) =>
+      Object.fromEntries(
+        Object.entries(row).map(([key, value]) => {
+          if (typeof value !== "number" || !Number.isFinite(value)) {
+            return [key, value];
+          }
+          const roundedValue = Math.round(value);
+          return [key, roundedValue === 0 ? 0 : roundedValue];
+        })
+      )
+    );
+    const ws = XLSX.utils.json_to_sheet(exportRows);
+    if (options?.centered && exportRows.length) {
+      ws["!cols"] = Object.keys(exportRows[0]).map(header => ({
+        wch: Math.max(header.length, ...exportRows.map(row => String(row[header] ?? "").length)) + 6,
       }));
-      ws["!rows"] = [{ hpt: 24 }, ...data.map(() => ({ hpt: 20 }))];
+      ws["!rows"] = [{ hpt: 24 }, ...exportRows.map(() => ({ hpt: 20 }))];
     }
     XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
   }

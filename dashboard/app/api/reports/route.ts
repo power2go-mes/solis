@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { directionJoin, inverterDirections, packPower } from "@/lib/batteryReportPower";
 import { fetchAndSaveInverterDayCurve } from "@/lib/inverterCurveFetcher";
+import { formatReportNumber } from "@/lib/reportNumberFormat";
 
 export const dynamic = "force-dynamic";
 
@@ -464,7 +465,7 @@ export async function GET(request: NextRequest) {
           inverterSn: r.inverter_sn,
           stationId: r.station_id,
           plantName: r.plant_name,
-          nominalCapacity: r.capacity_kwh == null ? "—" : `${r.capacity_kwh} kWh`,
+          nominalCapacity: r.capacity_kwh == null ? "—" : `${formatReportNumber(Number(r.capacity_kwh))} kWh`,
           dailyChargeKwh: numberOrNull(r.charge_kwh),
           dailyDischargeKwh: numberOrNull(r.discharge_kwh),
           socPct: numberOrNull(r.soc_pct),

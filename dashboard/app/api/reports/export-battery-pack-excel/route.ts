@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { normalizeReportNumber } from "@/lib/reportNumberFormat";
 import * as XLSX from "xlsx";
 
 export const dynamic = "force-dynamic";
@@ -85,24 +86,24 @@ export async function GET(request: NextRequest) {
       "Timestamp (PKT)": r.time_pkt ?? "",
       "Battery Pack S/N": r.battery_sn,
       "Connected Inverter": r.inverter_sn,
-      "SOC (%)": r.soc_percent == null ? null : Number(r.soc_percent),
-      "SOH (%)": r.soh_percent == null ? null : Number(r.soh_percent),
-      "Pack Voltage (V)": r.battery_voltage == null ? null : Number(r.battery_voltage),
-      "Current (A)": r.battery_current == null ? null : Number(r.battery_current),
-      "Power (kW)": r.bms_power_kw == null ? null : Number(r.bms_power_kw),
+      "SOC (%)": r.soc_percent == null ? null : normalizeReportNumber(Number(r.soc_percent)),
+      "SOH (%)": r.soh_percent == null ? null : normalizeReportNumber(Number(r.soh_percent)),
+      "Pack Voltage (V)": r.battery_voltage == null ? null : normalizeReportNumber(Number(r.battery_voltage)),
+      "Current (A)": r.battery_current == null ? null : normalizeReportNumber(Number(r.battery_current)),
+      "Power (kW)": r.bms_power_kw == null ? null : normalizeReportNumber(Number(r.bms_power_kw)),
       "Operating State": r.bms_state ?? null,
-      "Avg Cell Temp (°C)": r.avg_temp_c == null ? null : Number(r.avg_temp_c),
-      "Min Cell Temp (°C)": r.min_temp_c == null ? null : Number(r.min_temp_c),
-      "Max Cell Temp (°C)": r.max_temp_c == null ? null : Number(r.max_temp_c),
+      "Avg Cell Temp (°C)": r.avg_temp_c == null ? null : normalizeReportNumber(Number(r.avg_temp_c)),
+      "Min Cell Temp (°C)": r.min_temp_c == null ? null : normalizeReportNumber(Number(r.min_temp_c)),
+      "Max Cell Temp (°C)": r.max_temp_c == null ? null : normalizeReportNumber(Number(r.max_temp_c)),
       "Min Temp Location": r.min_temp_location,
       "Max Temp Location": r.max_temp_location,
-      "Cell Voltage Delta (mV)": r.cell_voltage_delta_mv == null ? null : Number(r.cell_voltage_delta_mv),
-      "Min Cell Voltage (V)": r.min_cell_voltage == null ? null : Number(r.min_cell_voltage),
+      "Cell Voltage Delta (mV)": r.cell_voltage_delta_mv == null ? null : normalizeReportNumber(Number(r.cell_voltage_delta_mv)),
+      "Min Cell Voltage (V)": r.min_cell_voltage == null ? null : normalizeReportNumber(Number(r.min_cell_voltage)),
       "Min Cell Location": r.min_cell_location,
-      "Max Cell Voltage (V)": r.max_cell_voltage == null ? null : Number(r.max_cell_voltage),
+      "Max Cell Voltage (V)": r.max_cell_voltage == null ? null : normalizeReportNumber(Number(r.max_cell_voltage)),
       "Max Cell Location": r.max_cell_location,
       "BMS Alarm Code": r.bms_alarm,
-      "Cycle Count": r.loop_cycles
+      "Cycle Count": r.loop_cycles == null ? null : normalizeReportNumber(Number(r.loop_cycles))
     }));
 
     const ws1 = XLSX.utils.json_to_sheet(telemetryRows);

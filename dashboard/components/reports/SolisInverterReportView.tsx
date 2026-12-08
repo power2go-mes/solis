@@ -15,6 +15,7 @@ import {
   FileText,
 } from "lucide-react";
 import { exportToExcel } from "@/lib/excelExport";
+import { formatReportNumber } from "@/lib/reportNumberFormat";
 import { exportInverterReportToPdf } from "@/lib/pdfReportExport";
 
 interface InverterReportRecord {
@@ -334,7 +335,7 @@ export default function SolisInverterReportView({ onSelectInverter, stationId, i
       "PV1 Voltage (V)": r.pv1Voltage,
       "PV2 Voltage (V)": r.pv2Voltage,
       "Internal Temp (°C)": r.temperatureC,
-      "Efficiency (%)": r.efficiencyPct == null ? "—" : `${r.efficiencyPct}%`,
+      "Efficiency (%)": r.efficiencyPct == null ? "—" : `${formatReportNumber(r.efficiencyPct)}%`,
       "Status": r.status,
     }));
 

@@ -15,6 +15,7 @@ import {
   FileText,
 } from "lucide-react";
 import { exportToExcel } from "@/lib/excelExport";
+import { formatReportNumber } from "@/lib/reportNumberFormat";
 import { exportPlantReportToPdf } from "@/lib/pdfReportExport";
 
 interface StationTelemetryItem {
@@ -425,7 +426,7 @@ export default function SolisPlantReportView({ onSelectPlant, initialStationId =
       "Report Date": reportDate,
       "Capacity (kWp)": st.capacityKwp,
       [`Yield (${activeDateTab === "Day" ? "kWh" : "kWh / MWh"})`]: st.dailyYieldKwh,
-      "Self-Consumption (%)": `${st.selfConsumptionPct}%`,
+      "Self-Consumption (%)": `${formatReportNumber(st.selfConsumptionPct)}%`,
       "Grid Export (kWh)": st.gridSoldKwh,
       "Grid Purchased (kWh)": st.gridPurchasedKwh,
       "Specific Yield (h)": st.specificYieldH,

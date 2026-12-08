@@ -80,8 +80,8 @@ export function exportPlantReportToPdf({
     formatReportNumber(r.chargeKwh),
     formatReportNumber(r.dischargeKwh),
     formatReportNumber(r.consumptionKwh),
-    formatReportNumber(r.gridSoldKwh),
     formatReportNumber(r.gridPurchasedKwh),
+    formatReportNumber(r.gridSoldKwh),
   ]);
 
   autoTable(doc, {
@@ -94,8 +94,8 @@ export function exportPlantReportToPdf({
         "Charge (kWh)",
         "Discharge (kWh)",
         "Consumption (kWh)",
-        "Grid Export (kWh)",
         "Grid Import (kWh)",
+        "Grid Export (kWh)",
       ],
     ],
     body: tableData,
@@ -256,14 +256,14 @@ export function exportInverterReportToPdf({
     r.sn,
     r.plantName,
     r.model,
-    `${r.ratedPowerKw} kW`,
+    `${formatReportNumber(r.ratedPowerKw)} kW`,
     period === "Month" || period === "Year"
       ? `${formatReportNumber(r.yieldKwh / 1000)} MWh`
       : `${formatReportNumber(r.yieldKwh)} kWh`,
-    r.pv1Voltage == null ? "—" : `${r.pv1Voltage} V`,
-    r.pv2Voltage == null ? "—" : `${r.pv2Voltage} V`,
-    r.temperatureC == null ? "—" : `${r.temperatureC}°C`,
-    r.efficiencyPct == null ? "—" : `${r.efficiencyPct}%`,
+    r.pv1Voltage == null ? "—" : `${formatReportNumber(r.pv1Voltage)} V`,
+    r.pv2Voltage == null ? "—" : `${formatReportNumber(r.pv2Voltage)} V`,
+    r.temperatureC == null ? "—" : `${formatReportNumber(r.temperatureC)}°C`,
+    r.efficiencyPct == null ? "—" : `${formatReportNumber(r.efficiencyPct)}%`,
     r.status,
   ]);
 
@@ -440,9 +440,9 @@ export function exportBatteryReportToPdf({
     r.sn,
     r.plantName,
     r.nominalCapacity,
-    r.dailyChargeKwh == null ? "—" : `${r.dailyChargeKwh.toFixed(2)} kWh`,
-    r.dailyDischargeKwh == null ? "—" : `${r.dailyDischargeKwh.toFixed(2)} kWh`,
-    r.dailyCycles == null ? "—" : String(r.dailyCycles),
+    r.dailyChargeKwh == null ? "—" : `${formatReportNumber(r.dailyChargeKwh)} kWh`,
+    r.dailyDischargeKwh == null ? "—" : `${formatReportNumber(r.dailyDischargeKwh)} kWh`,
+    r.dailyCycles == null ? "—" : formatReportNumber(r.dailyCycles),
     r.currentSocPct == null ? "—" : `${Math.round(r.currentSocPct)}%`,
     r.healthSohPct == null ? "—" : `${Math.round(r.healthSohPct)}%`,
     r.temperatureC == null ? "—" : `${Math.round(r.temperatureC)}°C`,
