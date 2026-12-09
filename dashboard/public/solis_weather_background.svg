@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3840 2160" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eaf2f7"/>
+      <stop offset="0.58" stop-color="#f5f8fa"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.98"/>
+    </linearGradient>
+    <filter id="blur" x="-20%" y="-30%" width="140%" height="160%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+    <filter id="soft" x="-20%" y="-30%" width="140%" height="160%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <path id="cloud" d="M-120 80 C-80 35-20 35 15 72 C50 18 135 23 155 82 C205 65 245 93 250 132 H-120Z"/>
+  </defs>
+  <rect width="3840" height="2160" fill="url(#sky)"/>
+  <g fill="#fff" opacity=".58" filter="url(#blur)">
+    <use href="#cloud" transform="translate(360 360) scale(3.8)"/>
+    <use href="#cloud" transform="translate(2700 250) scale(3.1)"/>
+    <use href="#cloud" transform="translate(1600 780) scale(2.6)"/>
+  </g>
+  <g fill="#fff" opacity=".46" filter="url(#soft)">
+    <use href="#cloud">
+      <animateTransform attributeName="transform" type="translate" from="-900 520" to="4200 520" dur="82s" repeatCount="indefinite"/>
+    </use>
+    <use href="#cloud" transform="scale(1.35)">
+      <animateTransform attributeName="transform" type="translate" from="4400 980" to="-1200 980" dur="108s" repeatCount="indefinite"/>
+    </use>
+    <use href="#cloud" transform="scale(2.1)">
+      <animateTransform attributeName="transform" type="translate" from="-1800 1360" to="4700 1360" dur="135s" repeatCount="indefinite"/>
+    </use>
+  </g>
+  <rect y="1320" width="3840" height="840" fill="url(#fade)"/>
+</svg>

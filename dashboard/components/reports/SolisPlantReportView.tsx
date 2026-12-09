@@ -425,7 +425,7 @@ export default function SolisPlantReportView({ onSelectPlant, initialStationId =
       "Period": activeDateTab,
       "Report Date": reportDate,
       "Capacity (kWp)": st.capacityKwp,
-      [`Yield (${activeDateTab === "Day" ? "kWh" : "kWh / MWh"})`]: st.dailyYieldKwh,
+      [`${activeDateTab === "Day" ? "PV Yield" : "Yield"} (${activeDateTab === "Day" ? "kWh" : "kWh / MWh"})`]: st.dailyYieldKwh,
       "Self-Consumption (%)": `${formatReportNumber(st.selfConsumptionPct)}%`,
       "Grid Export (kWh)": st.gridSoldKwh,
       "Grid Purchased (kWh)": st.gridPurchasedKwh,

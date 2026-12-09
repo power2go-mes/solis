@@ -90,7 +90,7 @@ export function exportPlantReportToPdf({
       [
         "Plant Name",
         "Capacity (kWp)",
-        `${period} Yield (${yieldUnit})`,
+        `${period === "Day" ? "PV" : period} Yield (${yieldUnit})`,
         "Charge (kWh)",
         "Discharge (kWh)",
         "Consumption (kWh)",
