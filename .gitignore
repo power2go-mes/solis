@@ -55,3 +55,6 @@ scratch/
 
 dashboard/node_modules/
 *.pdf
+
+.baileys_auth/
+.wwebjs_auth/
