@@ -98,9 +98,9 @@ export default function SolisPvReportView() {
       animation: true,
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
       legend: { type: "scroll", top: 8, left: 8, right: 8, itemWidth: 10, itemHeight: 10, itemGap: 12, selectMode: "multiple", textStyle: { color: "#475569", fontSize: 12 } },
-      grid: { top: 62, right: 16, bottom: 62, left: 48, containLabel: true },
+      grid: { top: 58, right: 16, bottom: 86, left: 48, containLabel: true },
       dataZoom: [{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true, moveOnMouseWheel: true }],
-      xAxis: { type: "category", data: visibleRows.map(row => row.name), axisTick: { show: false }, axisLabel: { color: "#94a3b8", fontSize: 10, interval: 0, rotate: 28, margin: 12, hideOverlap: false } },
+      xAxis: { type: "category", data: visibleRows.map(row => row.name), axisTick: { show: false }, axisLabel: { color: "#94a3b8", fontSize: 10, interval: 0, rotate: 32, margin: 14, hideOverlap: false } },
       yAxis: { type: "value", name: "kWh", nameTextStyle: { color: "#94a3b8" }, axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { type: "dashed", color: "#f1f5f9" } } },
       series: series.map(([name, key, color]) => ({ name, type: "bar", data: visibleRows.map(row => Number((row as any)[key] ?? 0)), itemStyle: { color }, barMaxWidth: 12, barGap: "15%" })),
     }, true);
@@ -290,7 +290,7 @@ export default function SolisPvReportView() {
                 </button>;
               })}
             </div>
-            <div ref={pvChartRef} className="h-[380px] w-full sm:h-[460px]" aria-label="PV energy breakdown chart" />
+            <div ref={pvChartRef} className="h-[500px] w-full sm:h-[580px]" aria-label="PV energy breakdown chart" />
         </section>
       )}
 
