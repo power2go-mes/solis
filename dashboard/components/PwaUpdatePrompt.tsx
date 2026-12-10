@@ -8,8 +8,17 @@ export default function PwaUpdatePrompt() {
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
+    let removeVisibilityListener: (() => void) | undefined;
     navigator.serviceWorker.register("/sw.js").then((reg) => {
       setRegistration(reg);
+      // Check immediately and whenever the app returns to the foreground so
+      // installed PWAs do not remain on an old cached bundle.
+      reg.update().catch(() => undefined);
+      const checkForUpdate = () => {
+        if (document.visibilityState === "visible") reg.update().catch(() => undefined);
+      };
+      document.addEventListener("visibilitychange", checkForUpdate);
+      removeVisibilityListener = () => document.removeEventListener("visibilitychange", checkForUpdate);
       if (reg.waiting) setAvailable(true);
       reg.addEventListener("updatefound", () => {
         const worker = reg.installing;
@@ -19,6 +28,7 @@ export default function PwaUpdatePrompt() {
         });
       });
     }).catch(() => undefined);
+    return () => removeVisibilityListener?.();
   }, []);
 
   if (!available) return null;

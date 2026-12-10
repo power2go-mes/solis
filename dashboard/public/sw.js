@@ -30,10 +30,10 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: data.body,
-    icon: '/p2g-pwa-icon-v3.png',
+    icon: data.icon || '/p2g-pwa-icon-v3.png',
     // Use the branded PWA artwork for both the large notification icon and
     // the small launcher/badge slot (which otherwise falls back to Chrome).
-    badge: '/p2g-pwa-icon-v3.png',
+    badge: data.badge || '/p2g-pwa-icon-v3.png',
     vibrate: [300, 100, 300, 100, 300],
     silent: false,
     requireInteraction: true,
