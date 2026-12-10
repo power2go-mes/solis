@@ -1,10 +1,21 @@
-// P2G-CLOUD Service Worker v2026.12.10.2
+// P2G-NOC Service Worker v2026.12.10.3
+const SHELL_CACHE = 'p2g-noc-shell-v3';
 self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(['/','/manifest.json','/p2g-pwa-icon-v3.png','/icon-192.png','/icon-512.png'])));
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== SHELL_CACHE).map((key) => caches.delete(key))).then(() => self.clients.claim())));
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET' || !event.request.url.startsWith(self.location.origin)) return;
+  event.respondWith(fetch(event.request).catch(() => caches.match(event.request).then((cached) => cached || caches.match('/'))));
 });
 
 self.addEventListener('push', (event) => {

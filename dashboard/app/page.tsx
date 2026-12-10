@@ -81,6 +81,14 @@ function SolisCloudDashboard() {
   );
   const [selectedAlarmDetail, setSelectedAlarmDetail] = useState<AlarmDetailRecord | null>(null);
   const [navigationHistory, setNavigationHistory] = useState<Array<SidebarViewType | "plant_detail" | "alarm_detail">>([]);
+  useEffect(() => {
+    if (!viewParam && !stationIdParam) {
+      const savedView = localStorage.getItem("p2g_last_view") as SidebarViewType | null;
+      const savedPlant = localStorage.getItem("p2g_last_plant");
+      if (savedView) queueMicrotask(() => setActiveView(savedView));
+      if (savedPlant) queueMicrotask(() => setSelectedPlantId(savedPlant));
+    }
+  }, [stationIdParam, viewParam]);
 
   const navigateToView = (view: SidebarViewType | "plant_detail" | "alarm_detail") => {
     setNavigationHistory((prev) => [...prev, activeView]);
@@ -147,6 +155,17 @@ function SolisCloudDashboard() {
   const [overviewError, setOverviewError] = useState(false);
   const [overviewLoading, setOverviewLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [isOffline, setIsOffline] = useState(false);
+  useEffect(() => {
+    const online = () => setIsOffline(false);
+    const offline = () => setIsOffline(true);
+    setIsOffline(!navigator.onLine);
+    window.addEventListener("online", online);
+    window.addEventListener("offline", offline);
+    return () => { window.removeEventListener("online", online); window.removeEventListener("offline", offline); };
+  }, []);
+  useEffect(() => { localStorage.setItem("p2g_last_view", activeView); }, [activeView]);
+  useEffect(() => { localStorage.setItem("p2g_last_plant", selectedPlantId); }, [selectedPlantId]);
 
   // Detail View State (for 4 charts)
   const [plantsList, setPlantsList] = useState<PlantInfo[]>([]);
@@ -162,11 +181,17 @@ function SolisCloudDashboard() {
         setOverviewError(false);
         setOverviewSummary(data.summary);
         setOverviewPlants(data.plants);
+        localStorage.setItem("p2g_overview_cache", JSON.stringify({ summary: data.summary, plants: data.plants }));
       } else {
         setOverviewError(true);
       }
     } catch (err) {
       setOverviewError(true);
+      setIsOffline(true);
+      try {
+        const cached = JSON.parse(localStorage.getItem("p2g_overview_cache") || "null");
+        if (cached?.plants) { setOverviewPlants(cached.plants); setOverviewSummary(cached.summary); }
+      } catch { /* ignore invalid cache */ }
       console.error("Error loading SolisCloud overview data:", err);
     } finally {
       setOverviewLoading(false);
@@ -239,6 +264,7 @@ function SolisCloudDashboard() {
 
   return (
     <div className="min-h-screen bg-[#f7f9fa] font-sans text-slate-800 flex flex-col antialiased relative overflow-hidden">
+      {isOffline && <div className="fixed top-0 left-0 right-0 z-[90] bg-slate-900 px-3 py-1.5 text-center text-xs font-semibold text-white">Offline mode — showing last available data. <button className="ml-2 underline" onClick={() => loadOverviewData(true)}>Retry</button></div>}
       {desktop === null && <DashboardBootScreen />}
 
       {/* Decorative Solis Faint Watermark at Top */}
