@@ -27,9 +27,12 @@ export function SolisNavAlertBadge({ onClick }: SolisNavAlertBadgeProps) {
       const [data, solisData] = await Promise.all([nocRes.json(), solisRes.json()]);
       if (data.success && Array.isArray(data.incidents)) setIncidents(data.incidents);
       let readIds = new Set<string>();
-      try { readIds = new Set(JSON.parse(localStorage.getItem("solis_read_alarm_ids") || "[]").map(String)); } catch { /* ignore */ }
+      try {
+        const storedIds: unknown = JSON.parse(localStorage.getItem("solis_read_alarm_ids") || "[]");
+        if (Array.isArray(storedIds)) readIds = new Set<string>(storedIds.map((id) => String(id)));
+      } catch { /* ignore */ }
       const records = Array.isArray(solisData?.records) ? solisData.records : [];
-      const currentIds = new Set(records.map((record: { id: string }) => String(record.id)));
+      const currentIds: Set<string> = new Set<string>(records.map((record: { id: unknown }) => String(record.id)));
       const previousIds = solisAlarmSnapshot.current;
       if (previousIds && currentIds.size > previousIds.size) {
         const newCount = [...currentIds].filter((id) => !previousIds.has(id)).length;
