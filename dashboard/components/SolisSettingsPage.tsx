@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Settings, Download, Calendar, ShieldCheck, CheckCircle2, AlertCircle, FileText, Loader2, Building2, ThermometerSun, Activity, FileSpreadsheet, BatteryCharging } from "lucide-react";
+import { Settings, Download, Calendar, ShieldCheck, CheckCircle2, AlertCircle, FileText, Loader2, Building2, ThermometerSun, Activity, FileSpreadsheet, BatteryCharging, BellRing } from "lucide-react";
 import { exportToExcel } from "@/lib/excelExport";
 import { exportPlantReportToPdf } from "@/lib/pdfReportExport";
 
@@ -47,8 +47,25 @@ export default function SolisSettingsPage() {
   const [isExportingYesterdayPlantExcel, setIsExportingYesterdayPlantExcel] = useState<boolean>(false);
   const [exportSuccess, setExportSuccess] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [isSendingTestNotification, setIsSendingTestNotification] = useState(false);
+  const [notificationStatus, setNotificationStatus] = useState<string | null>(null);
 
   const selectedPlant = AUTHORIZED_PLANTS.find((p) => p.id === selectedPlantId) || AUTHORIZED_PLANTS[0];
+
+  const handleSendTestNotification = async () => {
+    setIsSendingTestNotification(true);
+    setNotificationStatus(null);
+    try {
+      const response = await fetch("/api/push/test", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to send test notification");
+      setNotificationStatus(`${result.sent ?? 0} delivered, ${result.failed ?? 0} failed`);
+    } catch (error) {
+      setNotificationStatus(error instanceof Error ? error.message : "Unable to send test notification");
+    } finally {
+      setIsSendingTestNotification(false);
+    }
+  };
   const dateQuerySuffix =
     dateMode === "custom" && startDate && endDate
       ? `&startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`
@@ -386,6 +403,11 @@ export default function SolisSettingsPage() {
             <div>
               <h1 className="text-xl font-bold text-slate-800">System Settings & Fleet Administration</h1>
               <p className="mt-1 text-xs font-medium text-slate-400">P2G-NOC v2026.12.10.4</p>
+              <button type="button" onClick={handleSendTestNotification} disabled={isSendingTestNotification} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60">
+                <BellRing className="h-3.5 w-3.5" />
+                {isSendingTestNotification ? "Sending test..." : "Send test notification"}
+              </button>
+              {notificationStatus && <p className="mt-2 text-xs font-medium text-slate-500">{notificationStatus}</p>}
             </div>
             <p className="text-xs text-slate-500">Configure P2G-Cloud parameters and export lifetime plant audits</p>
           </div>
