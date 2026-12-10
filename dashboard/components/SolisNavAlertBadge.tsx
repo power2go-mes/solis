@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { AlertTriangle, ShieldAlert } from "lucide-react";
 
 interface NocIncident {
@@ -16,6 +16,7 @@ interface SolisNavAlertBadgeProps {
 export function SolisNavAlertBadge({ onClick }: SolisNavAlertBadgeProps) {
   const [incidents, setIncidents] = useState<NocIncident[]>([]);
   const [solisAlarmCount, setSolisAlarmCount] = useState(0);
+  const solisAlarmSnapshot = useRef<Set<string> | null>(null);
 
   const fetchIncidents = useCallback(async () => {
     try {
@@ -27,7 +28,23 @@ export function SolisNavAlertBadge({ onClick }: SolisNavAlertBadgeProps) {
       if (data.success && Array.isArray(data.incidents)) setIncidents(data.incidents);
       let readIds = new Set<string>();
       try { readIds = new Set(JSON.parse(localStorage.getItem("solis_read_alarm_ids") || "[]").map(String)); } catch { /* ignore */ }
-      const unreadSolis = Array.isArray(solisData?.records) ? solisData.records.filter((record: {id: string}) => !readIds.has(String(record.id))).length : 0;
+      const records = Array.isArray(solisData?.records) ? solisData.records : [];
+      const currentIds = new Set(records.map((record: { id: string }) => String(record.id)));
+      const previousIds = solisAlarmSnapshot.current;
+      if (previousIds && currentIds.size > previousIds.size) {
+        const newCount = [...currentIds].filter((id) => !previousIds.has(id)).length;
+        if (newCount > 0 && "serviceWorker" in navigator && "Notification" in window && Notification.permission === "granted") {
+          navigator.serviceWorker.ready.then((registration) => registration.showNotification("P2G-NOC · Solis Alarm", {
+            body: `${newCount} new Solis alarm${newCount === 1 ? "" : "s"} detected.`,
+            icon: "/p2g-pwa-icon-v3.png",
+            badge: "/p2g-pwa-icon-v3.png",
+            tag: "p2g-solis-alarm",
+            data: { url: "/?view=om_alarms" },
+          })).catch(() => undefined);
+        }
+      }
+      solisAlarmSnapshot.current = currentIds;
+      const unreadSolis = records.filter((record: {id: string}) => !readIds.has(String(record.id))).length;
       setSolisAlarmCount(unreadSolis);
     } catch (e) {
       // ignore
