@@ -68,6 +68,7 @@ export default function SolisBatteryDetailsView({
   const [activeDateTab, setActiveDateTab] = useState<"Day" | "Month" | "Year" | "Lifetime" | "User-defined">("Day");
   const [currentDateStr, setCurrentDateStr] = useState("21/11/2026");
   const [isTreeExpanded, setIsTreeExpanded] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // Enabled parameters set
   const [selectedParams, setSelectedParams] = useState<Record<string, boolean>>(() => {
@@ -187,6 +188,17 @@ export default function SolisBatteryDetailsView({
       maxDischargeCurrent,
     };
   }, []);
+
+  const downloadChartCsv = () => {
+    const keys = Object.keys(chartData).filter(key => key !== "times");
+    const rows = chartData.times.map((time, index) => [time, ...keys.map(key => (chartData as unknown as Record<string, number[]>)[key][index] ?? "")]);
+    const csv = [keys.length ? ["Time", ...keys].join(",") : "Time", ...rows.map(row => row.join(","))].join("\n");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    link.download = `battery-${selectedSn}-${currentDateStr.replaceAll("/", "-")}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
 
   // Update ECharts
   useEffect(() => {
@@ -337,7 +349,7 @@ export default function SolisBatteryDetailsView({
       window.removeEventListener("resize", handleResize);
       chart.dispose();
     };
-  }, [selectedParams, chartData]);
+  }, [selectedParams, chartData, refreshKey]);
 
   return (
     <div className="flex bg-[#f5f7fa] min-h-screen text-slate-800 antialiased">
@@ -355,11 +367,11 @@ export default function SolisBatteryDetailsView({
         </div>
 
         <div className="flex items-center justify-center gap-1 border border-slate-200 rounded-lg p-1 text-xs text-slate-600 bg-white shadow-2xs">
-          <button className="text-slate-400 hover:text-slate-700 px-1">
+          <button type="button" aria-label="Previous page" className="text-slate-400 hover:text-slate-700 px-1">
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
           <span className="font-mono text-[11px] font-medium">1 / 1</span>
-          <button className="text-slate-400 hover:text-slate-700 px-1">
+          <button type="button" aria-label="Next page" className="text-slate-400 hover:text-slate-700 px-1">
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -376,7 +388,7 @@ export default function SolisBatteryDetailsView({
             <h1 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <span>Battery</span>
               <button
-                onClick={() => alert("Refreshed Battery Telemetry")}
+                onClick={() => setRefreshKey(key => key + 1)}
                 className="text-slate-400 hover:text-[#10b981]"
                 title="Refresh"
               >
@@ -609,7 +621,7 @@ export default function SolisBatteryDetailsView({
               </div>
 
               <button
-                onClick={() => alert("Downloading Battery Data CSV")}
+                onClick={downloadChartCsv}
                 className="p-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-500"
                 title="Download CSV"
               >

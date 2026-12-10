@@ -193,6 +193,9 @@ export default function SolisDevicesTab({
     if (statusFilter === "Offline" && inv.status !== "Offline") return false;
     return true;
   });
+  const totalPages = Math.max(1, Math.ceil(filteredInverters.length / pageSize));
+  const effectivePage = Math.min(currentPage, totalPages);
+  const paginatedInverters = filteredInverters.slice((effectivePage - 1) * pageSize, effectivePage * pageSize);
 
   const handleReset = () => {
     setSearchSn("");
@@ -450,7 +453,7 @@ export default function SolisDevicesTab({
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-slate-700">
-              {filteredInverters.map((inv: any, idx: number) => (
+              {paginatedInverters.map((inv: any, idx: number) => (
                 <tr
                   key={inv.sn || idx}
                   onClick={() => openInverterDetails(inv.sn)}
@@ -671,19 +674,19 @@ export default function SolisDevicesTab({
             <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
           </div>
           <div className="flex items-center gap-1">
-            <button className="px-2 py-0.5 border border-gray-200 rounded text-slate-400 hover:text-slate-800 disabled:opacity-40" disabled>
+            <button aria-label="Previous page" onClick={() => setCurrentPage(page => Math.max(1, page - 1))} disabled={effectivePage <= 1} className="px-2 py-0.5 border border-gray-200 rounded text-slate-400 hover:text-slate-800 disabled:opacity-40">
               &lt;
             </button>
             <span className="w-6 h-6 rounded border border-emerald-300 bg-emerald-50 text-[#10b981] font-semibold flex items-center justify-center">
-              1
+              {effectivePage} / {totalPages}
             </span>
-            <button className="px-2 py-0.5 border border-gray-200 rounded text-slate-400 hover:text-slate-800 disabled:opacity-40" disabled>
+            <button aria-label="Next page" onClick={() => setCurrentPage(page => Math.min(totalPages, page + 1))} disabled={effectivePage >= totalPages} className="px-2 py-0.5 border border-gray-200 rounded text-slate-400 hover:text-slate-800 disabled:opacity-40">
               &gt;
             </button>
           </div>
           <div className="flex items-center gap-1">
             <span>Go to</span>
-            <input
+            <input aria-label="Go to page"
               type="text"
               value={goToPage}
               onChange={(e) => setGoToPage(e.target.value)}

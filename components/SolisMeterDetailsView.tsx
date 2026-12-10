@@ -42,6 +42,8 @@ export default function SolisMeterDetailsView({
   const [currentDateStr, setCurrentDateStr] = useState("20/11/2026");
   const [activeDateTab, setActiveDateTab] = useState<"Day" | "Month" | "Year" | "Lifetime">("Day");
   const [activePowerChecked, setActivePowerChecked] = useState(true);
+  const [meterTimes, setMeterTimes] = useState<string[]>([]);
+  const [activePowerSeries, setActivePowerSeries] = useState<(number | null)[]>([]);
 
   // Chart ref
   const chartRef = useRef<HTMLDivElement>(null);
@@ -53,30 +55,25 @@ export default function SolisMeterDetailsView({
     setTimeout(() => setCopied(false), 1500);
   };
 
+  const downloadMeterCsv = () => {
+    const csv = ["Time,Active Power (kW)", ...meterTimes.map((time, index) => `${time},${activePowerSeries[index] ?? ""}`)].join("\n");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    link.download = `meter-${meterSn}-${currentDateStr.replaceAll("/", "-")}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
+
   const handlePrevDate = () => {
-    if (activeDateTab === "Day") {
-      if (currentDateStr === "20/11/2026") setCurrentDateStr("19/11/2026");
-      else if (currentDateStr === "19/11/2026") setCurrentDateStr("18/11/2026");
-    } else if (activeDateTab === "Month") {
-      if (currentDateStr === "11/2026") setCurrentDateStr("10/2026");
-      else if (currentDateStr === "10/2026") setCurrentDateStr("09/2026");
-    } else if (activeDateTab === "Year") {
-      if (currentDateStr === "2026") setCurrentDateStr("2025");
-      else if (currentDateStr === "2025") setCurrentDateStr("2024");
-    }
+    if (activeDateTab === "Day") { const [day, month, year] = currentDateStr.split("/").map(Number); const date = new Date(year, month - 1, day - 1); setCurrentDateStr(`${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}/${date.getFullYear()}`); }
+    else if (activeDateTab === "Month") { const [month, year] = currentDateStr.split("/").map(Number); const date = new Date(year, month - 2, 1); setCurrentDateStr(`${String(date.getMonth() + 1).padStart(2, "0")}/${date.getFullYear()}`); }
+    else if (activeDateTab === "Year") setCurrentDateStr(String(Number(currentDateStr) - 1));
   };
 
   const handleNextDate = () => {
-    if (activeDateTab === "Day") {
-      if (currentDateStr === "18/11/2026") setCurrentDateStr("19/11/2026");
-      else if (currentDateStr === "19/11/2026") setCurrentDateStr("20/11/2026");
-    } else if (activeDateTab === "Month") {
-      if (currentDateStr === "09/2026") setCurrentDateStr("10/2026");
-      else if (currentDateStr === "10/2026") setCurrentDateStr("11/2026");
-    } else if (activeDateTab === "Year") {
-      if (currentDateStr === "2024") setCurrentDateStr("2025");
-      else if (currentDateStr === "2025") setCurrentDateStr("2026");
-    }
+    if (activeDateTab === "Day") { const [day, month, year] = currentDateStr.split("/").map(Number); const date = new Date(year, month - 1, day + 1); setCurrentDateStr(`${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}/${date.getFullYear()}`); }
+    else if (activeDateTab === "Month") { const [month, year] = currentDateStr.split("/").map(Number); const date = new Date(year, month, 1); setCurrentDateStr(`${String(date.getMonth() + 1).padStart(2, "0")}/${date.getFullYear()}`); }
+    else if (activeDateTab === "Year") setCurrentDateStr(String(Number(currentDateStr) + 1));
   };
 
   const handleTabChange = (tab: "Day" | "Month" | "Year" | "Lifetime") => {
@@ -96,6 +93,8 @@ export default function SolisMeterDetailsView({
     chartInstance.current = chart;
 
     let option: echarts.EChartsOption = {};
+    setMeterTimes([]);
+    setActivePowerSeries([]);
 
     if (activeDateTab === "Day") {
       const times: string[] = [];
@@ -127,6 +126,8 @@ export default function SolisMeterDetailsView({
         }
       }
 
+      setMeterTimes(times);
+      setActivePowerSeries(activePower);
       option = {
         animation: false,
         grid: { top: 25, left: 45, right: 25, bottom: 30 },
@@ -555,7 +556,7 @@ export default function SolisMeterDetailsView({
               </div>
 
               <button
-                onClick={() => alert("Exporting Meter Chart CSV")}
+                onClick={downloadMeterCsv}
                 className="p-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 text-slate-500"
                 title="Download Data"
               >

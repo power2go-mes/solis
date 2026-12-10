@@ -183,10 +183,11 @@ export default function SolisPlantTable({
   // Pagination calculation
   const totalItems = filteredPlants.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const effectivePage = Math.min(currentPage, totalPages);
   const paginatedPlants = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
+    const start = (effectivePage - 1) * pageSize;
     return filteredPlants.slice(start, start + pageSize);
-  }, [filteredPlants, currentPage, pageSize]);
+  }, [filteredPlants, effectivePage, pageSize]);
 
   // Export CSV Functionality
   const exportCsv = () => {
@@ -277,7 +278,7 @@ export default function SolisPlantTable({
               const isSelected = activeTab === tab;
               const count = counts[tab];
               return (
-                <button
+              <button
                   key={tab}
                   onClick={() => {
                     setActiveTab(tab);
@@ -302,11 +303,11 @@ export default function SolisPlantTable({
         <div className="flex flex-col sm:flex-row items-center gap-3.5">
           {/* Filter 1: Search */}
           <div className="flex-1 w-full">
-            <label className="block text-[11px] font-normal text-slate-600 mb-1.5">
+            <label htmlFor="plant-search" className="block text-[11px] font-normal text-slate-600 mb-1.5">
               Search
             </label>
             <input
-              type="text"
+              id="plant-search" type="text"
               placeholder="Search for Plant/Address/ID"
               value={searchQuery}
               onChange={(e) => {
@@ -319,12 +320,12 @@ export default function SolisPlantTable({
 
           {/* Filter 2: My Favorites (Favorite / Non-Favorite) */}
           <div className="w-full sm:w-56">
-            <label className="block text-[11px] font-normal text-slate-600 mb-1.5">
+            <label htmlFor="plant-favorites" className="block text-[11px] font-normal text-slate-600 mb-1.5">
               My Favorites
             </label>
             <div className="relative">
               <select
-                value={favoritesFilter}
+                id="plant-favorites" value={favoritesFilter}
                 onChange={(e) => {
                   setFavoritesFilter(e.target.value);
                   setCurrentPage(1);
@@ -341,7 +342,7 @@ export default function SolisPlantTable({
 
           {/* Action Buttons */}
           <div className="flex items-center gap-2 self-end sm:self-auto sm:mt-6">
-            <button
+              <button
               onClick={() => setCurrentPage(1)}
               className="px-5 py-2 rounded-lg text-xs font-normal border border-emerald-300 bg-white text-[#10b981] hover:bg-emerald-50 transition-all shadow-2xs active:scale-95"
             >
@@ -674,8 +675,9 @@ export default function SolisPlantTable({
           {/* Navigation Arrows & Current Page */}
           <div className="flex items-center gap-1">
             <button
+              aria-label="Previous page"
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              disabled={currentPage <= 1}
+              disabled={effectivePage <= 1}
               className="p-1 rounded border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
@@ -683,7 +685,7 @@ export default function SolisPlantTable({
 
             {Array.from({ length: totalPages }).map((_, i) => {
               const p = i + 1;
-              const isCurrent = p === currentPage;
+              const isCurrent = p === effectivePage;
               return (
                 <button
                   key={p}
@@ -700,8 +702,9 @@ export default function SolisPlantTable({
             })}
 
             <button
+              aria-label="Next page"
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              disabled={currentPage >= totalPages}
+              disabled={effectivePage >= totalPages}
               className="p-1 rounded border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               <ChevronRight className="w-3.5 h-3.5" />
@@ -710,9 +713,9 @@ export default function SolisPlantTable({
 
           {/* Go To Page Input */}
           <form onSubmit={handleGoToPage} className="flex items-center gap-1.5 pl-2">
-            <span>Go to</span>
+            <label htmlFor="plant-go-to">Go to</label>
             <input
-              type="text"
+              id="plant-go-to" type="text"
               value={goToPageInput}
               onChange={(e) => setGoToPageInput(e.target.value)}
               className="w-9 py-0.5 text-center bg-white border border-gray-200 rounded text-xs text-slate-800 focus:outline-none focus:border-[#10b981]"

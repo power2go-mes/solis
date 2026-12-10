@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, RefreshCw, Sun } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, FileText, RefreshCw, Sun } from "lucide-react";
 import { exportToExcel } from "@/lib/excelExport";
 
 const periods = ["Day", "Month", "Year", "Custom"] as const;
 type Period = (typeof periods)[number];
 const benchmarks = [3.5, 4, 4.5];
+const reportTitle = "PV Generation & Ideal Yield Report";
 const labels = ["Plant Name", "Installed Solar (kWp)", "Ideal Generation (3.5H | 4H | 4.5H) (kWh)", "Yield (kWh)", "Performance @4H (%)"];
 const colors = ["text-amber-700", "text-emerald-700", "text-blue-700"];
 const iso = (date: Date) => date.toISOString().slice(0, 10);
@@ -33,6 +34,8 @@ export default function SolisPvReportView() {
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
   const [refresh, setRefresh] = useState(0);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState(false);
   const currentDay = today();
   const periodDate = period === "Month" ? date.slice(0, 7) + "-01"
     : period === "Year" ? date.slice(0, 4) + "-01-01" : date;
@@ -55,9 +58,12 @@ export default function SolisPvReportView() {
     };
   }) ?? [];
 
+  const selection = custom ? from + " to " + to : period === "Year" ? date.slice(0, 4)
+    : period === "Month" ? date.slice(0, 7) : date;
+  const reportFilename = "pv-report-" + selection.replaceAll(" ", "-");
+  const exportDisabled = !rows.length || loading || !valid;
+
   const exportReport = () => {
-    const selection = custom ? from + " to " + to : period === "Year" ? date.slice(0, 4)
-      : period === "Month" ? date.slice(0, 7) : date;
     exportToExcel([
       {sheetName: "PV Report", data: rows.map(row => ({
         [labels[0]]: row.name,
@@ -67,7 +73,51 @@ export default function SolisPvReportView() {
         [labels[4]]: row.performance ?? "Unavailable",
       }))},
       {sheetName: "Filters", data: [{Period: period, Selection: selection}]},
-    ], "pv-report-" + selection.replaceAll(" ", "-"), {centered: true});
+    ], reportFilename, {centered: true});
+  };
+
+  const exportPdf = async () => {
+    setExportingPdf(true);
+    setPdfError(false);
+    try {
+      const [{ jsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
+      const doc = new jsPDF({ orientation: "landscape", format: "a4" });
+      const reportGreen = "#107a43";
+      doc.setProperties({ title: reportTitle });
+      doc.setFillColor(reportGreen);
+      doc.rect(0, 0, doc.internal.pageSize.getWidth(), 22, "F");
+      doc.setTextColor("#ffffff");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(15);
+      doc.text(reportTitle, 14, 11);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.text("P2G-CLOUD", 14, 17);
+      doc.setTextColor("#334155");
+      doc.text(`${period} | ${selection}`, 14, 30);
+
+      autoTable(doc, {
+        startY: 35,
+        head: [labels],
+        body: rows.map(row => [
+          row.name,
+          row.installed ?? "Unavailable",
+          row.ideal.length ? row.ideal.join(" | ") : "Unavailable",
+          row.yield,
+          row.performance ?? "Unavailable",
+        ]),
+        styles: { halign: "center", textColor: "#1e293b" },
+        headStyles: { fillColor: reportGreen, textColor: "#ffffff" },
+        alternateRowStyles: { fillColor: "#f0fdf4" },
+        columnStyles: { 0: { halign: "left", fontStyle: "bold" }, 3: { fontStyle: "bold" } },
+        rowPageBreak: "avoid",
+      });
+      doc.save(reportFilename + ".pdf");
+    } catch {
+      setPdfError(true);
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
   useEffect(() => {
@@ -100,7 +150,7 @@ export default function SolisPvReportView() {
             <Sun className="size-5" />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-slate-900">PV Generation &amp; Ideal Yield Report</h1>
+            <h1 className="text-lg font-bold text-slate-900">{reportTitle}</h1>
             <p className="text-xs text-slate-600">Ideal generation uses the installed capacity and each plant’s recorded days in the selected period.</p>
           </div>
         </div>
@@ -120,12 +170,17 @@ export default function SolisPvReportView() {
             className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold disabled:opacity-50">
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
           </button>
-          <button type="button" disabled={!rows.length || loading || !valid} onClick={exportReport}
+          <button type="button" disabled={exportDisabled} onClick={exportReport}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-emerald-200 px-3 text-xs font-semibold text-emerald-700 disabled:opacity-50">
             <Download size={14} /> Export Report
           </button>
+          <button type="button" disabled={exportDisabled || exportingPdf} onClick={exportPdf}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-emerald-200 px-3 text-xs font-semibold text-emerald-700 disabled:opacity-50">
+            <FileText size={14} /> {exportingPdf ? "Exporting PDF…" : "Export PDF"}
+          </button>
             </div>
           </div>
+          {pdfError && <p role="alert" className="text-xs text-red-700">Could not export the PDF. Try again.</p>}
           <div className="flex min-w-0 items-end">
           {!custom && (
             <div className="flex min-w-0 items-center rounded-lg bg-slate-100">

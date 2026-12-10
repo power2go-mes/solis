@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Settings, Download, Calendar, ShieldCheck, CheckCircle2, AlertCircle, FileText, Loader2, Building2, ThermometerSun, Activity, FileSpreadsheet, BatteryCharging } from "lucide-react";
+import { exportToExcel } from "@/lib/excelExport";
 import { exportPlantReportToPdf } from "@/lib/pdfReportExport";
 
 interface PlantOption {
@@ -43,6 +44,7 @@ export default function SolisSettingsPage() {
   const [isExportingBatteryExcel, setIsExportingBatteryExcel] = useState<boolean>(false);
   const [isExportingForensic, setIsExportingForensic] = useState<boolean>(false);
   const [isExportingYesterdayBattery, setIsExportingYesterdayBattery] = useState<boolean>(false);
+  const [isExportingYesterdayPlantExcel, setIsExportingYesterdayPlantExcel] = useState<boolean>(false);
   const [exportSuccess, setExportSuccess] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -82,6 +84,67 @@ export default function SolisSettingsPage() {
       setExportError(err.message || "Failed to download yesterday's battery report.");
     } finally {
       setIsExportingYesterdayBattery(false);
+    }
+  };
+
+  const handleExportYesterdayPlantExcel = async () => {
+    setIsExportingYesterdayPlantExcel(true);
+    setExportSuccess(null);
+    setExportError(null);
+
+    try {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      const yesterdayDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(d);
+      const response = await fetch(`/api/reports?type=plant&period=day&date=${yesterdayDate}`);
+
+      if (!response.ok) {
+        const errJson = await response.json().catch(() => ({}));
+        throw new Error(errJson.error || `HTTP ${response.status}: Failed to fetch yesterday's plant report`);
+      }
+
+      const data = await response.json();
+      if (!data.success || !Array.isArray(data.rows)) {
+        throw new Error(data.error || "Yesterday's plant report data is unavailable.");
+      }
+
+      const excelRows = data.rows.map((row: {
+        id: string;
+        name: string;
+        capacityKwp: number;
+        yieldKwh: number;
+        chargeKwh: number;
+        dischargeKwh: number;
+        consumptionKwh: number;
+        gridSoldKwh: number;
+        gridPurchasedKwh: number;
+        selfConsumptionPct: number;
+        specificYieldH: number;
+      }) => ({
+        "Report Date": yesterdayDate,
+        "Plant ID": row.id,
+        "Plant Name": row.name,
+        "Capacity (kWp)": row.capacityKwp,
+        "Solar PV Yield (kWh)": row.yieldKwh,
+        "Battery Charge (kWh)": row.chargeKwh,
+        "Battery Discharge (kWh)": row.dischargeKwh,
+        "Consumption (kWh)": row.consumptionKwh,
+        "Grid Export (kWh)": row.gridSoldKwh,
+        "Grid Purchased (kWh)": row.gridPurchasedKwh,
+        "Self-Consumption (%)": `${row.selfConsumptionPct}%`,
+        "Specific Yield (h)": row.specificYieldH,
+      }));
+
+      exportToExcel(
+        [{ sheetName: "Yesterday Plant Report", data: excelRows }],
+        `P2G_CLOUD_Plant_Report_Day_${yesterdayDate}`
+      );
+      setExportSuccess(`Successfully downloaded Yesterday's Plant Report Excel (${yesterdayDate})!`);
+    } catch (err: unknown) {
+      console.error("Yesterday plant Excel export error:", err);
+      setExportError(err instanceof Error ? err.message : "Failed to download yesterday's plant Excel report.");
+    } finally {
+      setIsExportingYesterdayPlantExcel(false);
     }
   };
 
@@ -632,7 +695,7 @@ export default function SolisSettingsPage() {
             {/* Yesterday's Battery Report (PDF) */}
             <button
               onClick={handleExportYesterdayBatteryReport}
-              disabled={isExporting || isExportingTemp || isExportingTempExcel || isExportingBatteryTemp || isExportingBatteryExcel || isExportingForensic || isExportingYesterdayBattery}
+              disabled={isExporting || isExportingTemp || isExportingTempExcel || isExportingBatteryTemp || isExportingBatteryExcel || isExportingForensic || isExportingYesterdayBattery || isExportingYesterdayPlantExcel}
               className={`w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm border transition-all ${
                 isExportingYesterdayBattery
                   ? "bg-emerald-100 text-emerald-700 border-emerald-300 cursor-not-allowed"
@@ -642,12 +705,34 @@ export default function SolisSettingsPage() {
               {isExportingYesterdayBattery ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
-                  <span>Generating Yesterday's Report...</span>
+                  <span>Generating Yesterday&apos;s Report...</span>
                 </>
               ) : (
                 <>
                   <Download className="w-4 h-4 text-emerald-600" />
-                  <span>Yesterday's Plant Report (PDF)</span>
+                  <span>Yesterday&apos;s Plant Report (PDF)</span>
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={handleExportYesterdayPlantExcel}
+              disabled={isExporting || isExportingTemp || isExportingTempExcel || isExportingBatteryTemp || isExportingBatteryExcel || isExportingForensic || isExportingYesterdayBattery || isExportingYesterdayPlantExcel}
+              className={`w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-sm border transition-all ${
+                isExportingYesterdayPlantExcel
+                  ? "bg-emerald-100 text-emerald-700 border-emerald-300 cursor-not-allowed"
+                  : "bg-white hover:bg-emerald-50 active:scale-98 text-emerald-700 border-emerald-300 shadow-emerald-500/10"
+              }`}
+            >
+              {isExportingYesterdayPlantExcel ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+                  <span>Generating Yesterday&apos;s Excel...</span>
+                </>
+              ) : (
+                <>
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                  <span>Yesterday&apos;s Plant Report (Excel)</span>
                 </>
               )}
             </button>
