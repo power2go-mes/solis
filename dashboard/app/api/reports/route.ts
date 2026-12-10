@@ -57,14 +57,26 @@ export async function GET(request: NextRequest) {
       const { rows } = await pool.query(`
         SELECT d.station_id AS id, COALESCE(l.station_name, d.station_id) AS name,
                l.installed_capacity_kw AS "capacityKwp",
-               SUM(d.solar_pv_kwh) AS "yieldKwh", COUNT(DISTINCT d.energy_date)::int AS "recordedDays"
+               SUM(COALESCE(d.grid_purchased_kwh, 0)) AS "importKwh",
+               SUM(COALESCE(d.house_load_kwh, 0)) AS "consumptionKwh",
+               SUM(COALESCE(d.battery_discharge_kwh, 0)) AS "dischargeKwh",
+               SUM(COALESCE(d.battery_charge_kwh, 0)) AS "chargeKwh",
+               SUM(COALESCE(d.solar_pv_kwh, 0)) AS "actualGenKwh",
+               SUM(COALESCE(d.grid_sold_kwh, 0)) AS "exportKwh",
+               COUNT(DISTINCT d.energy_date)::int AS "recordedDays",
+               CASE WHEN l.installed_capacity_kw > 0 AND COUNT(DISTINCT d.energy_date) > 0
+                    THEN ROUND(SUM(COALESCE(d.solar_pv_kwh, 0)) / (l.installed_capacity_kw * COUNT(DISTINCT d.energy_date) * 4) * 100)
+                    ELSE NULL END AS "efficiencyPct",
+               CASE WHEN l.installed_capacity_kw > 0
+                    THEN ROUND(l.installed_capacity_kw * COUNT(DISTINCT d.energy_date) * 4)
+                    ELSE NULL END AS "generation4hKwh"
         FROM solis_daily_energy d
         LEFT JOIN solis_telemetry_latest l USING (station_id)
         WHERE ($1::date IS NULL OR d.energy_date >= $1::date)
           AND d.energy_date <= LEAST($2::date, (now() AT TIME ZONE 'Asia/Karachi')::date)
           AND d.solar_pv_kwh IS NOT NULL
         GROUP BY d.station_id, l.station_name, l.installed_capacity_kw
-        ORDER BY SUM(d.solar_pv_kwh) DESC, d.station_id
+        ORDER BY SUM(COALESCE(d.solar_pv_kwh, 0)) DESC, d.station_id
       `, [period === "lifetime" ? null : fromDate, period === "lifetime" ? "infinity" : toDate]);
       return NextResponse.json({ success: true, rows });
     }

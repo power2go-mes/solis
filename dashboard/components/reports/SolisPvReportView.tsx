@@ -6,10 +6,10 @@ import { exportToExcel } from "@/lib/excelExport";
 
 const periods = ["Day", "Month", "Year", "Custom"] as const;
 type Period = (typeof periods)[number];
-const benchmarks = [3.5, 4, 4.5];
 const reportTitle = "PV Generation & Ideal Yield Report";
-const labels = ["Plant Name", "Installed Solar (kWp)", "Ideal Generation (3.5H | 4H | 4.5H) (kWh)", "Yield (kWh)", "Performance @4H (%)"];
-const colors = ["text-amber-700", "text-emerald-700", "text-blue-700"];
+const labels = ["Plant Name", "Import (kWh)", "Consumption (kWh)", "Discharge (kWh)", "Charge (kWh)", "Actual Gen (kWh)", "Efficiency", "Generation at 4H (kWh)", "Installed Solar (KW)", "Export (kWh)"];
+const excelHeaderRows = [["Plant Name", "Import", "Consumption", "Discharge", "Charge", "Actual Gen", "Efficiency", "Generation", "Installed Solar", "Export"], ["", "(kWh)", "(kWh)", "(kWh)", "(kWh)", "(kWh)", "(kWh)", "at 4H (kWh)", "(KW)", "(kWh)"]];
+const pdfHeaders = ["Plant Name", "Import\n(kWh)", "Consumption\n(kWh)", "Discharge\n(kWh)", "Charge\n(kWh)", "Actual Gen\n(kWh)", "Efficiency\n(kWh)", "Generation\nat 4H (kWh)", "Installed Solar\n(KW)", "Export\n(kWh)"];
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
 
@@ -17,7 +17,14 @@ interface PvPlantRow {
   id: string;
   name: string;
   capacityKwp: string | null;
-  yieldKwh: string;
+  importKwh: string | null;
+  consumptionKwh: string | null;
+  dischargeKwh: string | null;
+  chargeKwh: string | null;
+  actualGenKwh: string | null;
+  exportKwh: string | null;
+  efficiencyPct: string | null;
+  generation4hKwh: string | null;
   recordedDays: number;
 }
 
@@ -48,13 +55,17 @@ export default function SolisPvReportView() {
   const nextDate = shiftDate(date, period, 1);
   const rows = settled?.rows.map(row => {
     const capacity = Number(row.capacityKwp);
-    const expected = capacity * row.recordedDays;
     return {
       ...row,
       installed: capacity > 0 ? Math.round(capacity) : null,
-      ideal: expected > 0 ? benchmarks.map(hours => Math.round(expected * hours)) : [],
-      yield: Math.round(Number(row.yieldKwh)),
-      performance: expected > 0 ? Math.round(Number(row.yieldKwh) / (expected * 4) * 100) : null,
+      import: Math.round(Number(row.importKwh) || 0),
+      consumption: Math.round(Number(row.consumptionKwh) || 0),
+      discharge: Math.round(Number(row.dischargeKwh) || 0),
+      charge: Math.round(Number(row.chargeKwh) || 0),
+      actualGen: Math.round(Number(row.actualGenKwh) || 0),
+      efficiency: row.efficiencyPct == null ? null : Math.round(Number(row.efficiencyPct)),
+      generation4h: row.generation4hKwh == null ? null : Math.round(Number(row.generation4hKwh)),
+      export: Math.round(Number(row.exportKwh) || 0),
     };
   }) ?? [];
 
@@ -62,18 +73,25 @@ export default function SolisPvReportView() {
     : period === "Month" ? date.slice(0, 7) : date;
   const reportFilename = "pv-report-" + selection.replaceAll(" ", "-");
   const exportDisabled = !rows.length || loading || !valid;
+  const pdfDate = /^\d{4}-\d{2}-\d{2}$/.test(selection)
+    ? new Intl.DateTimeFormat("en-GB", {day: "2-digit", month: "long", year: "numeric", timeZone: "UTC"}).format(new Date(`${selection}T00:00:00Z`))
+    : selection;
 
   const exportReport = () => {
     exportToExcel([
       {sheetName: "PV Report", data: rows.map(row => ({
         [labels[0]]: row.name,
-        [labels[1]]: row.installed ?? "Unavailable",
-        [labels[2]]: row.ideal.length ? row.ideal.join(" | ") : "Unavailable",
-        [labels[3]]: row.yield,
-        [labels[4]]: row.performance ?? "Unavailable",
+        [labels[1]]: row.import,
+        [labels[2]]: row.consumption,
+        [labels[3]]: row.discharge,
+        [labels[4]]: row.charge,
+        [labels[5]]: row.actualGen,
+        [labels[6]]: row.efficiency ?? "Unavailable",
+        [labels[7]]: row.generation4h ?? "Unavailable",
+        [labels[8]]: row.installed ?? "Unavailable",
+        [labels[9]]: row.export,
       }))},
-      {sheetName: "Filters", data: [{Period: period, Selection: selection}]},
-    ], reportFilename, {centered: true});
+    ], reportFilename, {centered: true, headerRows: excelHeaderRows});
   };
 
   const exportPdf = async () => {
@@ -82,34 +100,34 @@ export default function SolisPvReportView() {
     try {
       const [{ jsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
       const doc = new jsPDF({ orientation: "landscape", format: "a4" });
-      const reportGreen = "#107a43";
       doc.setProperties({ title: reportTitle });
-      doc.setFillColor(reportGreen);
-      doc.rect(0, 0, doc.internal.pageSize.getWidth(), 22, "F");
-      doc.setTextColor("#ffffff");
+      doc.setTextColor("#000000");
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(15);
-      doc.text(reportTitle, 14, 11);
+      doc.setFontSize(18);
+      doc.text(`P2G CLOUD - ${period === "Day" ? "Yesterday Plant" : "PV Plant"} Report`, 14, 16);
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(9);
-      doc.text("P2G-CLOUD", 14, 17);
-      doc.setTextColor("#334155");
-      doc.text(`${period} | ${selection}`, 14, 30);
+      doc.setFontSize(11);
+      doc.text(`Report date: ${pdfDate}`, 14, 25);
 
       autoTable(doc, {
-        startY: 35,
-        head: [labels],
+        startY: 34,
+        head: [pdfHeaders],
         body: rows.map(row => [
           row.name,
+          row.import,
+          row.consumption,
+          row.discharge,
+          row.charge,
+          row.actualGen,
+          row.efficiency ?? "Unavailable",
+          row.generation4h ?? "Unavailable",
           row.installed ?? "Unavailable",
-          row.ideal.length ? row.ideal.join(" | ") : "Unavailable",
-          row.yield,
-          row.performance ?? "Unavailable",
+          row.export,
         ]),
-        styles: { halign: "center", textColor: "#1e293b" },
-        headStyles: { fillColor: reportGreen, textColor: "#ffffff" },
-        alternateRowStyles: { fillColor: "#f0fdf4" },
-        columnStyles: { 0: { halign: "left", fontStyle: "bold" }, 3: { fontStyle: "bold" } },
+        styles: { halign: "center", textColor: "#111111", fontSize: 9, cellPadding: 3.5, lineColor: [190, 190, 190], lineWidth: 0.2 },
+        headStyles: { fillColor: [236, 236, 236], textColor: [0, 0, 0], fontStyle: "bold", halign: "center" },
+        alternateRowStyles: { fillColor: [248, 248, 248] },
+        columnStyles: { 0: { halign: "center", cellWidth: 48 } },
         rowPageBreak: "avoid",
       });
       doc.save(reportFilename + ".pdf");
@@ -225,47 +243,29 @@ export default function SolisPvReportView() {
         </div>
       </section>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-busy={loading}>
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm" aria-busy={loading}>
         {!valid || loading || settled?.failed || !rows.length ? (
           <p role={settled?.failed ? "alert" : "status"} className="p-6 text-center text-sm text-slate-600">
             {!valid ? "Choose a valid From and To date." : loading ? "Loading PV report…" : settled?.failed ? "Could not load the PV report. Select Refresh to try again." : "No PV yield readings for this period."}
           </p>
         ) : (
-          <table className="w-full table-fixed border-collapse text-center text-[11px] tabular-nums sm:table-auto sm:text-sm">
+          <table className="w-full min-w-[1000px] table-fixed border-collapse text-center text-[11px] tabular-nums sm:table-auto sm:text-sm">
             <colgroup>
-              <col className="w-[24%] sm:w-auto" />
-              <col className="w-[16%] sm:w-auto" />
-              <col className="w-[29%] sm:w-auto" />
-              <col className="w-[14%] sm:w-auto" />
-              <col className="w-[17%] sm:w-auto" />
+              <col className="w-[18%] sm:w-auto" />
+              {labels.slice(1).map(label => <col key={label} className="w-[9%] sm:w-auto" />)}
             </colgroup>
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                {labels.map((label, index) => <th key={label} scope="col" className={`px-1 py-2 text-[10px] leading-tight [overflow-wrap:anywhere] sm:px-4 sm:py-3 sm:text-xs ${index === 0 ? "text-left" : "text-center"}`}>{label}</th>)}
+                {excelHeaderRows[0].map((label, index) => <th key={label} scope="col" className={`px-1 py-1 text-[10px] leading-tight sm:px-4 sm:py-2 sm:text-xs ${index === 0 ? "text-left" : "text-center"}`}><span className="block">{label}</span><span className="block font-normal">{excelHeaderRows[1][index]}</span></th>)}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {rows.map(row => {
-                const {performance} = row;
-                return (
+              {rows.map(row => (
                   <tr key={row.id} className="hover:bg-slate-50">
                     <td className="px-1 py-2 text-left font-semibold text-slate-900 [overflow-wrap:anywhere] sm:px-4 sm:py-3">{row.name}</td>
-                    <td className="px-1 py-2 [overflow-wrap:anywhere] sm:px-4 sm:py-3">{row.installed ?? "Unavailable"}</td>
-                    <td className="px-1 py-2 font-medium [overflow-wrap:anywhere] sm:px-4 sm:py-3">
-                      {row.ideal.length ? <span className="inline-flex flex-wrap justify-center gap-x-1">
-                        {row.ideal.map((value, index) => <span className={colors[index]} key={benchmarks[index]}>
-                          {index > 0 && <span className="mr-1 text-slate-400">|</span>}{value}
-                        </span>)}
-                      </span> : "Unavailable"}
-                    </td>
-                    <td className="px-1 py-2 font-semibold text-emerald-700 [overflow-wrap:anywhere] sm:px-4 sm:py-3">{row.yield}</td>
-                    <td className="px-1 py-2 [overflow-wrap:anywhere] sm:px-4 sm:py-3">
-                      {performance === null ? "Unavailable" : <span className={"rounded-md px-1 py-0.5 font-semibold sm:px-2 " +
-                        (performance >= 80 ? "bg-emerald-50 text-emerald-700" : performance >= 50 ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-700")}>{performance}</span>}
-                    </td>
+                    {[row.import, row.consumption, row.discharge, row.charge, row.actualGen, row.efficiency, row.generation4h, row.installed, row.export].map((value, index) => <td key={labels[index + 1]} className="px-1 py-2 [overflow-wrap:anywhere] sm:px-4 sm:py-3">{value ?? "Unavailable"}</td>)}
                   </tr>
-                );
-              })}
+              ))}
             </tbody>
           </table>
         )}

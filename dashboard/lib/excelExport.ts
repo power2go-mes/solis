@@ -6,7 +6,7 @@ import * as XLSX from "xlsx";
 export function exportToExcel(
   sheets: { sheetName: string; data: Record<string, any>[] }[],
   fileName: string,
-  options?: { centered?: boolean }
+  options?: { centered?: boolean; headerRows?: string[][] }
 ) {
   const wb = XLSX.utils.book_new();
 
@@ -22,12 +22,25 @@ export function exportToExcel(
         })
       )
     );
-    const ws = XLSX.utils.json_to_sheet(exportRows);
+    const ws = options?.headerRows
+      ? XLSX.utils.aoa_to_sheet([
+          ...options.headerRows,
+          ...exportRows.map(row => Object.values(row)),
+        ])
+      : XLSX.utils.json_to_sheet(exportRows);
     if (options?.centered && exportRows.length) {
-      ws["!cols"] = Object.keys(exportRows[0]).map(header => ({
-        wch: Math.max(header.length, ...exportRows.map(row => String(row[header] ?? "").length)) + 6,
+      const headers = options?.headerRows?.[0] ?? Object.keys(exportRows[0]);
+      ws["!cols"] = headers.map((header, columnIndex) => ({
+        wch: Math.max(
+          header.length,
+          ...(options?.headerRows?.map(row => String(row[columnIndex] ?? "").length) ?? []),
+          ...exportRows.map(row => String(Object.values(row)[columnIndex] ?? "").length),
+        ) + 6,
       }));
-      ws["!rows"] = [{ hpt: 24 }, ...exportRows.map(() => ({ hpt: 20 }))];
+      ws["!rows"] = [
+        ...(options?.headerRows ?? [[]]).map(() => ({ hpt: 20 })),
+        ...exportRows.map(() => ({ hpt: 20 })),
+      ];
     }
     XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
   }
@@ -50,9 +63,10 @@ export function exportToExcel(
       .replace("</cellXfs>", [0, 1].map(font =>
         `<xf numFmtId="0" fontId="${font}" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>`
       ).join("") + "</cellXfs>"));
-    sheets.forEach((_, index) => {
+      sheets.forEach((_, index) => {
+        const headerRowCount = options?.headerRows?.length ?? 1;
       replaceXml(`/xl/worksheets/sheet${index + 1}.xml`, xml =>
-        xml.replace(/<c r="([A-Z]+)(\d+)"/g, (cell, _column, row) => cell + (row === "1" ? ' s="2"' : ' s="1"')));
+        xml.replace(/<c r="([A-Z]+)(\d+)"/g, (cell, _column, row) => cell + (Number(row) <= headerRowCount ? ' s="2"' : ' s="1"')));
     });
     const bytes = Uint8Array.from(XLSX.CFB.write(archive, {fileType: "zip", type: "array", compression: true}) as ArrayLike<number>);
     const url = URL.createObjectURL(new Blob([bytes], {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
