@@ -277,7 +277,7 @@ export default function SolisPvReportView() {
 
       {rows.length > 0 && (
         <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
-            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-medium text-slate-600">
+            <div className="mb-3 flex w-full flex-nowrap items-center gap-x-4 overflow-x-auto whitespace-nowrap pb-1 text-xs font-medium text-slate-600 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {rows.map(row => {
                 const visible = visiblePlantIds.has(row.id);
                 return <button key={row.id} type="button" aria-pressed={visible} onClick={() => setVisiblePlantIds(current => {
