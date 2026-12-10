@@ -290,6 +290,7 @@ function SolisCloudDashboard() {
               onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
               canGoBack={activeView !== "plant_overview" || navigationHistory.length > 0}
               onGoBack={handleGoBack}
+              onAlertClick={() => navigateToView("om_noc")}
             />
           </div>
 
@@ -366,6 +367,8 @@ function SolisCloudDashboard() {
                   navigateToView("alarm_detail");
                 }}
               />
+            ) : activeView === "om_noc" ? (
+              <NocAlertManager />
             ) : activeView === "alarm_detail" ? (
               /* ============================================================== */
               /* ALARM DETAILS PAGE (EXACT SCREENSHOT REFERENCE)                */
@@ -515,6 +518,8 @@ function SolisCloudDashboard() {
                 }}
               />
             </div>
+          ) : activeView === "om_noc" ? (
+            <div className="p-3 bg-[#f7f9fa] min-h-screen pb-24"><NocAlertManager /></div>
           ) : activeView === "report_plant" ? (
             <div className="p-3 bg-[#f7f9fa] min-h-screen pb-24">
               <div className="mb-3 flex items-center justify-between">

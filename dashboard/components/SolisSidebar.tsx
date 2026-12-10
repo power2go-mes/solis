@@ -19,6 +19,7 @@ export type SidebarViewType =
   | "device_overview"
   | "om_alarms"
   | "om_alerts"
+  | "om_noc"
   | "report_plant"
   | "report_inverter"
   | "report_battery"
@@ -141,7 +142,7 @@ export default function SolisSidebar({
     }, 300);
   };
 
-  const isOMActive = activeView === "om_alarms" || activeView === "om_alerts";
+  const isOMActive = activeView === "om_alarms" || activeView === "om_alerts" || activeView === "om_noc";
   const isReportActive =
     activeView === "report_unified" || activeView === "report_pv" ||
     activeView === "report_plant" ||
@@ -344,6 +345,7 @@ export default function SolisSidebar({
                   >
                     Alert
                   </button>
+                  <button onClick={() => { onSelectView("om_noc"); setActiveFlyout(null); }} className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition-all ${activeView === "om_noc" ? "border border-sky-300 bg-sky-50 text-sky-700 font-semibold" : "text-slate-700 hover:bg-slate-50"}`}>NOC Notifications</button>
                 </div>
               )}
             </div>
@@ -382,6 +384,7 @@ export default function SolisSidebar({
                     <span>Alarm</span>
                     {hasUnreadSolisAlarm && <span className="w-1.5 h-1.5 rounded-full bg-[#ef4444]" />}
                   </button>
+                  <button onClick={() => onSelectView("om_noc")} className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-all font-medium ${activeView === "om_noc" ? "border border-sky-200 bg-sky-50 text-sky-700 font-bold" : "text-slate-600 hover:bg-slate-50"}`}>NOC Notifications</button>
 
                   <button
                     onClick={() => onSelectView("om_alerts")}

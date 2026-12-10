@@ -1,4 +1,4 @@
-// P2G-CLOUD Service Worker for Web Push Notifications and Offline Caching
+// P2G-CLOUD Service Worker v2026.12.10.2
 self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
@@ -19,7 +19,7 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: data.body,
-    icon: '/icon-192.png',
+    icon: '/p2g-pwa-icon.png',
     badge: '/favicon-32x32.png',
     vibrate: [300, 100, 300, 100, 300],
     silent: false,
