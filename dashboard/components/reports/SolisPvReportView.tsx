@@ -274,9 +274,8 @@ export default function SolisPvReportView() {
         </div>
       </section>
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm" aria-busy={loading}>
-        {rows.length > 0 && (
-          <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+      {rows.length > 0 && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
             <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-medium text-slate-600">
               {rows.map(row => {
                 const visible = visiblePlantIds.has(row.id);
@@ -291,9 +290,10 @@ export default function SolisPvReportView() {
               })}
             </div>
             <div ref={pvChartRef} className="h-[380px] w-full sm:h-[460px]" aria-label="PV energy breakdown chart" />
-          </section>
-        )}
+        </section>
+      )}
 
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm" aria-busy={loading}>
         {!valid || loading || settled?.failed || !rows.length ? (
           <p role={settled?.failed ? "alert" : "status"} className="p-6 text-center text-sm text-slate-600">
             {!valid ? "Choose a valid From and To date." : loading ? "Loading PV report…" : settled?.failed ? "Could not load the PV report. Select Refresh to try again." : "No PV yield readings for this period."}
