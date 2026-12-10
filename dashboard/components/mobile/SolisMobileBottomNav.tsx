@@ -206,7 +206,7 @@ export default function SolisMobileBottomNav({
           }`}
         >
           <Settings className="w-3.5 h-3.5 shrink-0" />
-          <span>Settings</span>
+          <span className="hidden min-[390px]:inline">Settings</span>
         </button>
       </div>
     </div>

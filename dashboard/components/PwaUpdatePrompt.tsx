@@ -32,10 +32,27 @@ export default function PwaUpdatePrompt() {
   }, []);
 
   if (!available) return null;
+  const applyUpdate = () => {
+    const waiting = registration?.waiting;
+    if (!waiting) {
+      window.location.reload();
+      return;
+    }
+    let fallbackTimer: number | undefined;
+    const reload = () => {
+      if (fallbackTimer) window.clearTimeout(fallbackTimer);
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", reload, { once: true });
+    waiting.postMessage({ type: "SKIP_WAITING" });
+    // Older browsers may not emit controllerchange reliably.
+    fallbackTimer = window.setTimeout(reload, 1500);
+  };
+
   return (
     <div className="fixed bottom-4 left-4 right-4 z-[120] mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-white px-4 py-3 text-xs text-slate-700 shadow-xl">
       <span>New P2G-NOC version available.</span>
-      <button type="button" className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white" onClick={() => { registration?.waiting?.postMessage({ type: "SKIP_WAITING" }); window.location.reload(); }}>Update now</button>
+      <button type="button" className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white" onClick={applyUpdate}>Update now</button>
     </div>
   );
 }
