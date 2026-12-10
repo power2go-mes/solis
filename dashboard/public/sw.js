@@ -19,7 +19,7 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: data.body,
-    icon: '/p2g-pwa-icon-v2.png',
+    icon: '/p2g-pwa-icon-v3.png',
     badge: '/favicon-32x32.png',
     vibrate: [300, 100, 300, 100, 300],
     silent: false,
@@ -53,3 +53,4 @@ self.addEventListener('notificationclick', (event) => {
     })
   );
 });
+

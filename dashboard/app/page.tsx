@@ -4,7 +4,7 @@ import React, { useEffect, useState, Suspense, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { fetchDashboardData } from "@/lib/fetchDashboardData";
 import { useBackgroundRefresh } from "@/lib/useBackgroundRefresh";
-import { ArrowLeft, Clock, MapPin, Zap } from "lucide-react";
+import { ArrowLeft, Clock, MapPin } from "lucide-react";
 
 // SolisCloud Replicated Components
 import SolisSidebar from "@/components/SolisSidebar";
@@ -49,12 +49,10 @@ function DashboardBootScreen() {
   return (
     <div className="p2g-boot-screen" role="status" aria-live="polite">
       <div className="p2g-boot-card">
-        <div className="p2g-boot-emblem" aria-hidden="true">
+        <div className="p2g-boot-emblem">
           <span className="p2g-boot-ring" />
-          <Zap className="h-7 w-7" />
+          <img src="/p2g-pwa-icon-v3.png" alt="P2G-NOC" className="h-44 w-44 object-contain" />
         </div>
-        <p className="text-sm font-bold tracking-[0.18em] text-slate-800">P2G-CLOUD</p>
-        <p className="mt-1 text-xs text-slate-500">Preparing your energy dashboard</p>
         <div className="p2g-boot-progress" aria-hidden="true">
           <span />
         </div>
@@ -669,3 +667,4 @@ export default function Page() {
     </Suspense>
   );
 }
+

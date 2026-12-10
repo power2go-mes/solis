@@ -28,14 +28,15 @@
       "type": "image/png"
     },
     {
-      "src": "/p2g-pwa-icon-v2.png",
+      "src": "/p2g-pwa-icon-v3.png",
       "sizes": "1024x1024",
       "type": "image/png"
     },
     {
-      "src": "/p2g-pwa-icon-v2.png",
+      "src": "/p2g-pwa-icon-v3.png",
       "sizes": "1024x1024",
       "type": "image/png"
     }
   ]
 }
+
