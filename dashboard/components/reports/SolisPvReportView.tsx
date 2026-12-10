@@ -91,10 +91,10 @@ export default function SolisPvReportView() {
     chart.setOption({
       animation: true,
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-      legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#475569", fontSize: 12 } },
-      grid: { top: 38, right: 16, bottom: 28, left: 42 },
+      legend: { type: "scroll", top: 0, left: 8, right: 8, itemWidth: 10, itemHeight: 10, itemGap: 12, selectMode: "multiple", textStyle: { color: "#475569", fontSize: 12 } },
+      grid: { top: 48, right: 16, bottom: 62, left: 48, containLabel: true },
       dataZoom: [{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true, moveOnMouseWheel: true }],
-      xAxis: { type: "category", data: rows.map(row => row.name), axisLabel: { color: "#94a3b8", fontSize: 10, interval: 0, rotate: rows.length > 7 ? 25 : 0 } },
+      xAxis: { type: "category", data: rows.map(row => row.name), axisTick: { show: false }, axisLabel: { color: "#94a3b8", fontSize: 10, interval: 0, rotate: 28, margin: 12, hideOverlap: false } },
       yAxis: { type: "value", name: "kWh", nameTextStyle: { color: "#94a3b8" }, axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { type: "dashed", color: "#f1f5f9" } } },
       series: series.map(([name, key, color]) => ({ name, type: "bar", data: rows.map(row => Number((row as any)[key] ?? 0)), itemStyle: { color }, barMaxWidth: 12, barGap: "15%" })),
     }, true);
