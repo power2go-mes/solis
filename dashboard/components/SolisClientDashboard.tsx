@@ -1194,9 +1194,32 @@ export default function SolisClientDashboard({
       grid: {
         top: 25,
         right: 15,
-        bottom: 25,
+        bottom: 45,
         left: 45,
       },
+      // Wheel/pinch zoom stays centered on the pointer location. The slider
+      // gives touch users explicit zoom and pan handles as well.
+      dataZoom: [
+        {
+          type: "inside",
+          xAxisIndex: 0,
+          zoomOnMouseWheel: true,
+          moveOnMouseMove: true,
+          moveOnMouseWheel: true,
+          preventDefaultMouseMove: true,
+        },
+        {
+          type: "slider",
+          xAxisIndex: 0,
+          height: 14,
+          bottom: 6,
+          borderColor: "transparent",
+          backgroundColor: "#f1f5f9",
+          fillerColor: "#bbf7d0",
+          handleStyle: { color: "#10b981" },
+          textStyle: { color: "#94a3b8", fontSize: 9 },
+        },
+      ],
       xAxis: {
         type: "category",
         data: currentDataset.labels,
