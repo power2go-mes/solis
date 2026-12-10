@@ -586,7 +586,8 @@ serve(async (req: Request) => {
           localTime: Date.now(), localTimeZone: 5, language: "2",
         });
         if (!login?.success) throw new Error("Solis login failed");
-      } catch {
+      } catch (error) {
+        console.error("Solis account login failed", account.label, error instanceof Error ? error.message : String(error));
         return account.plants.map(plant => ({ plant: plant.name, error: "Solis account login failed" }));
       }
       const accountResults = [];
@@ -605,10 +606,21 @@ serve(async (req: Request) => {
       return accountResults;
     }))).flat();
 
-    const success = results.every(result => !("error" in result) &&
-      !("bmsErrors" in result && (result.bmsErrors || result.inverterErrors)));
+    // Plant telemetry is the primary sync. BMS/inverter enrichment can be
+    // unavailable for a device without making the whole collector fail.
+    // Previously any optional BMS error incorrectly converted an otherwise
+    // successful run into a 502, causing the scheduler to report failures
+    // every 15 minutes.
+    const success = results.every(result => !("error" in result));
+    const warnings = results
+      .filter(result => "bmsErrors" in result && ((result.bmsErrors ?? 0) > 0 || (result.inverterErrors ?? 0) > 0))
+      .map(result => ({
+        plant: result.plant,
+        bmsErrors: result.bmsErrors ?? 0,
+        inverterErrors: result.inverterErrors ?? 0,
+      }));
     return new Response(
-      JSON.stringify({ success, timestamp: new Date().toISOString(), synced: results }),
+      JSON.stringify({ success, timestamp: new Date().toISOString(), synced: results, warnings }),
       {
         status: success ? 200 : 502,
         headers: { "Content-Type": "application/json" },
