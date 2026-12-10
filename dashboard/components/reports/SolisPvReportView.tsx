@@ -90,8 +90,11 @@ export default function SolisPvReportView() {
     const chart = echarts.getInstanceByDom(pvChartRef.current) || echarts.init(pvChartRef.current);
     pvChartInstance.current = chart;
     const series = [
-      ["PV", "actualGen", "#facc15"], ["Import", "import", "#38bdf8"], ["Export", "export", "#2563eb"],
-      ["Charge", "charge", "#10b981"], ["Discharge", "discharge", "#34d399"], ["Consumption", "consumption", "#8b5cf6"],
+      ["Import", "import", "#38bdf8"], ["Consumption", "consumption", "#8b5cf6"],
+      ["Discharge", "discharge", "#34d399"], ["Charge", "charge", "#10b981"],
+      ["Actual Gen", "actualGen", "#facc15"], ["Generation at 4H", "generation4h", "#f97316"],
+      ["Efficiency", "efficiency", "#14b8a6"], ["Installed Solar", "installed", "#64748b"],
+      ["Export", "export", "#2563eb"],
     ] as const;
     const visibleRows = rows.filter(row => visiblePlantIds.has(row.id));
     chart.setOption({
