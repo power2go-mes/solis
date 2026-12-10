@@ -44,7 +44,6 @@ export default function SolisPvReportView() {
   const [refresh, setRefresh] = useState(0);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [pdfError, setPdfError] = useState(false);
-  const [visiblePlantIds, setVisiblePlantIds] = useState<Set<string>>(new Set());
   const pvChartRef = useRef<HTMLDivElement>(null);
   const pvChartInstance = useRef<echarts.ECharts | null>(null);
   const currentDay = today();
@@ -73,10 +72,6 @@ export default function SolisPvReportView() {
     };
   }) ?? [];
 
-  useEffect(() => {
-    setVisiblePlantIds(new Set(rows.map(row => row.id)));
-  }, [rows.map(row => row.id).join("|")]);
-
   const selection = custom ? from + " to " + to : period === "Year" ? date.slice(0, 4)
     : period === "Month" ? date.slice(0, 7) : date;
   const reportFilename = "pv-report-" + selection.replaceAll(" ", "-");
@@ -96,17 +91,17 @@ export default function SolisPvReportView() {
     chart.setOption({
       animation: true,
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-      legend: { show: false },
+      legend: { type: "scroll", top: 0, left: 8, right: 8, itemWidth: 10, itemHeight: 10, itemGap: 12, selectMode: "multiple", textStyle: { color: "#475569", fontSize: 12 } },
       grid: { top: 48, right: 16, bottom: 62, left: 48, containLabel: true },
       dataZoom: [{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true, moveOnMouseWheel: true }],
       xAxis: { type: "category", data: rows.map(row => row.name), axisTick: { show: false }, axisLabel: { color: "#94a3b8", fontSize: 10, interval: 0, rotate: 28, margin: 12, hideOverlap: false } },
       yAxis: { type: "value", name: "kWh", nameTextStyle: { color: "#94a3b8" }, axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { type: "dashed", color: "#f1f5f9" } } },
-      series: series.map(([name, key, color]) => ({ name, type: "bar", data: rows.map(row => visiblePlantIds.has(row.id) ? Number((row as any)[key] ?? 0) : null), itemStyle: { color }, barMaxWidth: 12, barGap: "15%" })),
+      series: series.map(([name, key, color]) => ({ name, type: "bar", data: rows.map(row => Number((row as any)[key] ?? 0)), itemStyle: { color }, barMaxWidth: 12, barGap: "15%" })),
     }, true);
     const resize = () => chart.resize();
     window.addEventListener("resize", resize);
     return () => { window.removeEventListener("resize", resize); chart.dispose(); pvChartInstance.current = null; };
-  }, [rows, visiblePlantIds]);
+  }, [rows]);
 
   const exportReport = () => {
     exportToExcel([
@@ -276,20 +271,7 @@ export default function SolisPvReportView() {
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm" aria-busy={loading}>
         {rows.length > 0 && (
-          <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:mb-10 sm:p-4">
-            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-medium text-slate-600">
-              {rows.map(row => {
-                const visible = visiblePlantIds.has(row.id);
-                return <button key={row.id} type="button" aria-pressed={visible} onClick={() => setVisiblePlantIds(current => {
-                  const next = new Set(current);
-                  if (next.has(row.id)) next.delete(row.id); else next.add(row.id);
-                  return next;
-                })} className={`inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-1 transition ${visible ? "text-slate-700" : "text-slate-400 line-through"}`}>
-                  <span className={`size-2.5 shrink-0 rounded-full ${visible ? "bg-emerald-500" : "bg-slate-300"}`} />
-                  <span className="max-w-[12rem] truncate">{row.name}</span>
-                </button>;
-              })}
-            </div>
+          <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
             <div ref={pvChartRef} className="h-[380px] w-full sm:h-[460px]" aria-label="PV energy breakdown chart" />
           </section>
         )}
