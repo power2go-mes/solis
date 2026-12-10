@@ -93,15 +93,16 @@ export default function SolisPvReportView() {
       ["PV", "actualGen", "#facc15"], ["Import", "import", "#38bdf8"], ["Export", "export", "#2563eb"],
       ["Charge", "charge", "#10b981"], ["Discharge", "discharge", "#34d399"], ["Consumption", "consumption", "#8b5cf6"],
     ] as const;
+    const visibleRows = rows.filter(row => visiblePlantIds.has(row.id));
     chart.setOption({
       animation: true,
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
       legend: { type: "scroll", top: 8, left: 8, right: 8, itemWidth: 10, itemHeight: 10, itemGap: 12, selectMode: "multiple", textStyle: { color: "#475569", fontSize: 12 } },
       grid: { top: 62, right: 16, bottom: 62, left: 48, containLabel: true },
       dataZoom: [{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true, moveOnMouseWheel: true }],
-      xAxis: { type: "category", data: rows.map(row => row.name), axisTick: { show: false }, axisLabel: { color: "#94a3b8", fontSize: 10, interval: 0, rotate: 28, margin: 12, hideOverlap: false } },
+      xAxis: { type: "category", data: visibleRows.map(row => row.name), axisTick: { show: false }, axisLabel: { color: "#94a3b8", fontSize: 10, interval: 0, rotate: 28, margin: 12, hideOverlap: false } },
       yAxis: { type: "value", name: "kWh", nameTextStyle: { color: "#94a3b8" }, axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { type: "dashed", color: "#f1f5f9" } } },
-      series: series.map(([name, key, color]) => ({ name, type: "bar", data: rows.map(row => visiblePlantIds.has(row.id) ? Number((row as any)[key] ?? 0) : null), itemStyle: { color }, barMaxWidth: 12, barGap: "15%" })),
+      series: series.map(([name, key, color]) => ({ name, type: "bar", data: visibleRows.map(row => Number((row as any)[key] ?? 0)), itemStyle: { color }, barMaxWidth: 12, barGap: "15%" })),
     }, true);
     const resize = () => chart.resize();
     window.addEventListener("resize", resize);
@@ -276,7 +277,7 @@ export default function SolisPvReportView() {
 
       {rows.length > 0 && (
         <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
-            <div className="mb-7 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-medium text-slate-600">
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-medium text-slate-600">
               {rows.map(row => {
                 const visible = visiblePlantIds.has(row.id);
                 return <button key={row.id} type="button" aria-pressed={visible} onClick={() => setVisiblePlantIds(current => {
