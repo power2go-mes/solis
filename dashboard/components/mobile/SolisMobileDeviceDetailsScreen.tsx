@@ -1077,11 +1077,11 @@ export default function SolisMobileDeviceDetailsScreen({
       {/* Data | Analysis | Alarm ● | Info                          */}
       {/* ======================================================== */}
       <div className="fixed bottom-4 left-4 right-4 z-50 flex justify-center pointer-events-none">
-        <div className="bg-white/95 backdrop-blur-md border border-gray-200/80 rounded-full px-2 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] flex items-center gap-1.5 text-xs font-semibold pointer-events-auto">
+        <div className="bg-white/95 backdrop-blur-md border border-gray-200/80 rounded-full px-1.5 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] flex items-center gap-0.5 max-w-[calc(100vw-2rem)] overflow-x-auto text-[11px] font-semibold pointer-events-auto">
           {/* Data */}
           <button
             onClick={() => setActiveBottomTab("Data")}
-            className={`px-4 py-1.5 rounded-full transition-all ${
+            className={`px-2.5 py-1.5 rounded-full transition-all shrink-0 ${
               activeBottomTab === "Data"
                 ? "bg-gradient-to-r from-orange-400 to-[#f37021] text-white font-bold shadow-md shadow-orange-500/25"
                 : "text-slate-600 hover:text-slate-900 active:scale-95"
@@ -1093,7 +1093,7 @@ export default function SolisMobileDeviceDetailsScreen({
           {/* Analysis */}
           <button
             onClick={() => setActiveBottomTab("Analysis")}
-            className={`px-4 py-1.5 rounded-full transition-all ${
+            className={`px-2.5 py-1.5 rounded-full transition-all shrink-0 ${
               activeBottomTab === "Analysis"
                 ? "bg-gradient-to-r from-orange-400 to-[#f37021] text-white font-bold shadow-md shadow-orange-500/25"
                 : "text-slate-600 hover:text-slate-900 active:scale-95"
@@ -1105,7 +1105,7 @@ export default function SolisMobileDeviceDetailsScreen({
           {/* Alarm with red notification dot */}
           <button
             onClick={() => setActiveBottomTab("Alarm")}
-            className={`px-4 py-1.5 rounded-full transition-all flex items-center gap-1 ${
+            className={`px-2.5 py-1.5 rounded-full transition-all flex items-center gap-1 shrink-0 ${
               activeBottomTab === "Alarm"
                 ? "bg-gradient-to-r from-orange-400 to-[#f37021] text-white font-bold shadow-md shadow-orange-500/25"
                 : "text-slate-600 hover:text-slate-900 active:scale-95"

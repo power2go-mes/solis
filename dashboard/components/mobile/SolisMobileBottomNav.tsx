@@ -141,13 +141,13 @@ export default function SolisMobileBottomNav({
       )}
 
       {/* Main Floating Bottom Pill - EXACT LAPTOP NAMES: Overview, O&M, Report */}
-      <div className="bg-white/95 backdrop-blur-md border border-gray-200/90 rounded-full px-2.5 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] flex items-center justify-between w-full max-w-[420px] pointer-events-auto">
+      <div className="bg-white/95 backdrop-blur-md border border-gray-200/90 rounded-full px-1.5 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] flex items-center justify-start gap-0.5 w-full max-w-[calc(100vw-1.5rem)] overflow-hidden pointer-events-auto">
         {/* 1. Overview */}
         <button
           onClick={() => {
             setOpenSubmenu(openSubmenu === "Overview" ? null : "Overview");
           }}
-          className={`flex items-center gap-1 px-3 py-1.5 rounded-full font-bold text-xs transition-all shrink-0 ${
+          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full font-bold text-[11px] transition-all shrink-0 ${
             isOverviewActive
               ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-md shadow-emerald-500/25 active:scale-95"
               : "text-slate-600 hover:text-slate-900 active:scale-95"
@@ -163,7 +163,7 @@ export default function SolisMobileBottomNav({
           onClick={() => {
             setOpenSubmenu(openSubmenu === "OM" ? null : "OM");
           }}
-          className={`flex items-center gap-1 px-3 py-1.5 rounded-full font-bold text-xs transition-all relative shrink-0 ${
+          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full font-bold text-[11px] transition-all relative shrink-0 ${
             isOMActive
               ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-md shadow-emerald-500/25 active:scale-95"
               : "text-slate-600 hover:text-slate-900 active:scale-95"
@@ -181,7 +181,7 @@ export default function SolisMobileBottomNav({
           onClick={() => {
             setOpenSubmenu(openSubmenu === "Report" ? null : "Report");
           }}
-          className={`flex items-center gap-1 px-3 py-1.5 rounded-full font-bold text-xs transition-all shrink-0 ${
+          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full font-bold text-[11px] transition-all shrink-0 ${
             isReportActive
               ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-md shadow-emerald-500/25 active:scale-95"
               : "text-slate-600 hover:text-slate-900 active:scale-95"
@@ -199,7 +199,7 @@ export default function SolisMobileBottomNav({
             onNavigateTab("settings");
             setOpenSubmenu(null);
           }}
-          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full font-bold text-xs transition-all shrink-0 ${
+          className={`flex items-center gap-1 px-2 py-1.5 rounded-full font-bold text-[11px] transition-all shrink-0 ${
             activeView === "settings"
               ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-md shadow-emerald-500/25 active:scale-95"
               : "text-slate-600 hover:text-slate-900 active:scale-95"

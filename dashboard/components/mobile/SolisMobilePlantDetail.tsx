@@ -997,11 +997,11 @@ export default function SolisMobilePlantDetail({
       {/* Floating Bottom Navigation for Plant Detail (Overview, Device, Alarm, Settings) */}
       {typeof document !== "undefined" && createPortal(
       <nav aria-label="Plant detail navigation" className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 flex justify-center pointer-events-none md:hidden">
-        <div className="bg-[#f6f6f6]/95 backdrop-blur-md border border-gray-200/90 rounded-full px-2.5 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] flex items-center justify-between w-full max-w-[440px] text-xs font-semibold pointer-events-auto">
+        <div className="bg-[#f6f6f6]/95 backdrop-blur-md border border-gray-200/90 rounded-full px-1.5 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] flex items-center justify-start gap-0.5 w-full max-w-[calc(100vw-1.5rem)] overflow-hidden text-[11px] font-semibold pointer-events-auto">
           {/* Overview */}
           <button
             onClick={() => setActiveBottomNav("Overview")}
-            className={`px-3 py-1.5 rounded-full transition-all shrink-0 ${
+            className={`px-2.5 py-1.5 rounded-full transition-all shrink-0 ${
               activeBottomNav === "Overview"
                 ? "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white font-bold shadow-sm shadow-emerald-500/25"
                 : "text-slate-600 hover:text-slate-900 active:scale-95"
@@ -1013,7 +1013,7 @@ export default function SolisMobilePlantDetail({
           {/* Device */}
           <button
             onClick={() => setActiveBottomNav("Device")}
-            className={`px-3 py-1.5 rounded-full transition-all shrink-0 ${
+            className={`px-2.5 py-1.5 rounded-full transition-all shrink-0 ${
               activeBottomNav === "Device"
                 ? "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white font-bold shadow-sm shadow-emerald-500/25"
                 : "text-slate-600 hover:text-slate-900 active:scale-95"
@@ -1025,7 +1025,7 @@ export default function SolisMobilePlantDetail({
           {/* Alarm with red notification dot */}
           <button
             onClick={() => setActiveBottomNav("Alarm")}
-            className={`px-3 py-1.5 rounded-full transition-all flex items-center gap-1 shrink-0 ${
+            className={`px-2.5 py-1.5 rounded-full transition-all flex items-center gap-1 shrink-0 ${
               activeBottomNav === "Alarm"
                 ? "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white font-bold shadow-sm shadow-emerald-500/25"
                 : "text-slate-600 hover:text-slate-900 active:scale-95"
@@ -1039,7 +1039,7 @@ export default function SolisMobilePlantDetail({
           {/* Settings / Info */}
           <button
             onClick={() => setActiveBottomNav("Settings")}
-            className={`px-3 py-1.5 rounded-full transition-all shrink-0 ${
+            className={`px-2.5 py-1.5 rounded-full transition-all shrink-0 ${
               activeBottomNav === "Settings" || activeBottomNav === "Info"
                 ? "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white font-bold shadow-sm shadow-emerald-500/25"
                 : "text-slate-600 hover:text-slate-900 active:scale-95"
