@@ -1056,6 +1056,14 @@ export default function SolisClientDashboard({
         bottom: 25,
         left: 40,
       },
+      dataZoom: [{
+        type: "inside",
+        xAxisIndex: 0,
+        zoomOnMouseWheel: true,
+        moveOnMouseMove: true,
+        moveOnMouseWheel: true,
+        preventDefaultMouseMove: true,
+      }],
       xAxis: {
         type: "category",
         data: dayAxis.axis,
