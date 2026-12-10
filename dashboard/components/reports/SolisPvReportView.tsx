@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import * as echarts from "echarts";
 import { ChevronLeft, ChevronRight, Download, FileText, RefreshCw, Sun } from "lucide-react";
 import { exportToExcel } from "@/lib/excelExport";
 
@@ -43,6 +44,8 @@ export default function SolisPvReportView() {
   const [refresh, setRefresh] = useState(0);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [pdfError, setPdfError] = useState(false);
+  const pvChartRef = useRef<HTMLDivElement>(null);
+  const pvChartInstance = useRef<echarts.ECharts | null>(null);
   const currentDay = today();
   const periodDate = period === "Month" ? date.slice(0, 7) + "-01"
     : period === "Year" ? date.slice(0, 4) + "-01-01" : date;
@@ -76,6 +79,29 @@ export default function SolisPvReportView() {
   const pdfDate = /^\d{4}-\d{2}-\d{2}$/.test(selection)
     ? new Intl.DateTimeFormat("en-GB", {day: "2-digit", month: "long", year: "numeric", timeZone: "UTC"}).format(new Date(`${selection}T00:00:00Z`))
     : selection;
+
+  useEffect(() => {
+    if (!pvChartRef.current || !rows.length) return;
+    const chart = echarts.getInstanceByDom(pvChartRef.current) || echarts.init(pvChartRef.current);
+    pvChartInstance.current = chart;
+    const series = [
+      ["PV", "actualGen", "#facc15"], ["Import", "import", "#38bdf8"], ["Export", "export", "#2563eb"],
+      ["Charge", "charge", "#10b981"], ["Discharge", "discharge", "#34d399"], ["Consumption", "consumption", "#8b5cf6"],
+    ] as const;
+    chart.setOption({
+      animation: true,
+      tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+      legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: "#475569", fontSize: 12 } },
+      grid: { top: 38, right: 16, bottom: 28, left: 42 },
+      dataZoom: [{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true, moveOnMouseWheel: true }],
+      xAxis: { type: "category", data: rows.map(row => row.name), axisLabel: { color: "#94a3b8", fontSize: 10, interval: 0, rotate: rows.length > 7 ? 25 : 0 } },
+      yAxis: { type: "value", name: "kWh", nameTextStyle: { color: "#94a3b8" }, axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { type: "dashed", color: "#f1f5f9" } } },
+      series: series.map(([name, key, color]) => ({ name, type: "bar", data: rows.map(row => Number((row as any)[key] ?? 0)), itemStyle: { color }, barMaxWidth: 12, barGap: "15%" })),
+    }, true);
+    const resize = () => chart.resize();
+    window.addEventListener("resize", resize);
+    return () => { window.removeEventListener("resize", resize); chart.dispose(); pvChartInstance.current = null; };
+  }, [rows]);
 
   const exportReport = () => {
     exportToExcel([
@@ -244,6 +270,12 @@ export default function SolisPvReportView() {
       </section>
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm" aria-busy={loading}>
+        {rows.length > 0 && (
+          <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+            <div ref={pvChartRef} className="h-[280px] w-full sm:h-[340px]" aria-label="PV energy breakdown chart" />
+          </section>
+        )}
+
         {!valid || loading || settled?.failed || !rows.length ? (
           <p role={settled?.failed ? "alert" : "status"} className="p-6 text-center text-sm text-slate-600">
             {!valid ? "Choose a valid From and To date." : loading ? "Loading PV report…" : settled?.failed ? "Could not load the PV report. Select Refresh to try again." : "No PV yield readings for this period."}
