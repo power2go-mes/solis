@@ -52,7 +52,7 @@ export default function SolisPlantTable({
   const [isExpanded, setIsExpanded] = useState(false);
 
   // Sorting
-  const [sortField, setSortField] = useState<SortField | null>(null);
+  const [sortField, setSortField] = useState<SortField | null>("dailyYieldKwh");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
 
   // Pagination
