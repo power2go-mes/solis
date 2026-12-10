@@ -98,7 +98,7 @@ export default function SolisPvReportView() {
       animation: true,
       tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
       legend: { type: "scroll", top: 8, left: 8, right: 8, itemWidth: 10, itemHeight: 10, itemGap: 12, selectMode: "multiple", textStyle: { color: "#475569", fontSize: 12 } },
-      grid: { top: 58, right: 16, bottom: 86, left: 48, containLabel: true },
+      grid: { top: 58, right: 8, bottom: 60, left: 38, containLabel: true },
       dataZoom: [{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true, moveOnMouseWheel: true }],
       xAxis: { type: "category", data: visibleRows.map(row => row.name), axisTick: { show: false }, axisLabel: { color: "#94a3b8", fontSize: 10, interval: 0, rotate: 32, margin: 14, hideOverlap: false } },
       yAxis: { type: "value", name: "kWh", nameTextStyle: { color: "#94a3b8" }, axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { type: "dashed", color: "#f1f5f9" } } },
@@ -276,7 +276,7 @@ export default function SolisPvReportView() {
       </section>
 
       {rows.length > 0 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+        <section className="rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm sm:p-2">
             <div className="mb-3 flex w-full flex-nowrap items-center gap-x-4 overflow-x-auto whitespace-nowrap pb-1 text-xs font-medium text-slate-600 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {rows.map(row => {
                 const visible = visiblePlantIds.has(row.id);
@@ -290,7 +290,7 @@ export default function SolisPvReportView() {
                 </button>;
               })}
             </div>
-            <div ref={pvChartRef} className="h-[500px] w-full sm:h-[580px]" aria-label="PV energy breakdown chart" />
+            <div ref={pvChartRef} className="h-[460px] w-full sm:h-[540px]" aria-label="PV energy breakdown chart" />
         </section>
       )}
 
