@@ -383,7 +383,10 @@ export default function SolisSettingsPage() {
             <Settings className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-800">System Settings & Fleet Administration</h1>
+            <div>
+              <h1 className="text-xl font-bold text-slate-800">System Settings & Fleet Administration</h1>
+              <p className="mt-1 text-xs font-medium text-slate-400">P2G-NOC v2026.12.10.4</p>
+            </div>
             <p className="text-xs text-slate-500">Configure P2G-Cloud parameters and export lifetime plant audits</p>
           </div>
         </div>

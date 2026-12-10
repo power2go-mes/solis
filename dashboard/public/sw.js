@@ -1,5 +1,5 @@
-// P2G-NOC Service Worker v2026.12.10.3
-const SHELL_CACHE = 'p2g-noc-shell-v3';
+// P2G-NOC Service Worker v2026.12.10.4
+const SHELL_CACHE = 'p2g-noc-shell-v4';
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(['/','/manifest.json','/p2g-pwa-icon-v3.png','/icon-192.png','/icon-512.png'])));
   self.skipWaiting();
@@ -19,7 +19,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'P2G-CLOUD Alert', body: 'New system notification received.' };
+  let data = { title: 'P2G-NOC Alert', body: 'New system notification received.' };
   if (event.data) {
     try {
       data = event.data.json();
@@ -31,7 +31,9 @@ self.addEventListener('push', (event) => {
   const options = {
     body: data.body,
     icon: '/p2g-pwa-icon-v3.png',
-    badge: '/favicon-32x32.png',
+    // Use the branded PWA artwork for both the large notification icon and
+    // the small launcher/badge slot (which otherwise falls back to Chrome).
+    badge: '/p2g-pwa-icon-v3.png',
     vibrate: [300, 100, 300, 100, 300],
     silent: false,
     requireInteraction: true,

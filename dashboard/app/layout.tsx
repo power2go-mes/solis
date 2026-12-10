@@ -20,7 +20,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "P2G-CLOUD — Solar, Battery & BMS Monitoring Platform",
+  title: "P2G-NOC — Solar, Battery & BMS Monitoring Platform",
   description: "Real-time monitoring, telemetry, BMS diagnostics, and fault forensics for P2G-CLOUD Hybrid PV systems.",
   manifest: "/manifest.json",
   icons: {
@@ -34,12 +34,12 @@ export const metadata: Metadata = {
     apple: [
       { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
     ],
-    shortcut: "/favicon.ico",
+    shortcut: "/p2g-pwa-icon-v3.png",
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "P2G-CLOUD",
+    title: "P2G-NOC",
   },
 };
 

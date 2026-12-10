@@ -6,7 +6,7 @@ import {
   LayoutGrid,
   Wrench,
   BarChart3,
-  Heart,
+  Settings,
   ChevronUp,
   Check,
 } from "lucide-react";
@@ -109,7 +109,6 @@ export default function SolisMobileBottomNav({
           >
             <div className="flex items-center gap-2">
               <span>Alarm Information</span>
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
             </div>
             {activeView === "om_alarms" && <Check className="w-3.5 h-3.5 text-emerald-600" />}
           </button>
@@ -142,7 +141,7 @@ export default function SolisMobileBottomNav({
       )}
 
       {/* Main Floating Bottom Pill - EXACT LAPTOP NAMES: Overview, O&M, Report */}
-      <div className="bg-white/95 backdrop-blur-md border border-gray-200/90 rounded-full px-2.5 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] flex items-center justify-between w-full max-w-[360px] pointer-events-auto">
+      <div className="bg-white/95 backdrop-blur-md border border-gray-200/90 rounded-full px-2.5 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] flex items-center justify-between w-full max-w-[420px] pointer-events-auto">
         {/* 1. Overview */}
         <button
           onClick={() => {
@@ -172,7 +171,6 @@ export default function SolisMobileBottomNav({
         >
           <div className="relative shrink-0">
             <Wrench className="w-3.5 h-3.5" />
-            <span className={`absolute -top-1 -right-1 w-1.5 h-1.5 rounded-full ${isOMActive ? "bg-white" : "bg-red-500"}`} />
           </div>
           <span>O&M</span>
           <ChevronUp className={`w-3 h-3 shrink-0 transition-transform ${openSubmenu === "OM" ? "rotate-180" : ""}`} />
@@ -192,6 +190,23 @@ export default function SolisMobileBottomNav({
           <BarChart3 className="w-3.5 h-3.5 shrink-0" />
           <span>Report</span>
           <ChevronUp className={`w-3 h-3 shrink-0 transition-transform ${openSubmenu === "Report" ? "rotate-180" : ""}`} />
+        </button>
+
+        {/* 4. Settings */}
+        <button
+          type="button"
+          onClick={() => {
+            onNavigateTab("settings");
+            setOpenSubmenu(null);
+          }}
+          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full font-bold text-xs transition-all shrink-0 ${
+            activeView === "settings"
+              ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-md shadow-emerald-500/25 active:scale-95"
+              : "text-slate-600 hover:text-slate-900 active:scale-95"
+          }`}
+        >
+          <Settings className="w-3.5 h-3.5 shrink-0" />
+          <span>Settings</span>
         </button>
       </div>
     </div>
