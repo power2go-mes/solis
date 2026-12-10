@@ -28,6 +28,7 @@ import SolisInverterReportView from "@/components/reports/SolisInverterReportVie
 import SolisUnifiedReportView from "@/components/reports/SolisUnifiedReportView";
 import SolisBatteryReportView from "@/components/reports/SolisBatteryReportView";
 import SolisPvReportView from "@/components/reports/SolisPvReportView";
+import Solis3DReportView from "@/components/reports/Solis3DReportView";
 import SolisDeviceOverviewPage from "@/components/SolisDeviceOverviewPage";
 import SolisAlarmDetailsView, { AlarmDetailRecord } from "@/components/SolisAlarmDetailsView";
 import SolisSettingsPage from "@/components/SolisSettingsPage";
@@ -437,6 +438,8 @@ function SolisCloudDashboard() {
               />
             ) : activeView === "report_unified" ? (
               <SolisUnifiedReportView />
+            ) : activeView === "report_3d" ? (
+              <Solis3DReportView />
             ) : activeView === "report_pv" ? (
               <SolisPvReportView />
             ) : activeView === "report_battery" ? (
@@ -596,6 +599,18 @@ function SolisCloudDashboard() {
                 </button>
               </div>
               <SolisPvReportView />
+            </div>
+          ) : activeView === "report_3d" ? (
+            <div className="p-3 bg-[#f7f9fa] min-h-screen pb-24">
+              <div className="mb-3 flex items-center justify-between">
+                <button
+                  onClick={() => navigateToView("plant_overview")}
+                  className="px-3.5 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-bold text-slate-700 shadow-2xs hover:bg-gray-50 flex items-center gap-1.5"
+                >
+                  ← Back to Overview
+                </button>
+              </div>
+              <Solis3DReportView />
             </div>
           ) : activeView === "report_battery" ? (
             <div className="p-3 bg-[#f7f9fa] min-h-screen pb-24">

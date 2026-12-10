@@ -24,6 +24,7 @@ export type SidebarViewType =
   | "report_inverter"
   | "report_battery"
   | "report_pv"
+  | "report_3d"
   | "report_unified"
   | "settings";
 
@@ -144,7 +145,7 @@ export default function SolisSidebar({
 
   const isOMActive = activeView === "om_alarms" || activeView === "om_alerts" || activeView === "om_noc";
   const isReportActive =
-    activeView === "report_unified" || activeView === "report_pv" ||
+    activeView === "report_unified" || activeView === "report_pv" || activeView === "report_3d" ||
     activeView === "report_plant" ||
     activeView === "report_inverter" ||
     activeView === "report_battery";
@@ -449,6 +450,7 @@ export default function SolisSidebar({
                   >
                     PV
                   </button>
+                  <button type="button" onClick={() => { onSelectView("report_3d"); setActiveFlyout(null); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">3D Graph</button>
                 </div>
               )}
             </div>
@@ -645,6 +647,7 @@ export default function SolisSidebar({
                   </div>
                   <button type="button" onClick={() => { onSelectView("report_unified"); onCloseMobile(); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">Reports</button>
                   <button type="button" onClick={() => { onSelectView("report_pv"); onCloseMobile(); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">PV</button>
+                  <button type="button" onClick={() => { onSelectView("report_3d"); onCloseMobile(); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">3D Graph</button>
                 </div>
 
                 {/* 4. Settings (Mobile) */}

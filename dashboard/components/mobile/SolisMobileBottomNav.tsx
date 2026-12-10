@@ -45,7 +45,7 @@ export default function SolisMobileBottomNav({
   const isReportActive =
     activeView === "report_plant" ||
     activeView === "report_inverter" ||
-    activeView === "report_battery" || activeView === "report_pv" || activeView === "report_unified";
+    activeView === "report_battery" || activeView === "report_pv" || activeView === "report_3d" || activeView === "report_unified";
   const isFavoritesActive = activeView === "favorites";
 
   return (
@@ -137,6 +137,7 @@ export default function SolisMobileBottomNav({
           </div>
           <button type="button" onClick={() => { onNavigateTab("report_unified"); setOpenSubmenu(null); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">Reports</button>
           <button type="button" onClick={() => { onNavigateTab("report_pv"); setOpenSubmenu(null); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">PV</button>
+          <button type="button" onClick={() => { onNavigateTab("report_3d"); setOpenSubmenu(null); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">3D Graph</button>
         </div>
       )}
 
