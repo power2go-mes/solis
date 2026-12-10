@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { Sun, Battery, Globe, Zap, CheckCircle2, Building2, ArrowDownRight, Radio } from "lucide-react";
 import { PlantInfo } from "@/lib/types";
 
@@ -15,6 +15,15 @@ export default function ClientTiles({
   selectedPlantId,
   onSelectPlant,
 }: ClientTilesProps) {
+  const [plantOrder, setPlantOrder] = useState<"Default" | "HighestPV" | "LowestPV">("HighestPV");
+  const orderedPlants = useMemo(() => {
+    if (plantOrder === "Default") return plants;
+    return [...plants].sort((a, b) => {
+      const aPower = Number(a.liveSolarKw ?? 0);
+      const bPower = Number(b.liveSolarKw ?? 0);
+      return plantOrder === "HighestPV" ? bPower - aPower : aPower - bPower;
+    });
+  }, [plants, plantOrder]);
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -24,13 +33,18 @@ export default function ClientTiles({
             All Clients & Plants ({plants.length})
           </h2>
         </div>
-        <span className="text-xs text-slate-500 hidden sm:inline">
-          Click any client tile below to view detailed power & battery analytics
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-slate-500 hidden sm:inline">Sort by</span>
+          <select value={plantOrder} onChange={(event) => setPlantOrder(event.target.value as typeof plantOrder)} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600">
+            <option value="HighestPV">Highest PV current</option>
+            <option value="LowestPV">Lowest PV current</option>
+            <option value="Default">Default order</option>
+          </select>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
-        {plants.map((plant) => {
+        {orderedPlants.map((plant) => {
           const isSelected = plant.id === selectedPlantId;
           const pvKw = Number(plant.liveSolarKw ?? 0);
           const soc = Number(plant.liveBatterySoc ?? 0);

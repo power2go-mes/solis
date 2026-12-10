@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, ShieldAlert } from "lucide-react";
 
 interface NocIncident {
   id: string;
@@ -15,14 +15,20 @@ interface SolisNavAlertBadgeProps {
 
 export function SolisNavAlertBadge({ onClick }: SolisNavAlertBadgeProps) {
   const [incidents, setIncidents] = useState<NocIncident[]>([]);
+  const [solisAlarmCount, setSolisAlarmCount] = useState(0);
 
   const fetchIncidents = useCallback(async () => {
     try {
-      const res = await fetch("/api/noc/incidents?status=OPEN,ACKNOWLEDGED");
-      const data = await res.json();
-      if (data.success && Array.isArray(data.incidents)) {
-        setIncidents(data.incidents);
-      }
+      const [nocRes, solisRes] = await Promise.all([
+        fetch("/api/noc/incidents?status=OPEN,ACKNOWLEDGED"),
+        fetch("/api/alarms/all?status=Active&category=All&page=1&pageSize=100"),
+      ]);
+      const [data, solisData] = await Promise.all([nocRes.json(), solisRes.json()]);
+      if (data.success && Array.isArray(data.incidents)) setIncidents(data.incidents);
+      let readIds = new Set<string>();
+      try { readIds = new Set(JSON.parse(localStorage.getItem("solis_read_alarm_ids") || "[]").map(String)); } catch { /* ignore */ }
+      const unreadSolis = Array.isArray(solisData?.records) ? solisData.records.filter((record: {id: string}) => !readIds.has(String(record.id))).length : 0;
+      setSolisAlarmCount(unreadSolis);
     } catch (e) {
       // ignore
     }
@@ -34,7 +40,7 @@ export function SolisNavAlertBadge({ onClick }: SolisNavAlertBadgeProps) {
     return () => clearInterval(interval);
   }, [fetchIncidents]);
 
-  if (incidents.length === 0) return null;
+  if (incidents.length === 0 && solisAlarmCount === 0) return null;
 
   // Determine highest severity: P0 > P1 > P2
   const hasP0 = incidents.some((i) => i.severity === "P0");
@@ -57,17 +63,13 @@ export function SolisNavAlertBadge({ onClick }: SolisNavAlertBadgeProps) {
     : "bg-blue-500";
 
   return (
-    <button
-      onClick={onClick}
-      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold transition-all cursor-pointer shadow-2xs ${badgeStyle}`}
-      title={`${incidents.length} active alert(s)`}
-    >
-      <span className={`w-2 h-2 rounded-full ${dotColor} animate-pulse`} />
-      <AlertTriangle className="w-3.5 h-3.5" />
-      <span>Alert</span>
-      <span className="text-[10px] font-bold px-1 rounded-full bg-black/10">
-        {incidents.length}
-      </span>
-    </button>
+    <div className="flex items-center gap-1.5">
+      {incidents.length > 0 && <button onClick={onClick} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold transition-all cursor-pointer shadow-2xs ${badgeStyle}`} title={`${incidents.length} active Power2Go incident(s)`}>
+        <span className={`w-2 h-2 rounded-full ${dotColor} animate-pulse`} /><AlertTriangle className="w-3.5 h-3.5" /><span>NOC Alert</span><span className="text-[10px] font-bold px-1 rounded-full bg-black/10">{incidents.length}</span>
+      </button>}
+      {solisAlarmCount > 0 && <button onClick={onClick} className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-orange-300 bg-orange-50 text-orange-700 text-xs font-semibold shadow-2xs" title={`${solisAlarmCount} active Solis alarm(s)`}>
+        <ShieldAlert className="w-3.5 h-3.5" /><span>Solis Alarm</span><span className="text-[10px] font-bold px-1 rounded-full bg-orange-200">{solisAlarmCount}</span>
+      </button>}
+    </div>
   );
 }

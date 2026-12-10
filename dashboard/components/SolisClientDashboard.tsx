@@ -260,6 +260,7 @@ export default function SolisClientDashboard({
 
   // Plant switcher dropdown
   const [isPlantDropdownOpen, setIsPlantDropdownOpen] = useState<boolean>(false);
+  const [plantSort, setPlantSort] = useState<"HighestPV" | "Default">("HighestPV");
   const [isModifyModalOpen, setIsModifyModalOpen] = useState<boolean>(modalParam === "modify");
 
   useEffect(() => {
@@ -1528,10 +1529,14 @@ export default function SolisClientDashboard({
               {/* Dropdown Menu to switch plants */}
               {isPlantDropdownOpen && (
                 <div className="absolute top-full left-0 mt-1.5 w-64 max-h-72 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-lg z-50 py-1.5">
-                  <div className="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider border-b border-gray-100">
-                    Select Plant
+                  <div className="px-3 py-1.5 flex items-center justify-between border-b border-gray-100">
+                    <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Select Plant</span>
+                    <select value={plantSort} onChange={(event) => setPlantSort(event.target.value as typeof plantSort)} className="text-[10px] border border-slate-200 rounded px-1 py-0.5 text-slate-600">
+                      <option value="HighestPV">Highest PV current</option>
+                      <option value="Default">Default order</option>
+                    </select>
                   </div>
-                  {plantsList.map((p) => (
+                  {[...plantsList].sort((a, b) => plantSort === "HighestPV" ? Number(b.liveSolarKw ?? 0) - Number(a.liveSolarKw ?? 0) : 0).map((p) => (
                     <button
                       key={p.id}
                       onClick={() => {

@@ -10,10 +10,7 @@ import {
   Search,
   ChevronDown,
   ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   Download,
-  HelpCircle,
   ExternalLink,
 } from "lucide-react";
 
@@ -571,8 +568,8 @@ export default function SolisDeviceOverviewPage({
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const [deviceTelemetry, setDeviceTelemetry] = useState<{
-    inverters: {sn: string; powerKw: number | null; recordedAt: string | null}[];
-    batteries: ({sn: string} & Partial<Pick<DeviceBatteryItem, "powerKw" | "voltageV" | "temperatureC" | "socPercent">>)[];
+    inverters: {sn: string; powerKw: number | null; recordedAt: string | null; model?: string | null; state?: string | null; alarmState?: string | null; dailyYieldKwh?: number | null; ratedPowerKw?: number | string | null}[];
+    batteries: ({sn: string; recordedAt?: string | null} & Partial<Pick<DeviceBatteryItem, "powerKw" | "voltageV" | "temperatureC" | "socPercent">>)[];
   }>({inverters: [], batteries: []});
   const loadDeviceTelemetry = useCallback(async (signal?: AbortSignal) => {
     const params = new URLSearchParams();
@@ -622,13 +619,23 @@ export default function SolisDeviceOverviewPage({
       return live ? {
         ...inverter,
         powerKw: live.powerKw ?? inverter.powerKw,
+        name: live.model || inverter.name,
+        ratedPowerKw: live.ratedPowerKw != null && live.ratedPowerKw !== "" ? Number(live.ratedPowerKw) : inverter.ratedPowerKw,
+        dailyYieldKwh: live.dailyYieldKwh ?? inverter.dailyYieldKwh,
+        status: (() => {
+          const alarm = String(live.alarmState ?? "").toLowerCase();
+          const hasAlarm = ["1", "2", "alarm", "active", "fault", "warning"].includes(alarm);
+          if (hasAlarm) return "Alarm" as const;
+          if (live.recordedAt) return "Online" as const;
+          return "Unavailable" as const;
+        })(),
         updateTime: live.recordedAt ? new Date(live.recordedAt).toLocaleString("en-GB", {timeZone: "Asia/Karachi"}) : inverter.updateTime,
       } : inverter;
     }).filter((inv) => {
-      // Status filter
-
-
-
+      if (statusFilter !== "Total") {
+        const normalized = inv.status === "Alarm" ? "Alarm" : inv.status === "Online" ? "Online" : "Offline";
+        if (normalized !== statusFilter) return false;
+      }
 
       // Search SN
       if (searchSn.trim()) {
@@ -647,7 +654,7 @@ export default function SolisDeviceOverviewPage({
       // Model filter
       if (modelFilter.trim()) {
         const m = modelFilter.toLowerCase().trim();
-        const matchModel = `$—`.toLowerCase().includes(m);
+        const matchModel = inv.name.toLowerCase().includes(m);
         if (!matchModel) return false;
       }
 
@@ -1158,7 +1165,7 @@ export default function SolisDeviceOverviewPage({
                         <span
                           className="text-xs font-medium text-slate-500"
                         >
-                          Unavailable
+                          {inv.status}
                         </span>
                       </div>
                     </td>
@@ -1186,7 +1193,7 @@ export default function SolisDeviceOverviewPage({
 
                     {/* Rated Power */}
                     <td data-label="Rated power" className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-600">
-                      —
+                      {formatReading(inv.ratedPowerKw, "kW")}
                     </td>
 
                     {/* Power */}
@@ -1196,12 +1203,12 @@ export default function SolisDeviceOverviewPage({
 
                     {/* Daily Yield */}
                     <td data-label="Daily yield" className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-800">
-                      —
+                      {formatReading(inv.dailyYieldKwh, "kWh")}
                     </td>
 
                     {/* Total Yield */}
                     <td data-label="Total yield" className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-800">
-                      —
+                      {formatReading(inv.totalYieldMwh, "MWh")}
                     </td>
 
                     {/* Plant (Clickable -> Navigates to Plant) */}
@@ -1220,7 +1227,7 @@ export default function SolisDeviceOverviewPage({
 
                     {/* Warranty Expiry */}
                     <td data-label="Warranty expiry" className="py-3.5 px-3 whitespace-nowrap text-slate-500">
-                      —
+                      {inv.warrantyExpiry || "—"}
                     </td>
 
                     {/* Update Time */}
@@ -1230,7 +1237,7 @@ export default function SolisDeviceOverviewPage({
 
                     {/* Commissioning Date */}
                     <td data-label="Commissioning date" className="py-3.5 px-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">
-                      —
+                      {inv.commissioningDate || "—"}
                     </td>
 
                     {/* Operation */}
@@ -1261,14 +1268,11 @@ export default function SolisDeviceOverviewPage({
                 <tr className="border-b border-gray-100 text-slate-500 font-medium">
                   <th className="py-3 px-3">Status</th>
                   <th className="py-3 px-3">Battery SN</th>
-                  <th className="py-3 px-3">Battery Model</th>
-                  <th className="py-3 px-3">Capacity</th>
                   <th className="py-3 px-3">SOC (%)</th>
                   <th className="py-3 px-3">Power (kW)</th>
                   <th className="py-3 px-3">Voltage (V)</th>
                   <th className="py-3 px-3">Temp (Â°C)</th>
                   <th className="py-3 px-3">Plant</th>
-                  <th className="py-3 px-3">Warranty Expiry</th>
                   <th className="py-3 px-3 text-center">Operation</th>
                 </tr>
               </thead>
@@ -1279,10 +1283,10 @@ export default function SolisDeviceOverviewPage({
                       <div className="flex items-center gap-1.5">
                         <span
                           className={`w-2 h-2 rounded-full ${
-                            "bg-slate-400"
+                            deviceTelemetry.batteries.some(row => row.sn === bat.sn && row.recordedAt && Date.now() - new Date(row.recordedAt).getTime() < 30 * 60 * 1000) ? "bg-emerald-500" : "bg-slate-400"
                           }`}
                         />
-                        <span className="text-xs font-medium">Unavailable</span>
+                        <span className="text-xs font-medium">{deviceTelemetry.batteries.some(row => row.sn === bat.sn && row.recordedAt && Date.now() - new Date(row.recordedAt).getTime() < 30 * 60 * 1000) ? "Online" : "Unavailable"}</span>
                       </div>
                     </td>
                     <td data-label="Battery SN" className="py-3.5 px-3 whitespace-nowrap">
@@ -1298,8 +1302,6 @@ export default function SolisDeviceOverviewPage({
                         <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100" />
                       </button>
                     </td>
-                    <td data-label="Model" className="py-3.5 px-3 whitespace-nowrap text-slate-600">—</td>
-                    <td data-label="Capacity" className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-800">—</td>
                     <td data-label="SOC" className="py-3.5 px-3 whitespace-nowrap">
                       <span className="font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
                         {formatReading(deviceTelemetry.batteries.find(row => row.sn === bat.sn)?.socPercent, "%")}
@@ -1319,7 +1321,6 @@ export default function SolisDeviceOverviewPage({
                         {bat.plantName}
                       </button>
                     </td>
-                    <td data-label="Warranty expiry" className="py-3.5 px-3 whitespace-nowrap text-slate-500">—</td>
                     <td data-label="Actions" className="py-3.5 px-3 whitespace-nowrap text-center">
                       <button
                         onClick={() => {
@@ -1490,7 +1491,7 @@ export default function SolisDeviceOverviewPage({
         {/* Row E: Pagination Bar */}
         <div className="flex items-center justify-between text-xs text-slate-500 pt-3 border-t border-gray-100 flex-wrap gap-2">
           <div>
-            Total {activeTab === "Inverter" ? filteredInverters.length : activeTab === "Battery" ? INITIAL_BATTERIES.length : INITIAL_DATALOGGERS.length}
+            Total {activeTab === "Inverter" ? filteredInverters.length : activeTab === "Battery" ? batteries.length : activeTab === "Datalogger" ? INITIAL_DATALOGGERS.length : activeTab === "Meter" ? INITIAL_METERS.length : 0}
           </div>
           <div className="flex items-center gap-2">
             <select

@@ -563,81 +563,24 @@ export async function GET(request: NextRequest) {
         status: r.state_str || (r.alarm_end_time_str ? "Recovered / Resolved" : "Active"),
         advice: r.advice || "No action required. System monitored.",
       }));
-    } else {
-      // Fallback alarms
-      alarms = [
-        {
-          id: 1,
-          alarmCode: "1055",
-          alarmName: "NO-Battery",
-          severity: "Notice",
-          deviceSn: inverters[0].sn,
-          deviceType: "Inverter",
-          beginTime: "23/10/2026 11:09 (UTC+05:00)",
-          endTime: "20/10/2026 15:59 (UTC+05:00)",
-          duration: "4m 50s",
-          status: "Recovered / Resolved",
-          advice: "Battery self-checked and reconnected to inverter BMS DC bus.",
-        },
-        {
-          id: 2,
-          alarmCode: "1015",
-          alarmName: "NO-Grid",
-          severity: "Warning",
-          deviceSn: inverters[0].sn,
-          deviceType: "Inverter",
-          beginTime: "21/10/2026 15:36 (UTC+05:00)",
-          endTime: "20/10/2026 16:24 (UTC+05:00)",
-          duration: "48m 00s",
-          status: "Recovered / Resolved",
-          advice: "Utility grid dropped transiently. Inverter safely isolated and backed up load.",
-        },
-        {
-          id: 3,
-          alarmCode: "2011",
-          alarmName: "Meter-Comm-Fail",
-          severity: "Notice",
-          deviceSn: inverters[0].sn,
-          deviceType: "Inverter",
-          beginTime: "20/10/2026 15:50 (UTC+05:00)",
-          endTime: "20/10/2026 15:59 (UTC+05:00)",
-          duration: "9m 00s",
-          status: "Recovered / Resolved",
-          advice: "Modbus RS485 communication line verified and resumed normal telemetry polling.",
-        },
-      ];
     }
 
     // 7. COMPILE ALERTS / NOTICES (Strictly White/Orange/Green/Black)
-    const alerts = [
-      {
-        id: "alert-1",
-        title: "Optimal High Generation Notice",
-        message: `Plant reached peak midday solar generation at ${(liveSolarKw).toFixed(1)} kW. All strings operating at peak efficiency.`,
-        severity: "Notice",
-        timestamp: "Today 11:45 PKT",
-        category: "Generation",
-        deviceSn: inverters[0].sn,
-      },
-      ...(batteries[0] ? [{
-        id: "alert-2",
-        title: "Battery Health Inspection",
-        message: `BMS cell voltage delta is ${batteries[0].cellDeltaMv} mV (well within 20 mV optimal threshold). Battery SOH verified at ${batteries[0].sohPercent}%.`,
-        severity: "Normal",
-        timestamp: "Today 10:00 PKT",
-        category: "Storage",
-        deviceSn: batteries[0].sn,
-      }] : []),
-      {
-        id: "alert-3",
-        title: "Collector Firmware Current",
-        message: "Datalogger firmware 05010A-550210 is up-to-date with SolisCloud cloud telemetry standards.",
-        severity: "Normal",
-        timestamp: "Yesterday 08:30 PKT",
-        category: "Firmware",
-        deviceSn: dataloggers[0].sn,
-      },
-    ];
+    const nocResult = await pool.query(
+      `SELECT id, title, description, severity, category, created_at, status
+       FROM noc_incidents WHERE station_id = $1 ORDER BY created_at DESC LIMIT 100`,
+      [stationId]
+    );
+    const alerts = nocResult.rows.map((incident) => ({
+      id: `noc-${incident.id}`,
+      title: incident.title,
+      message: incident.description,
+      severity: incident.severity,
+      timestamp: incident.created_at,
+      category: incident.category,
+      status: incident.status,
+      source: "Power2Go NOC",
+    }));
 
     return NextResponse.json({
       success: true,

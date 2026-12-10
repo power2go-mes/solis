@@ -100,7 +100,7 @@ export default function SolisAlarmsTab({
     return (
       <div className="bg-white rounded-xl border border-gray-100 shadow-2xs p-8 text-center">
         <div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-        <p className="text-xs text-slate-600 font-medium">Loading SolisCloud Alarm Records...</p>
+          <p className="text-xs text-slate-600 font-medium">Loading alarm records...</p>
       </div>
     );
   }

@@ -72,6 +72,22 @@ export default function SolisOMAlarmsPage({
   const [goToPageInput, setGoToPageInput] = useState("1");
 
   const [selectedAlarmForModal, setSelectedAlarmForModal] = useState<AlarmItem | null>(null);
+  const [readAlarmIds, setReadAlarmIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("solis_read_alarm_ids") || "[]");
+      if (Array.isArray(saved)) setReadAlarmIds(new Set(saved.map(String)));
+    } catch { /* ignore malformed local state */ }
+  }, []);
+
+  const markAlarmRead = (id: string) => {
+    setReadAlarmIds((previous) => {
+      const next = new Set(previous).add(String(id));
+      localStorage.setItem("solis_read_alarm_ids", JSON.stringify([...next].slice(-1000)));
+      return next;
+    });
+  };
 
   // Fetch alarms from API
   const alarmRequest = useRef(0);
@@ -195,6 +211,7 @@ export default function SolisOMAlarmsPage({
   };
 
   const viewAlarm = (row: (typeof records)[number]) => {
+    markAlarmRead(row.id);
     const item = {
       id: row.id,
       alarmCode: row.alarmCode,
@@ -265,7 +282,7 @@ export default function SolisOMAlarmsPage({
               }`}
             >
               <span>Alarms ({counts.alarms})</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+              {records.some((record) => record.category === "Alarm" && !readAlarmIds.has(String(record.id))) && <span className="w-1.5 h-1.5 rounded-full bg-red-500" />}
             </button>
             <button
               onClick={() => { setCurrentPage(1); setSelectedCategory("Alert"); }}
@@ -408,7 +425,7 @@ export default function SolisOMAlarmsPage({
         {isLoading ? (
           <div className="p-16 text-center">
             <div className="w-8 h-8 border-2 border-[#10b981] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-            <p className="text-xs text-slate-500 font-medium">Loading SolisCloud Alarm Records...</p>
+            <p className="text-xs text-slate-500 font-medium">Loading alarm records...</p>
           </div>
         ) : loadError ? (
           <div role="alert" className="p-6 text-center text-sm text-rose-700">{loadError} <button type="button" className="underline" onClick={() => fetchAlarms()}>Try again</button></div>
@@ -444,6 +461,7 @@ export default function SolisOMAlarmsPage({
                 {pagedRecords.map((row) => (
                   <tr
                     key={row.id}
+                    onClick={() => markAlarmRead(row.id)}
                     className="hover:bg-orange-50/30 transition-colors group cursor-pointer"
                   >
                     {/* Device Type */}
@@ -466,7 +484,7 @@ export default function SolisOMAlarmsPage({
                           {row.level}
                         </span>
 
-                          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#ef4444] border-2 border-white shadow-xs animate-pulse" />
+                          {!readAlarmIds.has(String(row.id)) && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#ef4444] border-2 border-white shadow-xs animate-pulse" />}
 
                       </span>
                     </td>

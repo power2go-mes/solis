@@ -90,6 +90,22 @@ export default function SolisSidebar({
   isCollapsed,
   onToggleCollapse,
 }: SolisSidebarProps) {
+  const [hasUnreadSolisAlarm, setHasUnreadSolisAlarm] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const checkUnread = async () => {
+      try {
+        const response = await fetch("/api/alarms/all?status=Active&category=All&page=1&pageSize=100", { cache: "no-store" });
+        const data = await response.json();
+        const readIds = new Set<string>(JSON.parse(localStorage.getItem("solis_read_alarm_ids") || "[]").map(String));
+        const unread = Array.isArray(data.records) && data.records.some((record: {id: string}) => !readIds.has(String(record.id)));
+        if (!cancelled) setHasUnreadSolisAlarm(unread);
+      } catch { /* keep previous badge state */ }
+    };
+    checkUnread();
+    const timer = window.setInterval(checkUnread, 15000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, []);
   // Flyout menu states for slim/collapsed mode - default to null (only shown on hover or click)
   const [activeFlyout, setActiveFlyout] = useState<"overview" | "om" | "report" | null>(null);
   const flyoutTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -282,7 +298,7 @@ export default function SolisSidebar({
               >
                 <div className="relative">
                   <Wrench className={`w-5 h-5 transition-transform duration-200 ${isOMActive ? "text-emerald-600" : "text-slate-400"}`} />
-                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#ef4444] animate-pulse" />
+                  {hasUnreadSolisAlarm && <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#ef4444] animate-pulse" />}
                 </div>
               </button>
 
@@ -312,7 +328,7 @@ export default function SolisSidebar({
                     }`}
                   >
                     <span>Alarm</span>
-                    <span className="w-2 h-2 rounded-full bg-[#ef4444]" />
+                    {hasUnreadSolisAlarm && <span className="w-2 h-2 rounded-full bg-[#ef4444]" />}
                   </button>
                   {/* Alert */}
                   <button
@@ -364,7 +380,7 @@ export default function SolisSidebar({
                     }`}
                   >
                     <span>Alarm</span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#ef4444]" />
+                    {hasUnreadSolisAlarm && <span className="w-1.5 h-1.5 rounded-full bg-[#ef4444]" />}
                   </button>
 
                   <button
@@ -602,7 +618,7 @@ export default function SolisSidebar({
                     }`}
                   >
                     <span>Alarm</span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#ef4444]" />
+                    {hasUnreadSolisAlarm && <span className="w-1.5 h-1.5 rounded-full bg-[#ef4444]" />}
                   </button>
                   <button
                     onClick={() => {

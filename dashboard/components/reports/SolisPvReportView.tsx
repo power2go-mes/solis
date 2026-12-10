@@ -7,9 +7,9 @@ import { exportToExcel } from "@/lib/excelExport";
 const periods = ["Day", "Month", "Year", "Custom"] as const;
 type Period = (typeof periods)[number];
 const reportTitle = "PV Generation & Ideal Yield Report";
-const labels = ["Plant Name", "Import (kWh)", "Consumption (kWh)", "Discharge (kWh)", "Charge (kWh)", "Actual Gen (kWh)", "Efficiency", "Generation at 4H (kWh)", "Installed Solar (KW)", "Export (kWh)"];
-const excelHeaderRows = [["Plant Name", "Import", "Consumption", "Discharge", "Charge", "Actual Gen", "Efficiency", "Generation", "Installed Solar", "Export"], ["", "(kWh)", "(kWh)", "(kWh)", "(kWh)", "(kWh)", "(kWh)", "at 4H (kWh)", "(KW)", "(kWh)"]];
-const pdfHeaders = ["Plant Name", "Import\n(kWh)", "Consumption\n(kWh)", "Discharge\n(kWh)", "Charge\n(kWh)", "Actual Gen\n(kWh)", "Efficiency\n(kWh)", "Generation\nat 4H (kWh)", "Installed Solar\n(KW)", "Export\n(kWh)"];
+const labels = ["Plant Name", "Import (kWh)", "Consumption (kWh)", "Discharge (kWh)", "Charge (kWh)", "Actual Gen (kWh)", "Generation at 4H (kWh)", "Efficiency (kWh)", "Installed Solar (KW)", "Export (kWh)"];
+const excelHeaderRows = [["Plant Name", "Import", "Consumption", "Discharge", "Charge", "Actual Gen", "Generation", "Efficiency", "Installed Solar", "Export"], ["", "(kWh)", "(kWh)", "(kWh)", "(kWh)", "(kWh)", "at 4H (kWh)", "(kWh)", "(KW)", "(kWh)"]];
+const pdfHeaders = ["Plant Name", "Import\n(kWh)", "Consumption\n(kWh)", "Discharge\n(kWh)", "Charge\n(kWh)", "Actual Gen\n(kWh)", "Generation\nat 4H (kWh)", "Efficiency\n(kWh)", "Installed Solar\n(KW)", "Export\n(kWh)"];
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
 
@@ -86,8 +86,8 @@ export default function SolisPvReportView() {
         [labels[3]]: row.discharge,
         [labels[4]]: row.charge,
         [labels[5]]: row.actualGen,
-        [labels[6]]: row.efficiency ?? "Unavailable",
-        [labels[7]]: row.generation4h ?? "Unavailable",
+        [labels[6]]: row.generation4h ?? "Unavailable",
+        [labels[7]]: row.efficiency ?? "Unavailable",
         [labels[8]]: row.installed ?? "Unavailable",
         [labels[9]]: row.export,
       }))},
@@ -119,8 +119,8 @@ export default function SolisPvReportView() {
           row.discharge,
           row.charge,
           row.actualGen,
-          row.efficiency ?? "Unavailable",
           row.generation4h ?? "Unavailable",
+          row.efficiency ?? "Unavailable",
           row.installed ?? "Unavailable",
           row.export,
         ]),
@@ -263,7 +263,7 @@ export default function SolisPvReportView() {
               {rows.map(row => (
                   <tr key={row.id} className="hover:bg-slate-50">
                     <td className="px-1 py-2 text-left font-semibold text-slate-900 [overflow-wrap:anywhere] sm:px-4 sm:py-3">{row.name}</td>
-                    {[row.import, row.consumption, row.discharge, row.charge, row.actualGen, row.efficiency, row.generation4h, row.installed, row.export].map((value, index) => <td key={labels[index + 1]} className="px-1 py-2 [overflow-wrap:anywhere] sm:px-4 sm:py-3">{value ?? "Unavailable"}</td>)}
+                    {[row.import, row.consumption, row.discharge, row.charge, row.actualGen, row.generation4h, row.efficiency, row.installed, row.export].map((value, index) => <td key={labels[index + 1]} className="px-1 py-2 [overflow-wrap:anywhere] sm:px-4 sm:py-3">{value ?? "Unavailable"}</td>)}
                   </tr>
               ))}
             </tbody>

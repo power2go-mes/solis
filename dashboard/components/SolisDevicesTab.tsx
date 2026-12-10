@@ -172,7 +172,7 @@ export default function SolisDevicesTab({
     return (
       <div className="bg-white rounded-xl border border-gray-100 shadow-2xs p-12 text-center">
         <div className="w-8 h-8 border-2 border-[#10b981] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-        <p className="text-xs text-slate-500 font-medium">Fetching device details from SolisCloud...</p>
+        <p className="text-xs text-slate-500 font-medium">Fetching device details...</p>
       </div>
     );
   }

@@ -21,7 +21,7 @@ const pool = new Pool({
 /**
  * Send Web Push Notification to all subscribed devices (Mobile PWA & Laptop browsers)
  */
-async function sendWebPushNotification({ title, body, url = '/', tag = 'p2g-alarm' }) {
+async function sendWebPushNotification({ title, body, url = '/', tag = 'p2g-alarm', source = 'Power2Go NOC' }) {
   try {
     const res = await pool.query('SELECT endpoint, p256dh, auth FROM web_push_subscriptions');
     const subscriptions = res.rows;
@@ -36,6 +36,7 @@ async function sendWebPushNotification({ title, body, url = '/', tag = 'p2g-alar
       body,
       url,
       tag,
+      source,
       timestamp: Date.now()
     });
 

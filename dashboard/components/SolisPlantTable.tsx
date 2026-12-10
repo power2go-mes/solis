@@ -29,6 +29,7 @@ interface SolisPlantTableProps {
 type TabType = "Total" | "Online" | "Alarm" | "Offline";
 type SortField =
   | "name"
+  | "powerKw"
   | "dailyYieldKwh"
   | "dailyChargeKwh"
   | "dailyDischargeKwh"
@@ -338,6 +339,25 @@ export default function SolisPlantTable({
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
+          </div>
+
+          <div className="w-full sm:w-56">
+            <label htmlFor="plant-pv-sort" className="block text-[11px] font-normal text-slate-600 mb-1.5">PV Current</label>
+            <select
+              id="plant-pv-sort"
+              value={sortField === "powerKw" ? (sortDirection === "desc" ? "highest" : "lowest") : "default"}
+              onChange={(e) => {
+                if (e.target.value === "highest") { setSortField("powerKw"); setSortDirection("desc"); }
+                else if (e.target.value === "lowest") { setSortField("powerKw"); setSortDirection("asc"); }
+                else setSortField(null);
+                setCurrentPage(1);
+              }}
+              className="w-full appearance-none pl-3 pr-7 py-2 bg-[#f4f6f8] border-0 rounded-lg text-xs text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+            >
+              <option value="default">Default order</option>
+              <option value="highest">Highest PV current</option>
+              <option value="lowest">Lowest PV current</option>
+            </select>
           </div>
 
           {/* Action Buttons */}
