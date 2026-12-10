@@ -272,7 +272,7 @@ export default function SolisPvReportView() {
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm" aria-busy={loading}>
         {rows.length > 0 && (
           <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
-            <div ref={pvChartRef} className="h-[280px] w-full sm:h-[340px]" aria-label="PV energy breakdown chart" />
+            <div ref={pvChartRef} className="h-[380px] w-full sm:h-[460px]" aria-label="PV energy breakdown chart" />
           </section>
         )}
 
