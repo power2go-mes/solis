@@ -16,6 +16,8 @@ const SOLIS_PASSWORD = Deno.env.get("SOLIS_PASSWORD");
 // Supabase environment variables injected automatically in Edge Functions
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+const PUSH_WEBHOOK_URL = Deno.env.get("P2G_PUSH_WEBHOOK_URL");
+const PUSH_WEBHOOK_SECRET = Deno.env.get("P2G_PUSH_WEBHOOK_SECRET");
 
 if (!SOLIS_USERNAME || !SOLIS_PASSWORD || !SOLIS_HMAC_SECRET || !SOLIS_KEY_ID || !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   throw new Error("SolisCloud and Supabase credential environment variables are required.");
@@ -551,9 +553,24 @@ async function syncPlant(session: Session, p: (typeof PLANTS)[0], todayDateStr: 
           updated_at: new Date().toISOString(),
         };
       });
+      const existing = await supabase.from("solis_alarm_logs")
+        .select("device_sn,alarm_code,alarm_begin_time")
+        .eq("station_id", p.id)
+        .in("alarm_code", alarmRows.map((row: any) => row.alarm_code));
+      const existingKeys = new Set((existing.data || []).map((row: any) =>
+        `${row.device_sn}|${row.alarm_code}|${row.alarm_begin_time}`));
+      const newRows = alarmRows.filter((row: any) =>
+        !existingKeys.has(`${row.device_sn}|${row.alarm_code}|${row.alarm_begin_time}`) && /^active$/i.test(row.state_str));
       await supabase.from("solis_alarm_logs").upsert(alarmRows, {
         onConflict: "station_id,device_sn,alarm_code,alarm_begin_time",
       }).throwOnError();
+      if (newRows.length > 0 && PUSH_WEBHOOK_URL && PUSH_WEBHOOK_SECRET) {
+        await fetch(PUSH_WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-p2g-push-secret": PUSH_WEBHOOK_SECRET },
+          body: JSON.stringify({ count: newRows.length, plant: p.name, tag: `${p.id}-${newRows[0].alarm_begin_time}` }),
+        }).catch((error) => console.error("Push webhook failed", p.name, error?.message));
+      }
     }
   } catch (_) {}
 
