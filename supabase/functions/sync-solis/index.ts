@@ -612,13 +612,15 @@ serve(async (req: Request) => {
     // successful run into a 502, causing the scheduler to report failures
     // every 15 minutes.
     const success = results.every(result => !("error" in result));
-    const warnings = results
-      .filter(result => "bmsErrors" in result && ((result.bmsErrors ?? 0) > 0 || (result.inverterErrors ?? 0) > 0))
-      .map(result => ({
+    const warnings = results.flatMap(result => {
+      if (!("bmsErrors" in result)) return [];
+      if ((result.bmsErrors ?? 0) === 0 && (result.inverterErrors ?? 0) === 0) return [];
+      return [{
         plant: result.plant,
         bmsErrors: result.bmsErrors ?? 0,
         inverterErrors: result.inverterErrors ?? 0,
-      }));
+      }];
+    });
     return new Response(
       JSON.stringify({ success, timestamp: new Date().toISOString(), synced: results, warnings }),
       {
