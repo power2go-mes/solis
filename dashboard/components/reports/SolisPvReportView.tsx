@@ -90,22 +90,41 @@ export default function SolisPvReportView() {
     const chart = echarts.getInstanceByDom(pvChartRef.current) || echarts.init(pvChartRef.current);
     pvChartInstance.current = chart;
     const series = [
-      ["Import", "import", "#38bdf8"], ["Consumption", "consumption", "#8b5cf6"],
-      ["Discharge", "discharge", "#34d399"], ["Charge", "charge", "#10b981"],
-      ["Actual Gen", "actualGen", "#facc15"], ["Generation at 4H", "generation4h", "#f97316"],
+      ["Import", "import", "#60cfee"], ["Consumption", "consumption", "#60cfee"],
+      ["Discharge", "discharge", "#32d995"], ["Charge", "charge", "#159b6b"],
+      ["Actual Gen", "actualGen", "#facc15"], ["Generation at 4H", "generation4h", "#7546d5"],
       ["Efficiency", "efficiency", "#14b8a6"], ["Installed Solar", "installed", "#64748b"],
-      ["Export", "export", "#2563eb"],
+      ["Export", "export", "#1d78d4"],
     ] as const;
     const visibleRows = rows.filter(row => visiblePlantIds.has(row.id));
     chart.setOption({
       animation: true,
-      tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-      legend: { type: "scroll", top: 8, left: 8, right: 8, itemWidth: 10, itemHeight: 10, itemGap: 12, selectMode: "multiple", textStyle: { color: "#475569", fontSize: 12 } },
-      grid: { top: 58, right: 8, bottom: 60, left: 38, containLabel: true },
+      tooltip: {
+        trigger: "axis",
+        axisPointer: { type: "shadow", shadowStyle: { color: "rgba(250, 204, 21, 0.06)" } },
+        backgroundColor: "transparent",
+        borderWidth: 0,
+        padding: 0,
+        formatter: (params: unknown) => {
+          type TooltipEntry = { axisValue?: string; color?: string; seriesName?: string; value?: string | number };
+          const entries = (Array.isArray(params) ? params : [params]) as TooltipEntry[];
+          if (!entries.length) return "";
+          const title = entries[0]?.axisValue ?? "";
+          const body = entries.map((entry) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:24px;margin-top:9px;white-space:nowrap">
+              <span style="display:flex;align-items:center;gap:8px;color:#475569"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${entry.color}"></i>${entry.seriesName}</span>
+              <strong style="color:#334155;font-weight:700">${entry.value ?? 0} kWh</strong>
+            </div>`).join("");
+          return `<div style="min-width:190px;padding:13px 15px;background:#fff;border:1px solid #e5e7eb;border-radius:12px;box-shadow:0 10px 24px rgba(15,23,42,.16);font-family:system-ui,sans-serif">
+            <div style="padding-bottom:9px;border-bottom:1px solid #e5e7eb;color:#475569;font-size:14px;font-weight:600">${title}</div>${body}</div>`;
+        },
+      },
+      legend: { type: "scroll", top: 8, left: 8, right: 8, itemWidth: 10, itemHeight: 10, itemGap: 14, icon: "circle", selectMode: "multiple", textStyle: { color: "#475569", fontSize: 12 } },
+      grid: { top: 58, right: 8, bottom: 60, left: 42, containLabel: true },
       dataZoom: [{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true, moveOnMouseWheel: true }],
       xAxis: { type: "category", data: visibleRows.map(row => row.name), axisTick: { show: false }, axisLabel: { color: "#94a3b8", fontSize: 10, interval: 0, rotate: 32, margin: 14, hideOverlap: false } },
-      yAxis: { type: "value", name: "kWh", nameTextStyle: { color: "#94a3b8" }, axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { type: "dashed", color: "#f1f5f9" } } },
-      series: series.map(([name, key, color]) => ({ name, type: "bar", data: visibleRows.map(row => Number((row as any)[key] ?? 0)), itemStyle: { color }, barMaxWidth: 12, barGap: "15%" })),
+      yAxis: { type: "value", name: "kWh", nameLocation: "end", nameTextStyle: { color: "#94a3b8", padding: [0, 0, 8, 0] }, axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { type: "dashed", color: "#e5e7eb" } } },
+      series: series.map(([name, key, color]) => ({ name, type: "bar", data: visibleRows.map(row => Number((row as any)[key] ?? 0)), itemStyle: { color, borderRadius: [3, 3, 0, 0] }, emphasis: { itemStyle: { shadowBlur: 8, shadowColor: "rgba(15,23,42,.18)" } }, barMaxWidth: 11, barGap: "8%", barCategoryGap: "26%" })),
     }, true);
     const resize = () => chart.resize();
     window.addEventListener("resize", resize);
