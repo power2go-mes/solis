@@ -186,13 +186,14 @@ export default function SolisPlantReportView({ onSelectPlant, initialStationId =
 
     fetchData(true);
     // Auto-refresh every 2 minutes (120,000 ms)
-    const interval = setInterval(() => {
-      fetchData(false);
-    }, 120000);
+    const refreshWhenVisible = () => { if (!document.hidden) fetchData(false); };
+    const interval = setInterval(refreshWhenVisible, 120000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
 
     return () => {
       active = false;
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [activeDateTab, reportDate, selectedFleetFilter]);
 
