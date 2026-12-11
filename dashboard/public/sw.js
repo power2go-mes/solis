@@ -1,5 +1,5 @@
-// P2G-NOC Service Worker v2026.12.10.4
-const SHELL_CACHE = 'p2g-noc-shell-v4';
+// P2G-NOC Service Worker v2026.12.11.1
+const SHELL_CACHE = 'p2g-noc-shell-v5';
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(['/','/manifest.json','/p2g-pwa-icon-v3.png','/icon-192.png','/icon-512.png'])));
   self.skipWaiting();
