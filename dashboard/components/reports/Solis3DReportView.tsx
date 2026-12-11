@@ -137,7 +137,8 @@ export default function Solis3DReportView() {
     const chart = chartV2Instance.current;
     if (!chart) return;
     chart.resize();
-    const url = chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: "#ffffff", excludeComponents: ["toolbox"] });
+    const renderedCanvas = chart.getRenderedCanvas({ pixelRatio: 2, backgroundColor: "#ffffff" });
+    const url = renderedCanvas?.toDataURL("image/png") || chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: "#ffffff", excludeComponents: ["toolbox"] });
     if (!url) return;
     const link = document.createElement("a");
     link.href = url;
