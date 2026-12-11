@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import * as echarts from "echarts";
 import { RotateCw, ChevronLeft, ChevronRight, Calendar, Radio } from "lucide-react";
 import { ChartSeriesData } from "@/lib/db";
+import { fetchDashboardData } from "@/lib/fetchDashboardData";
 
 interface DualPowerSOCChartsProps {
   stationId: string;
@@ -47,7 +48,7 @@ export default function DualPowerSOCCharts({
         } else if (range === "month") {
           url += `&date=${currentMonth}`;
         }
-        const res = await fetch(url, { cache: "no-store" });
+        const res = await fetchDashboardData(url, isInitial ? 0 : 20_000);
         const data = await res.json();
         if (data.success && data.chartData) {
           setChartData(data.chartData);
@@ -64,11 +65,11 @@ export default function DualPowerSOCCharts({
   // Initial load and automated 2-minute refresh
   useEffect(() => {
     fetchData(true);
-    const interval = setInterval(() => {
-      fetchData(false); // silent 2-minute auto-refresh from database
-    }, 120_000);
+    const refreshWhenVisible = () => { if (!document.hidden) void fetchData(false); };
+    const interval = setInterval(refreshWhenVisible, 120_000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
 
-    return () => clearInterval(interval);
+    return () => { clearInterval(interval); document.removeEventListener("visibilitychange", refreshWhenVisible); };
   }, [fetchData]);
 
   // Date Navigation handlers

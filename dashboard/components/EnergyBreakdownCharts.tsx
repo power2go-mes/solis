@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import * as echarts from "echarts";
 import { ChevronLeft, ChevronRight, RotateCw, Calendar } from "lucide-react";
 import { EnergyBreakdownResult, EnergyBreakdownSummary } from "@/lib/types";
+import { fetchDashboardData } from "@/lib/fetchDashboardData";
 
 interface EnergyBreakdownChartsProps {
   stationId: string;
@@ -54,10 +55,7 @@ export default function EnergyBreakdownCharts({
     async (isInitial = false) => {
       if (isInitial) setMonthlyLoading(true);
       try {
-        const res = await fetch(
-          `/api/energy/breakdown?stationId=${stationId}&period=month&date=${currentMonth}`,
-          { cache: "no-store" }
-        );
+        const res = await fetchDashboardData(`/api/energy/breakdown?stationId=${stationId}&period=month&date=${currentMonth}`, isInitial ? 0 : 60_000);
         if (!res.ok) return;
         const json = await res.json();
         if (json.success && json.data) {
@@ -77,10 +75,7 @@ export default function EnergyBreakdownCharts({
     async (isInitial = false) => {
       if (isInitial) setAnnualLoading(true);
       try {
-        const res = await fetch(
-          `/api/energy/breakdown?stationId=${stationId}&period=year&date=${currentYear}`,
-          { cache: "no-store" }
-        );
+        const res = await fetchDashboardData(`/api/energy/breakdown?stationId=${stationId}&period=year&date=${currentYear}`, isInitial ? 0 : 60_000);
         if (!res.ok) return;
         const json = await res.json();
         if (json.success && json.data) {
@@ -106,12 +101,11 @@ export default function EnergyBreakdownCharts({
 
   // Automated 2-minute refresh
   useEffect(() => {
-    const interval = setInterval(() => {
-      fetchMonthlyData(false);
-      fetchAnnualData(false);
-    }, 120_000);
+    const refreshWhenVisible = () => { if (!document.hidden) { void fetchMonthlyData(false); void fetchAnnualData(false); } };
+    const interval = setInterval(refreshWhenVisible, 120_000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
 
-    return () => clearInterval(interval);
+    return () => { clearInterval(interval); document.removeEventListener("visibilitychange", refreshWhenVisible); };
   }, [fetchMonthlyData, fetchAnnualData]);
 
   // Date Navigation: Monthly

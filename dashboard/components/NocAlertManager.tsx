@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { CheckCircle2, X } from "lucide-react";
+import { fetchDashboardData } from "@/lib/fetchDashboardData";
 
 export interface NocIncident {
   id: string;
@@ -38,8 +39,8 @@ export function NocAlertManager({ embedded = false }: NocAlertManagerProps) {
   const fetchIncidents = useCallback(async () => {
     try {
       const [activeRes, historyRes] = await Promise.all([
-        fetch("/api/noc/incidents?status=OPEN,ACKNOWLEDGED"),
-        fetch("/api/noc/incidents"),
+        fetchDashboardData("/api/noc/incidents?status=OPEN,ACKNOWLEDGED", 5_000),
+        fetchDashboardData("/api/noc/incidents", 5_000),
       ]);
       const activeData = await activeRes.json();
       const historyData = await historyRes.json();

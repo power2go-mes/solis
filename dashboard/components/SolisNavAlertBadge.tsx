@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { AlertTriangle, ShieldAlert } from "lucide-react";
+import { fetchDashboardData } from "@/lib/fetchDashboardData";
 
 interface NocIncident {
   id: string;
@@ -21,8 +22,8 @@ export function SolisNavAlertBadge({ onClick }: SolisNavAlertBadgeProps) {
   const fetchIncidents = useCallback(async () => {
     try {
       const [nocRes, solisRes] = await Promise.all([
-        fetch("/api/noc/incidents?status=OPEN,ACKNOWLEDGED"),
-        fetch("/api/alarms/all?status=Active&category=All&page=1&pageSize=100"),
+        fetchDashboardData("/api/noc/incidents?status=OPEN,ACKNOWLEDGED", 5_000),
+        fetchDashboardData("/api/alarms/all?status=Active&category=All&page=1&pageSize=100", 5_000),
       ]);
       const [data, solisData] = await Promise.all([nocRes.json(), solisRes.json()]);
       if (data.success && Array.isArray(data.incidents)) setIncidents(data.incidents);
@@ -56,8 +57,10 @@ export function SolisNavAlertBadge({ onClick }: SolisNavAlertBadgeProps) {
 
   useEffect(() => {
     fetchIncidents();
-    const interval = setInterval(fetchIncidents, 15000);
-    return () => clearInterval(interval);
+    const refreshWhenVisible = () => { if (!document.hidden) void fetchIncidents(); };
+    const interval = setInterval(refreshWhenVisible, 15000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => { clearInterval(interval); document.removeEventListener("visibilitychange", refreshWhenVisible); };
   }, [fetchIncidents]);
 
   useEffect(() => {

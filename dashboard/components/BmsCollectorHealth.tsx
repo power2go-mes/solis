@@ -87,8 +87,10 @@ export default function BmsCollectorHealth({
 
   useEffect(() => {
     fetchHealth();
-    const interval = setInterval(fetchHealth, refreshIntervalSeconds * 1000);
-    return () => clearInterval(interval);
+    const refreshWhenVisible = () => { if (!document.hidden) void fetchHealth(); };
+    const interval = setInterval(refreshWhenVisible, refreshIntervalSeconds * 1000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => { clearInterval(interval); document.removeEventListener("visibilitychange", refreshWhenVisible); };
   }, [fetchHealth, refreshIntervalSeconds]);
 
   if (compact) {

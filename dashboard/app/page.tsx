@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, Suspense, useCallback } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams, useRouter } from "next/navigation";
 import { fetchDashboardData } from "@/lib/fetchDashboardData";
 import { useBackgroundRefresh } from "@/lib/useBackgroundRefresh";
@@ -23,12 +24,12 @@ import SolisMobileBottomNav from "@/components/mobile/SolisMobileBottomNav";
 
 // SolisCloud O&M & Reports Components
 import SolisOMAlarmsPage from "@/components/SolisOMAlarmsPage";
-import SolisPlantReportView from "@/components/reports/SolisPlantReportView";
-import SolisInverterReportView from "@/components/reports/SolisInverterReportView";
-import SolisUnifiedReportView from "@/components/reports/SolisUnifiedReportView";
-import SolisBatteryReportView from "@/components/reports/SolisBatteryReportView";
-import SolisPvReportView from "@/components/reports/SolisPvReportView";
-import Solis3DReportView from "@/components/reports/Solis3DReportView";
+const SolisBatteryReportView = dynamic(() => import("@/components/reports/SolisBatteryReportView"), { ssr: false, loading: () => <div className="min-h-64 rounded-xl bg-white p-6 text-sm text-slate-500">Preparing battery report…</div> });
+const Solis3DReportView = dynamic(() => import("@/components/reports/Solis3DReportView"), { ssr: false, loading: () => <div className="min-h-64 rounded-xl bg-white p-6 text-sm text-slate-500">Preparing 3D report…</div> });
+const SolisPlantReportView = dynamic(() => import("@/components/reports/SolisPlantReportView"), { ssr: false, loading: () => <div className="min-h-64 rounded-xl bg-white p-6 text-sm text-slate-500">Preparing plant report…</div> });
+const SolisInverterReportView = dynamic(() => import("@/components/reports/SolisInverterReportView"), { ssr: false, loading: () => <div className="min-h-64 rounded-xl bg-white p-6 text-sm text-slate-500">Preparing inverter report…</div> });
+const SolisUnifiedReportView = dynamic(() => import("@/components/reports/SolisUnifiedReportView"), { ssr: false, loading: () => <div className="min-h-64 rounded-xl bg-white p-6 text-sm text-slate-500">Preparing report…</div> });
+const SolisPvReportView = dynamic(() => import("@/components/reports/SolisPvReportView"), { ssr: false, loading: () => <div className="min-h-64 rounded-xl bg-white p-6 text-sm text-slate-500">Preparing PV report…</div> });
 import SolisDeviceOverviewPage from "@/components/SolisDeviceOverviewPage";
 import SolisAlarmDetailsView, { AlarmDetailRecord } from "@/components/SolisAlarmDetailsView";
 import SolisSettingsPage from "@/components/SolisSettingsPage";
