@@ -267,6 +267,7 @@ export default function SolisInverterReportView({ onSelectInverter, stationId, i
           },
         },
       },
+      dataZoom: [{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true, moveOnMouseWheel: true }],
       yAxis: [
         {
           type: "value",

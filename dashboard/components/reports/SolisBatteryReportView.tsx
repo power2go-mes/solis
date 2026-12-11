@@ -461,6 +461,7 @@ export default function SolisBatteryReportView({ onSelectBattery, initialPlant =
           },
         },
       },
+      dataZoom: [{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true, moveOnMouseWheel: true }],
       yAxis: [
         {
           type: "value",

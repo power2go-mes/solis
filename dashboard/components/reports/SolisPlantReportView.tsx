@@ -292,6 +292,7 @@ export default function SolisPlantReportView({ onSelectPlant, initialStationId =
             },
           },
         },
+        dataZoom: [{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true, moveOnMouseWheel: true }],
         yAxis: {
           type: "value",
           name: "kW",
@@ -375,6 +376,7 @@ export default function SolisPlantReportView({ onSelectPlant, initialStationId =
             formatter: (val: string) => (isMobile && val.length > 10 ? `${val.slice(0, 9)}…` : val),
           },
         },
+        dataZoom: [{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseWheel: true }],
         yAxis: {
           type: "value",
           splitLine: { lineStyle: { color: "#f1f5f9", type: "dashed" } },
