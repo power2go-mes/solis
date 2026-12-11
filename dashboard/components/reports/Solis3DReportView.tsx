@@ -75,7 +75,10 @@ export default function Solis3DReportView() {
     chartInstance.current = chart;
     chartV2Instance.current = chartV2;
     const metrics = [["PV", "pv", "#facc15"], ["Import", "import", "#38bdf8"], ["Export", "export", "#2563eb"], ["Charge", "charge", "#10b981"], ["Discharge", "discharge", "#34d399"], ["Consumption", "consumption", "#8b5cf6"]] as const;
-    const times = [...new Set(points.map(point => point.label))];
+    const rawTimes = [...new Set(points.map(point => point.label))];
+    const timeStep = Math.max(Math.ceil(rawTimes.length / 96), 1);
+    const times = rawTimes.filter((_, index) => index % timeStep === 0 || index === rawTimes.length - 1);
+    const renderedPoints = points.filter(point => times.includes(point.label));
     const daysAxis = [...new Set(points.map(point => point.day))];
     const formattedDays = daysAxis.map(day => day.split("-").slice(1).join("/"));
     const dateTickStep = Math.max(Math.ceil(formattedDays.length / 6), 1);
@@ -96,7 +99,7 @@ export default function Solis3DReportView() {
         light: { main: { intensity: 1.2, shadow: true }, ambient: { intensity: 0.45 } },
       },
       series: metrics.filter(metric => visibleMetrics.has(metric[0])).map((metric) => ({
-        name: metric[0], type: "line3D", data: points.map(point => [times.indexOf(point.label), daysAxis.indexOf(point.day), Number(point[metric[1]] ?? 0)]),
+        name: metric[0], type: "line3D", data: renderedPoints.map(point => [times.indexOf(point.label), daysAxis.indexOf(point.day), Number(point[metric[1]] ?? 0)]),
         lineStyle: { color: metric[2], width: 5 },
       })),
     };
@@ -115,7 +118,7 @@ export default function Solis3DReportView() {
     const peakPoint = points[peakIndex];
     const minValue = Math.min(...selectedValues, 0);
     const zeroPlane = { name: "Zero power", type: "surface", data: [[0, 0, 0], [Math.max(times.length - 1, 1), 0, 0], [0, Math.max(daysAxis.length - 1, 1), 0], [Math.max(times.length - 1, 1), Math.max(daysAxis.length - 1, 1), 0]], shading: "color", itemStyle: { color: "#94a3b8", opacity: 0.12 }, wireframe: { show: false } };
-    const anomalyPoints = points.filter(point => Number(point.pv ?? 0) < 5 && Number(point.load ?? 0) > 10).map(point => [times.indexOf(point.label), daysAxis.indexOf(point.day), Number(point.pv ?? 0)]);
+    const anomalyPoints = renderedPoints.filter(point => Number(point.pv ?? 0) < 5 && Number(point.load ?? 0) > 10).map(point => [times.indexOf(point.label), daysAxis.indexOf(point.day), Number(point.pv ?? 0)]);
     const pointTooltip = (params: any) => { const value = params?.value || []; const point = points.find(item => times[value[0]] === item.label && daysAxis[value[1]] === item.day); if (!point) return ""; return `<div style="padding:10px 12px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;color:#0f172a"><strong>${point.day} · ${point.label}</strong><br/>PV: ${point.pv ?? "—"} kW<br/>Import: ${point.import ?? "—"} kW<br/>Export: ${point.export ?? "—"} kW<br/>Charge: ${point.charge ?? "—"} kW<br/>Discharge: ${point.discharge ?? "—"} kW<br/>Consumption: ${point.consumption ?? "—"} kW</div>`; };
     chartV2.setOption({ ...baseOption, backgroundColor: "#ffffff", legend: { show: false }, tooltip: { trigger: "item", formatter: pointTooltip }, xAxis3D: { type: "value", name: "Time of Day", min: 0, max: Math.max(times.length - 1, 1), axisLine: { lineStyle: { color: "#94a3b8" } }, splitLine: { lineStyle: { color: "#e2e8f0" } }, axisLabel: { color: "#64748b", formatter: (value: number) => times[Math.round(value)] || "" } }, yAxis3D: { type: "category", name: "Date", data: daysAxis.map(day => day.replace(/^(\\d{4})-(\\d{2})-(\\d{2})$/, "$2/$3")), axisLine: { lineStyle: { color: "#94a3b8" } }, splitLine: { lineStyle: { color: "#e2e8f0" } }, axisLabel: { color: "#64748b" } }, zAxis3D: { ...baseOption.zAxis3D, name: "Power (kW)", min: minValue, max: Math.max(maxValue, 1), axisLine: { lineStyle: { color: "#94a3b8" } }, axisLabel: { color: "#64748b" } }, grid3D: { ...baseOption.grid3D, boxWidth: 360, boxDepth: 190, boxHeight: 210, axisLine: { lineStyle: { color: "#94a3b8" } }, splitLine: { lineStyle: { color: "#e2e8f0" } }, viewControl: { ...baseOption.grid3D.viewControl, autoRotate, alpha: 24, beta: 35, distance: 300 }, light: { main: { intensity: 1.8, shadow: true }, ambient: { intensity: 0.65 } } }, series: [...selectedSeries, zeroPlane, ...(showAnomalies ? [{ name: "PV anomaly", type: "scatter3D", data: anomalyPoints, symbolSize: 5, itemStyle: { color: "#ef4444" } }] : [])] });
     chart.setOption({ xAxis3D: { nameGap: 72, axisLabel: { margin: 18 } }, yAxis3D: { type: "category", name: "Date", nameGap: 78, data: spacedDays, axisLabel: { margin: 18 } }, zAxis3D: { nameGap: 72, axisLabel: { margin: 18 } }, grid3D: { boxWidth: 300, boxDepth: 180, boxHeight: 170 } });
