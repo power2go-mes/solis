@@ -115,15 +115,24 @@ export default function Solis3DReportView() {
   };
   const toggleFullScreen = () => setFullScreen(value => !value);
 
+  const plantName = plants.find(plant => plant.id === plantId)?.name || "Selected plant";
   return <>
+  <section className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="grid gap-1 text-xs font-semibold text-slate-600">Plant
+        <select value={plantId} onChange={event => setPlantId(event.target.value)} className="min-w-52 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">{plants.map(plant => <option key={plant.id} value={plant.id}>{plant.name}</option>)}</select>
+      </label>
+      <label className="grid gap-1 text-xs font-semibold text-slate-600">Days
+        <select value={days} onChange={event => setDays(Number(event.target.value))} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">{[1, 3, 7, 14, 30].map(value => <option key={value} value={value}>{value} day{value === 1 ? "" : "s"}</option>)}</select>
+      </label>
+      <div className="flex flex-wrap items-center gap-2 pb-0.5">{([['PV','#facc15'],['Grid','#38bdf8'],['Battery','#16a34a'],['Total Load','#a855f7']] as const).map(([metric, color]) => <button key={metric} type="button" onMouseEnter={() => setHighlightMetric(metric)} onMouseLeave={() => setHighlightMetric(null)} onClick={() => setVisibleMetrics(current => { const next = new Set(current); next.has(metric) ? next.delete(metric) : next.add(metric); return next; })} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${visibleMetrics.has(metric) ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-slate-200 text-slate-400 line-through"}`}><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />{metric}</button>)}</div>
+      <span className="ml-auto pb-2 text-xs text-slate-500">{plantName} · {visibleMetrics.size} metrics visible</span>
+    </div>
+  </section>
   <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h1 className="mb-1 text-xl font-bold text-slate-900">3D Graph · Menu Karachi Office</h1><p className="mb-4 text-sm text-slate-500">X: time · Y: days · Z: PV, Grid, Battery, Total Load</p></div>
-      <label className="flex items-center gap-2 text-sm font-semibold text-slate-600">Days
-        <select value={days} onChange={event => setDays(Number(event.target.value))} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
-          {[1, 3, 7, 14, 30].map(value => <option key={value} value={value}>{value} day{value === 1 ? "" : "s"}</option>)}
-        </select>
-      </label>
+      <div><h1 className="mb-1 text-xl font-bold text-slate-900">3D Graph · {plantName}</h1><p className="mb-4 text-sm text-slate-500">X: time · Y: days · Z: PV, Grid, Battery, Total Load</p></div>
+      <span className="text-xs font-medium text-slate-500">Shared controls above</span>
     </div>
     {loading ? <div className="flex h-[620px] items-center justify-center rounded-xl bg-slate-50 text-sm text-slate-500">Loading telemetry surface…</div> : loadError ? <div className="flex h-[620px] items-center justify-center rounded-xl bg-rose-50 text-sm text-rose-700">Could not load telemetry. Change the range or refresh the page.</div> : <div ref={chartRef} className="h-[620px] w-full" aria-label="Menu Karachi Office energy graph" />}
   </section>
@@ -132,8 +141,6 @@ export default function Solis3DReportView() {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-lg font-bold text-slate-900">3D Graph · Version 2</h2><p className="text-xs text-slate-500">Interactive view · {plants.find(plant => plant.id === plantId)?.name || "Selected plant"}</p></div>
         <div className="flex flex-wrap items-center gap-2">
-          <select value={plantId} onChange={event => setPlantId(event.target.value)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700" aria-label="Select plant for 3D graph">{plants.map(plant => <option key={plant.id} value={plant.id}>{plant.name}</option>)}</select>
-          {(["PV", "Grid", "Battery", "Total Load"] as const).map(metric => <button key={metric} type="button" onMouseEnter={() => setHighlightMetric(metric)} onMouseLeave={() => setHighlightMetric(null)} onClick={() => setVisibleMetrics(current => { const next = new Set(current); next.has(metric) ? next.delete(metric) : next.add(metric); return next; })} className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${visibleMetrics.has(metric) ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-slate-200 text-slate-400 line-through"}`}>{metric}</button>)}
           <button type="button" onClick={() => setAutoRotate(value => !value)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600">{autoRotate ? "Stop rotate" : "Auto rotate"}</button>
           <button type="button" onClick={resetV2View} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600">Reset view</button>
           <button type="button" onClick={toggleFullScreen} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600">{fullScreen ? "Exit full screen" : "Full screen"}</button>
