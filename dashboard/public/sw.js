@@ -45,12 +45,19 @@ self.addEventListener('push', (event) => {
   };
 
   event.waitUntil(
-    self.registration.showNotification(data.title, options)
+    Promise.all([
+      self.registration.showNotification(data.title, options),
+      // Keep an unread marker on installed PWAs even when the app is closed.
+      typeof self.registration.setAppBadge === 'function'
+        ? self.registration.setAppBadge(Number(data.badgeCount) || 1)
+        : Promise.resolve(),
+    ])
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  if (typeof self.registration.clearAppBadge === 'function') self.registration.clearAppBadge().catch(() => {});
   const urlToOpen = event.notification.data?.url || '/';
 
   event.waitUntil(

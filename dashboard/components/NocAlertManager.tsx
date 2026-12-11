@@ -26,6 +26,7 @@ interface NocAlertManagerProps {
 
 export function NocAlertManager({ embedded = false }: NocAlertManagerProps) {
   const [incidents, setIncidents] = useState<NocIncident[]>([]);
+  const [history, setHistory] = useState<NocIncident[]>([]);
   const [resolvingIncident, setResolvingIncident] = useState<NocIncident | null>(null);
   const [resolutionNote, setResolutionNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -36,10 +37,15 @@ export function NocAlertManager({ embedded = false }: NocAlertManagerProps) {
   // Poll active incidents every 15 seconds
   const fetchIncidents = useCallback(async () => {
     try {
-      const res = await fetch("/api/noc/incidents?status=OPEN,ACKNOWLEDGED");
-      const data = await res.json();
-      if (!res.ok || !data.success || !Array.isArray(data.incidents)) throw new Error("Incident data unavailable");
-      setIncidents(data.incidents);
+      const [activeRes, historyRes] = await Promise.all([
+        fetch("/api/noc/incidents?status=OPEN,ACKNOWLEDGED"),
+        fetch("/api/noc/incidents"),
+      ]);
+      const activeData = await activeRes.json();
+      const historyData = await historyRes.json();
+      if (!activeRes.ok || !activeData.success || !Array.isArray(activeData.incidents)) throw new Error("Incident data unavailable");
+      setIncidents(activeData.incidents);
+      if (historyRes.ok && historyData.success && Array.isArray(historyData.incidents)) setHistory(historyData.incidents);
       setLoadError(false);
     } catch (err) {
       setLoadError(true);
@@ -94,21 +100,15 @@ export function NocAlertManager({ embedded = false }: NocAlertManagerProps) {
     }
   };
 
-  if (incidents.length === 0 && !loadError && !actionError && !resolvingIncident) return null;
+  if (incidents.length === 0 && history.length === 0 && !loadError && !actionError && !resolvingIncident) return null;
 
   return (
     <>
       {loadError && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Incident feed is unavailable. <button className="underline" onClick={fetchIncidents}>Retry</button></p>}
       {actionError && !resolvingIncident && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800">{actionError}</p>}
-      {/* NOC Alarm Feed — Embedded inline block or Fixed top banner */}
-      <div
-        className={
-          embedded
-            ? "w-full my-2 animate-in fade-in duration-300"
-            : "fixed top-16 left-1/2 -translate-x-1/2 z-40 w-full max-w-4xl px-4 pointer-events-none"
-        }
-      >
-        <div className={embedded ? "noc-motion-list flex flex-col gap-2.5 w-full" : "noc-motion-list pointer-events-auto flex flex-col gap-2"}>
+      {/* Live NOC feed belongs on the dashboard; the dedicated O&M page is history-only. */}
+      {embedded && <div className="w-full my-2 animate-in fade-in duration-300">
+        <div className="noc-motion-list flex flex-col gap-2.5 w-full">
           {incidents.slice(0, embedded ? 5 : 3).map((inc) => {
             const isP0 = inc.severity === "P0";
             const isP1 = inc.severity === "P1";
@@ -170,7 +170,7 @@ export function NocAlertManager({ embedded = false }: NocAlertManagerProps) {
             );
           })}
         </div>
-      </div>
+      </div>}
 
       {/* Resolution Notes Modal */}
       {resolvingIncident && (
@@ -222,6 +222,37 @@ export function NocAlertManager({ embedded = false }: NocAlertManagerProps) {
             </div>
           </div>
         </div>
+      )}
+
+      {!embedded && history.length > 0 && (
+        <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">NOC Alert History</h2>
+              <p className="text-xs text-slate-500">Active, acknowledged, resolved, and ignored incidents</p>
+            </div>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{history.length} records</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-xs">
+              <thead className="border-b border-slate-100 text-slate-500">
+                <tr><th className="px-2 py-2">Time</th><th className="px-2 py-2">Plant</th><th className="px-2 py-2">Incident</th><th className="px-2 py-2">Priority</th><th className="px-2 py-2">Status</th><th className="px-2 py-2">Resolved</th></tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {history.map((item) => (
+                  <tr key={item.id} className="text-slate-700">
+                    <td className="whitespace-nowrap px-2 py-3">{new Date(item.created_at).toLocaleString()}</td>
+                    <td className="px-2 py-3 font-medium text-emerald-700">{item.station_name}</td>
+                    <td className="px-2 py-3"><div className="font-semibold">{item.title}</div><div className="max-w-[320px] truncate text-slate-500">{item.description}</div></td>
+                    <td className="px-2 py-3 font-bold">{item.severity}</td>
+                    <td className="px-2 py-3"><span className={`rounded-full px-2 py-1 font-semibold ${item.status === "RESOLVED" ? "bg-emerald-50 text-emerald-700" : item.status === "ACKNOWLEDGED" ? "bg-blue-50 text-blue-700" : "bg-amber-50 text-amber-700"}`}>{item.status}</span></td>
+                    <td className="whitespace-nowrap px-2 py-3 text-slate-500">{item.resolved_at ? new Date(item.resolved_at).toLocaleString() : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
     </>
   );

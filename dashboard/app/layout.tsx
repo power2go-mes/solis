@@ -25,16 +25,13 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/favicon-32x32.png", type: "image/png", sizes: "32x32" },
-      { url: "/favicon-16x16.png", type: "image/png", sizes: "16x16" },
-      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
-      { url: "/p2g-pwa-icon-v3.png", type: "image/png", sizes: "1024x1024" },
+      { url: "/favicon.ico?v=20261211", sizes: "any" },
+      { url: "/p2g-pwa-icon-v3.png?v=20261211", type: "image/png", sizes: "1024x1024" },
     ],
     apple: [
-      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+      { url: "/p2g-pwa-icon-v3.png?v=20261211", sizes: "1024x1024", type: "image/png" },
     ],
-    shortcut: "/p2g-pwa-icon-v3.png",
+    shortcut: "/favicon.ico?v=20261211",
   },
   appleWebApp: {
     capable: true,

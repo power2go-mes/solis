@@ -33,9 +33,12 @@ async function triggerNocIncident({ stationId, stationName, severity, category, 
         [stationId, stationName, severity, category, title, description]
       );
       console.log(`🚨 [NOC ${severity}] Logged new incident for ${stationName}: ${title}`);
+      return true;
     }
+    return false;
   } catch (err) {
     console.error(`[NOC Incident Error] Failed to log incident for ${stationName}:`, err.message);
+    return false;
   }
 }
 
@@ -688,7 +691,7 @@ async function runLiveSync() {
       if (nowPktHours >= 11 && nowPktHours <= 14 && p.capacityKwp > 5) {
         const expectedMinKw = p.capacityKwp * 0.30; // 30% of installed capacity
         if (liveSolarKw < expectedMinKw && tracker.staleCount === 0) {
-          await triggerNocIncident({
+          const incidentCreated = await triggerNocIncident({
             stationId: p.id,
             stationName: p.name,
             severity: "P2",
@@ -696,6 +699,15 @@ async function runLiveSync() {
             title: "Midday Solar Generation Anomaly",
             description: `Midday generation is only ${liveSolarKw.toFixed(1)} kW (Expected > ${expectedMinKw.toFixed(1)} kW for ${p.capacityKwp} kWp capacity). Check strings or DC isolators.`
           });
+          if (incidentCreated) {
+            sendWebPushNotification({
+              title: `⚠️ Solar Generation Alert: ${p.name}`,
+              body: `Midday generation is only ${liveSolarKw.toFixed(1)} kW (expected above ${expectedMinKw.toFixed(1)} kW). Check the plant in P2G-NOC.`,
+              url: `/?plantId=${p.id}`,
+              tag: `underperformance-${p.id}`,
+              source: "Power2Go NOC",
+            }).catch(err => console.error(`[Push Error] Generation alert failed:`, err));
+          }
         } else if (liveSolarKw >= expectedMinKw) {
           await autoResolveNocIncident({
             stationId: p.id,

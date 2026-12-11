@@ -60,6 +60,14 @@ export function SolisNavAlertBadge({ onClick }: SolisNavAlertBadgeProps) {
     return () => clearInterval(interval);
   }, [fetchIncidents]);
 
+  useEffect(() => {
+    const unreadCount = incidents.length + solisAlarmCount;
+    if (typeof navigator === "undefined") return;
+    const appBadge = navigator as Navigator & { setAppBadge?: (count?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+    if (unreadCount > 0) void appBadge.setAppBadge?.(unreadCount).catch(() => undefined);
+    else void appBadge.clearAppBadge?.().catch(() => undefined);
+  }, [incidents.length, solisAlarmCount]);
+
   if (incidents.length === 0 && solisAlarmCount === 0) return null;
 
   // Determine highest severity: P0 > P1 > P2
