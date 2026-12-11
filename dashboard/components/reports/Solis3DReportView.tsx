@@ -134,9 +134,18 @@ export default function Solis3DReportView() {
     chartV2Instance.current?.setOption({ grid3D: { viewControl } });
   };
   const exportV2 = () => {
-    const url = chartV2Instance.current?.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: "#ffffff" });
+    const chart = chartV2Instance.current;
+    if (!chart) return;
+    chart.resize();
+    const url = chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: "#ffffff", excludeComponents: ["toolbox"] });
     if (!url) return;
-    const link = document.createElement("a"); link.href = url; link.download = `p2g-3d-report-${days}-days.png`; link.click();
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `p2g-3d-report-${days}-days.png`;
+    link.rel = "noopener";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   };
   const toggleFullScreen = () => setFullScreen(value => !value);
 
