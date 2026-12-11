@@ -24,15 +24,15 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/favicon-32x32.png", type: "image/png", sizes: "32x32" },
-      { url: "/favicon-16x16.png", type: "image/png", sizes: "16x16" },
-      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/favicon.ico?v=20261211", sizes: "any" },
+      { url: "/favicon-32x32.png?v=20261211", type: "image/png", sizes: "32x32" },
+      { url: "/favicon-16x16.png?v=20261211", type: "image/png", sizes: "16x16" },
+      { url: "/icon-192.png?v=20261211", type: "image/png", sizes: "192x192" },
     ],
     apple: [
-      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+      { url: "/apple-touch-icon.png?v=20261211", sizes: "180x180", type: "image/png" },
     ],
-    shortcut: "/favicon.ico",
+    shortcut: "/favicon.ico?v=20261211",
   },
   appleWebApp: {
     capable: true,

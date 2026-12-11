@@ -37,8 +37,8 @@ async function sendWebPushNotification({ title, body, url = '/', tag = 'p2g-alar
       url,
       tag,
       source,
-    icon: '/p2g-pwa-icon-v3.png',
-    badge: '/p2g-pwa-icon-v3.png',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
       timestamp: Date.now()
     });
 

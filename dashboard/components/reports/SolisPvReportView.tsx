@@ -46,6 +46,7 @@ export default function SolisPvReportView() {
   const [pdfError, setPdfError] = useState(false);
   const [visiblePlantIds, setVisiblePlantIds] = useState<Set<string>>(new Set());
   const pvChartRef = useRef<HTMLDivElement>(null);
+  const plantLegendClickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pvChartInstance = useRef<echarts.ECharts | null>(null);
   const currentDay = today();
   const periodDate = period === "Month" ? date.slice(0, 7) + "-01"
@@ -119,11 +120,11 @@ export default function SolisPvReportView() {
             <div style="padding-bottom:9px;border-bottom:1px solid #e5e7eb;color:#475569;font-size:14px;font-weight:600">${title}</div>${body}</div>`;
         },
       },
-      legend: { type: "scroll", top: 8, left: 8, right: 8, itemWidth: 10, itemHeight: 10, itemGap: 14, icon: "circle", selectMode: "multiple", textStyle: { color: "#475569", fontSize: 12 } },
-      grid: { top: 58, right: 8, bottom: 60, left: 42, containLabel: true },
+      legend: { type: "scroll", top: 2, left: 8, right: 8, itemWidth: 10, itemHeight: 10, itemGap: 14, icon: "circle", selectMode: "multiple", textStyle: { color: "#475569", fontSize: 12 } },
+      grid: { top: 46, right: 8, bottom: 42, left: 42, containLabel: true },
       dataZoom: [{ type: "inside", xAxisIndex: 0, zoomOnMouseWheel: true, moveOnMouseMove: true, moveOnMouseWheel: true }],
-      xAxis: { type: "category", data: visibleRows.map(row => row.name), axisTick: { show: false }, axisLabel: { color: "#94a3b8", fontSize: 10, interval: 0, rotate: 32, margin: 14, hideOverlap: false } },
-      yAxis: { type: "value", name: "kWh", nameLocation: "end", nameTextStyle: { color: "#94a3b8", padding: [0, 0, 8, 0] }, axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { type: "dashed", color: "#e5e7eb" } } },
+      xAxis: { type: "category", data: visibleRows.map(row => row.name), axisTick: { show: false }, axisLabel: { color: "#94a3b8", fontSize: 10, interval: 0, rotate: 32, margin: 22, hideOverlap: false } },
+      yAxis: { type: "value", axisLabel: { color: "#94a3b8" }, splitLine: { lineStyle: { type: "dashed", color: "#e5e7eb" } } },
       series: series.map(([name, key, color]) => ({ name, type: "bar", data: visibleRows.map(row => Number((row as any)[key] ?? 0)), itemStyle: { color, borderRadius: [3, 3, 0, 0] }, emphasis: { itemStyle: { shadowBlur: 8, shadowColor: "rgba(15,23,42,.18)" } }, barMaxWidth: 11, barGap: "8%", barCategoryGap: "26%" })),
     }, true);
     const resize = () => chart.resize();
@@ -299,14 +300,23 @@ export default function SolisPvReportView() {
 
       {rows.length > 0 && (
         <section className="rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm sm:p-2">
-            <div className="mb-3 flex w-full flex-nowrap items-center gap-x-4 overflow-x-auto whitespace-nowrap pb-1 text-xs font-medium text-slate-600 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="mb-0 flex w-full flex-nowrap items-center gap-x-4 overflow-x-auto whitespace-nowrap pb-0 text-xs font-medium text-slate-600 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {rows.map(row => {
                 const visible = visiblePlantIds.has(row.id);
-                return <button key={row.id} type="button" aria-pressed={visible} onClick={() => setVisiblePlantIds(current => {
-                  const next = new Set(current);
-                  if (next.has(row.id)) next.delete(row.id); else next.add(row.id);
-                  return next;
-                })} className={`inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-1 transition ${visible ? "text-slate-700" : "text-slate-400 line-through"}`}>
+                return <button key={row.id} type="button" aria-pressed={visible}
+                  onClick={() => {
+                    if (plantLegendClickTimer.current) clearTimeout(plantLegendClickTimer.current);
+                    plantLegendClickTimer.current = setTimeout(() => setVisiblePlantIds(current => {
+                      const next = new Set(current);
+                      if (next.has(row.id)) next.delete(row.id); else next.add(row.id);
+                      return next;
+                    }), 220);
+                  }}
+                  onDoubleClick={() => {
+                    if (plantLegendClickTimer.current) clearTimeout(plantLegendClickTimer.current);
+                    setVisiblePlantIds(new Set([row.id]));
+                  }}
+                  className={`inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-1 transition ${visible ? "text-slate-700" : "text-slate-400 line-through"}`}>
                   <span className={`size-2.5 shrink-0 rounded-md ${visible ? "bg-emerald-500" : "bg-slate-300"}`} />
                   <span className="max-w-[12rem] truncate">{row.name}</span>
                 </button>;

@@ -39,8 +39,8 @@ export function SolisNavAlertBadge({ onClick }: SolisNavAlertBadgeProps) {
         if (newCount > 0 && "serviceWorker" in navigator && "Notification" in window && Notification.permission === "granted") {
           navigator.serviceWorker.ready.then((registration) => registration.showNotification("P2G-NOC · Solis Alarm", {
             body: `${newCount} new Solis alarm${newCount === 1 ? "" : "s"} detected.`,
-            icon: "/p2g-pwa-icon-v3.png",
-            badge: "/p2g-pwa-icon-v3.png",
+            icon: "/icon-192.png",
+            badge: "/icon-192.png",
             tag: "p2g-solis-alarm",
             data: { url: "/?view=om_alarms" },
           })).catch(() => undefined);

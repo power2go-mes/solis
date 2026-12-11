@@ -52,7 +52,7 @@ function DashboardBootScreen() {
       <div className="p2g-boot-card">
         <div className="p2g-boot-emblem">
           <span className="p2g-boot-ring" />
-          <img src="/p2g-pwa-icon-v3.png" alt="P2G-NOC" className="h-44 w-44 object-contain" />
+          <img src="/icon-512.png" alt="P2G-NOC" className="h-44 w-44 object-contain" />
         </div>
         <div className="p2g-boot-progress" aria-hidden="true">
           <span />

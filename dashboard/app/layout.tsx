@@ -26,10 +26,12 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: "/favicon.ico?v=20261211", sizes: "any" },
-      { url: "/p2g-pwa-icon-v3.png?v=20261211", type: "image/png", sizes: "1024x1024" },
+      { url: "/favicon-32x32.png?v=20261211", type: "image/png", sizes: "32x32" },
+      { url: "/favicon-16x16.png?v=20261211", type: "image/png", sizes: "16x16" },
+      { url: "/icon-192.png?v=20261211", type: "image/png", sizes: "192x192" },
     ],
     apple: [
-      { url: "/p2g-pwa-icon-v3.png?v=20261211", sizes: "1024x1024", type: "image/png" },
+      { url: "/apple-touch-icon.png?v=20261211", sizes: "180x180", type: "image/png" },
     ],
     shortcut: "/favicon.ico?v=20261211",
   },

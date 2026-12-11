@@ -1,7 +1,7 @@
-// P2G-NOC Service Worker v2026.12.11.1
-const SHELL_CACHE = 'p2g-noc-shell-v5';
+// P2G-NOC Service Worker v2026.12.11.2
+const SHELL_CACHE = 'p2g-noc-shell-v6';
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(['/','/manifest.json','/p2g-pwa-icon-v3.png','/icon-192.png','/icon-512.png'])));
+  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(['/','/manifest.json','/icon-192.png','/icon-512.png'])));
   self.skipWaiting();
 });
 
@@ -30,10 +30,10 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: data.body,
-    icon: data.icon || '/p2g-pwa-icon-v3.png',
+    icon: data.icon || '/icon-192.png',
     // Use the branded PWA artwork for both the large notification icon and
     // the small launcher/badge slot (which otherwise falls back to Chrome).
-    badge: data.badge || '/p2g-pwa-icon-v3.png',
+    badge: data.badge || '/icon-192.png',
     vibrate: [300, 100, 300, 100, 300],
     silent: false,
     requireInteraction: true,
