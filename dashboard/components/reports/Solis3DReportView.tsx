@@ -77,18 +77,19 @@ export default function Solis3DReportView() {
     const metrics = [["PV", "pv", "#facc15"], ["Import", "import", "#38bdf8"], ["Export", "export", "#2563eb"], ["Charge", "charge", "#10b981"], ["Discharge", "discharge", "#34d399"], ["Consumption", "consumption", "#8b5cf6"]] as const;
     const times = [...new Set(points.map(point => point.label))];
     const daysAxis = [...new Set(points.map(point => point.day))];
+    const formattedDays = daysAxis.map(day => day.split("-").slice(1).join("/"));
     const pointIndex = new Map(points.map(point => [`${point.day}|${point.label}`, point]));
     const gridValues = (day: string, key: string) => times.map(time => Number(pointIndex.get(`${day}|${time}`)?.[key] ?? 0));
     const baseOption = {
       animation: true,
       tooltip: { trigger: "item", formatter: (params: any) => `${params.seriesName}<br/>${params.value?.[2] ?? 0} kW` },
       legend: { show: false },
-      xAxis3D: { type: "category", name: "Time", data: times },
-      yAxis3D: { type: "category", name: "Day", data: daysAxis.map(day => day.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$2/$3")) },
-      zAxis3D: { type: "value", name: "kW" },
+      xAxis3D: { type: "category", name: "Time", nameGap: 42, data: times, axisLabel: { margin: 14 } },
+      yAxis3D: { type: "category", name: "Day", nameGap: 48, data: formattedDays, axisLabel: { margin: 14, interval: Math.max(Math.ceil(daysAxis.length / 8) - 1, 0) } },
+      zAxis3D: { type: "value", name: "kW", nameGap: 42, axisLabel: { margin: 14 } },
       grid3D: {
         top: 45, bottom: 20, left: 0, right: 0,
-        boxWidth: 240, boxDepth: 100, boxHeight: 130,
+        boxWidth: 280, boxDepth: 150, boxHeight: 150,
         viewControl: { projection: "perspective", autoRotate: false, zoomSensitivity: 2.4, rotateSensitivity: 1.2, alpha: 22, beta: 35, distance: 300, minDistance: 90, maxDistance: 900 },
         light: { main: { intensity: 1.2, shadow: true }, ambient: { intensity: 0.45 } },
       },
@@ -115,7 +116,8 @@ export default function Solis3DReportView() {
     const anomalyPoints = points.filter(point => Number(point.pv ?? 0) < 5 && Number(point.load ?? 0) > 10).map(point => [times.indexOf(point.label), daysAxis.indexOf(point.day), Number(point.pv ?? 0)]);
     const pointTooltip = (params: any) => { const value = params?.value || []; const point = points.find(item => times[value[0]] === item.label && daysAxis[value[1]] === item.day); if (!point) return ""; return `<div style="padding:10px 12px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;color:#0f172a"><strong>${point.day} · ${point.label}</strong><br/>PV: ${point.pv ?? "—"} kW<br/>Import: ${point.import ?? "—"} kW<br/>Export: ${point.export ?? "—"} kW<br/>Charge: ${point.charge ?? "—"} kW<br/>Discharge: ${point.discharge ?? "—"} kW<br/>Consumption: ${point.consumption ?? "—"} kW</div>`; };
     chartV2.setOption({ ...baseOption, backgroundColor: "#ffffff", legend: { show: false }, tooltip: { trigger: "item", formatter: pointTooltip }, xAxis3D: { type: "value", name: "Time of Day", min: 0, max: Math.max(times.length - 1, 1), axisLine: { lineStyle: { color: "#94a3b8" } }, splitLine: { lineStyle: { color: "#e2e8f0" } }, axisLabel: { color: "#64748b", formatter: (value: number) => times[Math.round(value)] || "" } }, yAxis3D: { type: "category", name: "Date", data: daysAxis.map(day => day.replace(/^(\\d{4})-(\\d{2})-(\\d{2})$/, "$2/$3")), axisLine: { lineStyle: { color: "#94a3b8" } }, splitLine: { lineStyle: { color: "#e2e8f0" } }, axisLabel: { color: "#64748b" } }, zAxis3D: { ...baseOption.zAxis3D, name: "Power (kW)", min: minValue, max: Math.max(maxValue, 1), axisLine: { lineStyle: { color: "#94a3b8" } }, axisLabel: { color: "#64748b" } }, grid3D: { ...baseOption.grid3D, boxWidth: 360, boxDepth: 190, boxHeight: 210, axisLine: { lineStyle: { color: "#94a3b8" } }, splitLine: { lineStyle: { color: "#e2e8f0" } }, viewControl: { ...baseOption.grid3D.viewControl, autoRotate, alpha: 24, beta: 35, distance: 300 }, light: { main: { intensity: 1.8, shadow: true }, ambient: { intensity: 0.65 } } }, series: [...selectedSeries, zeroPlane, ...(showAnomalies ? [{ name: "PV anomaly", type: "scatter3D", data: anomalyPoints, symbolSize: 5, itemStyle: { color: "#ef4444" } }] : [])] });
-    chartV2.setOption({ yAxis3D: { type: "category", name: "Date", data: daysAxis.map(day => day.split("-").slice(1).join("/")) } });
+    chart.setOption({ xAxis3D: { nameGap: 42, axisLabel: { margin: 14 } }, yAxis3D: { type: "category", name: "Date", nameGap: 48, data: formattedDays, axisLabel: { margin: 14, interval: Math.max(Math.ceil(daysAxis.length / 8) - 1, 0) } }, zAxis3D: { nameGap: 42, axisLabel: { margin: 14 } }, grid3D: { boxWidth: 280, boxDepth: 150, boxHeight: 150 } });
+    chartV2.setOption({ xAxis3D: { nameGap: 42, axisLabel: { margin: 14 } }, yAxis3D: { type: "category", name: "Date", nameGap: 48, data: formattedDays, axisLabel: { margin: 14, interval: Math.max(Math.ceil(daysAxis.length / 8) - 1, 0) } }, zAxis3D: { nameGap: 42, axisLabel: { margin: 14 } }, grid3D: { boxWidth: 400, boxDepth: 240, boxHeight: 240 } });
     const resize = () => chart.resize();
     window.addEventListener("resize", resize);
     return () => { window.removeEventListener("resize", resize); chart.dispose(); chartV2.dispose(); chartInstance.current = null; chartV2Instance.current = null; };
