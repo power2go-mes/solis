@@ -35,18 +35,16 @@ export function NocAlertManager({ embedded = false }: NocAlertManagerProps) {
   const [loadError, setLoadError] = useState(false);
   const [actionError, setActionError] = useState("");
 
-  // Poll active incidents every 15 seconds
+  // Poll active incidents every 30 seconds; the shared request cache deduplicates other NOC consumers.
   const fetchIncidents = useCallback(async () => {
     try {
-      const [activeRes, historyRes] = await Promise.all([
-        fetchDashboardData("/api/noc/incidents?status=OPEN,ACKNOWLEDGED", 5_000),
-        fetchDashboardData("/api/noc/incidents", 5_000),
-      ]);
+      const activeRes = await fetchDashboardData("/api/noc/incidents?status=OPEN,ACKNOWLEDGED", 10_000);
+      const historyRes = embedded ? null : await fetchDashboardData("/api/noc/incidents", 10_000);
       const activeData = await activeRes.json();
-      const historyData = await historyRes.json();
+      const historyData = historyRes ? await historyRes.json() : null;
       if (!activeRes.ok || !activeData.success || !Array.isArray(activeData.incidents)) throw new Error("Incident data unavailable");
       setIncidents(activeData.incidents);
-      if (historyRes.ok && historyData.success && Array.isArray(historyData.incidents)) setHistory(historyData.incidents);
+      if (historyRes?.ok && historyData?.success && Array.isArray(historyData.incidents)) setHistory(historyData.incidents);
       setLoadError(false);
     } catch (err) {
       setLoadError(true);
@@ -56,7 +54,7 @@ export function NocAlertManager({ embedded = false }: NocAlertManagerProps) {
 
   useEffect(() => {
     fetchIncidents();
-    const interval = setInterval(() => { if (!document.hidden) void fetchIncidents(); }, 15000);
+    const interval = setInterval(() => { if (!document.hidden) void fetchIncidents(); }, 30000);
     return () => clearInterval(interval);
   }, [fetchIncidents]);
 

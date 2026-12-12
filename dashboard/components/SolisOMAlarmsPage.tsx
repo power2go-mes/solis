@@ -103,7 +103,7 @@ export default function SolisOMAlarmsPage({
       if (appliedSearch) params.set("search", appliedSearch);
       if (plantFilter !== "All") params.set("plant", plantFilter);
 
-      const res = await fetch(`/api/alarms/all?${params.toString()}`, { cache: "no-store" });
+      const res = await fetchDashboardData(`/api/alarms/all?${params.toString()}`, 10_000);
       const data = await res.json();
       if (requestId !== alarmRequest.current) return;
       if (res.ok && data.success) {

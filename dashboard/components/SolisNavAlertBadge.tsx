@@ -58,7 +58,7 @@ export function SolisNavAlertBadge({ onClick }: SolisNavAlertBadgeProps) {
   useEffect(() => {
     fetchIncidents();
     const refreshWhenVisible = () => { if (!document.hidden) void fetchIncidents(); };
-    const interval = setInterval(refreshWhenVisible, 15000);
+    const interval = setInterval(refreshWhenVisible, 30000);
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => { clearInterval(interval); document.removeEventListener("visibilitychange", refreshWhenVisible); };
   }, [fetchIncidents]);

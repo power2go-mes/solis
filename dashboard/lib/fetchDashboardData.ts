@@ -8,9 +8,26 @@ export async function fetchDashboardData(url: string, ttl: number): Promise<Resp
   const cached = requests.get(url);
   if (cached && (ttl > 0 || cached.expires === Infinity)) return (await cached.response).clone();
 
+  const request = async () => {
+    let lastResponse: Response | null = null;
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(45_000) });
+        lastResponse = response;
+        if (response.ok || attempt === 1) return response;
+      } catch (error) {
+        lastError = error;
+        if (attempt === 1) throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+    if (lastResponse) return lastResponse;
+    throw lastError || new Error("Dashboard request failed");
+  };
   const entry = {
     expires: Infinity,
-    response: fetch(url, { cache: "no-store", signal: AbortSignal.timeout(45_000) }),
+    response: request(),
   };
   requests.set(url, entry);
   try {
