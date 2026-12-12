@@ -427,15 +427,15 @@ export default function SolisMobilePlantList({
                   >
                     {plant.status}
                   </span>
-                    <h4 className="text-base font-semibold text-slate-900 tracking-tight">
+                    <h4 className="text-sm font-semibold text-slate-900 tracking-tight">
                     {plant.name}
                   </h4>
                   </div>
-                  <button onClick={() => onSelectPlant(plant.id)} className="shrink-0 text-xs font-semibold text-[#059669] hover:underline">View details <span aria-hidden="true">→</span></button>
+                  <button onClick={() => onSelectPlant(plant.id)} className="shrink-0 text-[11px] font-semibold text-[#059669] hover:underline">View details <span aria-hidden="true">→</span></button>
                 </div>
 
                 {/* Row 2: Address */}
-                <p className="text-xs text-slate-500 truncate mb-2.5">
+                <p className="text-[11px] text-slate-500 truncate mb-2.5">
                   {plant.address}
                 </p>
 
@@ -445,37 +445,37 @@ export default function SolisMobilePlantList({
                   <div className="grid grid-cols-3 gap-2 flex-1">
                     {/* Stat 1: Daily Yield */}
                     <div>
-                      <div className="text-base font-bold text-slate-900 font-mono">
+                      <div className="text-sm font-bold text-slate-900 font-mono">
                         {Math.round(Number(plant.dailyYieldKwh || 0))}
                         <span className="text-[11px] font-normal text-slate-500 ml-0.5">
                           kWh
                         </span>
                       </div>
-                      <span className="text-xs text-slate-500 font-medium">
+                      <span className="text-[11px] text-slate-500 font-medium">
                         Daily Yield
                       </span>
                     </div>
 
                     {/* Stat 2: Power */}
                     <div>
-                      <div className="text-base font-bold text-slate-900 font-mono">
+                      <div className="text-sm font-bold text-slate-900 font-mono">
                         {Math.round(Number(plant.powerKw || 0))}
                         <span className="text-[11px] font-normal text-slate-500 ml-0.5">
                           kW
                         </span>
                       </div>
-                      <span className="text-xs text-slate-500 font-medium">Power</span>
+                      <span className="text-[11px] text-slate-500 font-medium">Power</span>
                     </div>
 
                     {/* Stat 3: Capacity */}
                     <div>
-                      <div className="text-base font-bold text-slate-900 font-mono">
+                      <div className="text-sm font-bold text-slate-900 font-mono">
                         {Math.round(Number(plant.capacityKwp || 0))}
                         <span className="text-[11px] font-normal text-slate-500 ml-0.5">
                           kWp
                         </span>
                       </div>
-                      <span className="text-xs text-slate-500 font-medium">
+                      <span className="text-[11px] text-slate-500 font-medium">
                         Capacity
                       </span>
                     </div>

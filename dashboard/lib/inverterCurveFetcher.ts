@@ -7,6 +7,7 @@ import { pool } from "./db";
 const SOLIS_HMAC_SECRET = process.env.SOLIS_HMAC_SECRET || "5704383536604a8bb94c83ebc059aa8c";
 const SOLIS_KEY_ID = process.env.SOLIS_KEY_ID || "2424";
 let sessionCookie: string | null = null;
+let loginPromise: Promise<void> | null = null;
 
 function md5Base64(str: string) {
   return crypto.createHash("md5").update(str, "utf8").digest("base64");
@@ -65,6 +66,17 @@ export function solisPost(apiPath: string, body: any = {}): Promise<any> {
 }
 
 export async function ensureSolisLogin() {
+  if (sessionCookie) return;
+  if (loginPromise) return loginPromise;
+  loginPromise = ensureSolisLoginInternal();
+  try {
+    await loginPromise;
+  } finally {
+    loginPromise = null;
+  }
+}
+
+async function ensureSolisLoginInternal() {
   const sessionPaths = [
     path.join(process.cwd(), ".solis_session.json"),
     path.join(process.cwd(), "..", ".solis_session.json"),

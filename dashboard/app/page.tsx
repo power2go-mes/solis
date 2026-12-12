@@ -83,15 +83,6 @@ function SolisCloudDashboard() {
   );
   const [selectedAlarmDetail, setSelectedAlarmDetail] = useState<AlarmDetailRecord | null>(null);
   const [navigationHistory, setNavigationHistory] = useState<Array<SidebarViewType | "plant_detail" | "alarm_detail">>([]);
-  useEffect(() => {
-    if (!viewParam && !stationIdParam) {
-      const savedView = localStorage.getItem("p2g_last_view") as SidebarViewType | null;
-      const savedPlant = localStorage.getItem("p2g_last_plant");
-      if (savedView) queueMicrotask(() => setActiveView(savedView));
-      if (savedPlant) queueMicrotask(() => setSelectedPlantId(savedPlant));
-    }
-  }, [stationIdParam, viewParam]);
-
   const navigateToView = (view: SidebarViewType | "plant_detail" | "alarm_detail") => {
     setNavigationHistory((prev) => [...prev, activeView]);
     setActiveView(view);
@@ -166,7 +157,6 @@ function SolisCloudDashboard() {
     window.addEventListener("offline", offline);
     return () => { window.removeEventListener("online", online); window.removeEventListener("offline", offline); };
   }, []);
-  useEffect(() => { localStorage.setItem("p2g_last_view", activeView); }, [activeView]);
   useEffect(() => { localStorage.setItem("p2g_last_plant", selectedPlantId); }, [selectedPlantId]);
 
   // Detail View State (for 4 charts)
@@ -176,6 +166,16 @@ function SolisCloudDashboard() {
   // Load SolisCloud Overview Data
   const loadOverviewData = useCallback(async (isManualRefresh = false) => {
     if (isManualRefresh) setIsRefreshing(true);
+    if (!isManualRefresh) {
+      try {
+        const cached = JSON.parse(localStorage.getItem("p2g_overview_cache") || "null");
+        if (cached?.plants && Array.isArray(cached.plants)) {
+          setOverviewPlants(cached.plants);
+          if (cached.summary) setOverviewSummary(cached.summary);
+          setOverviewLoading(false);
+        }
+      } catch { /* ignore invalid cache */ }
+    }
     try {
       const res = await fetchDashboardData("/api/overview", isManualRefresh ? 0 : 10_000);
       const data = await res.json();
