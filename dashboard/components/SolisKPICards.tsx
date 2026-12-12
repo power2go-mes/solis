@@ -12,10 +12,6 @@ interface SolisKPICardsProps {
 export default function SolisKPICards({ summary, loading = false }: SolisKPICardsProps) {
   const [showSettingsTooltip, setShowSettingsTooltip] = useState(false);
 
-  // In SolisCloud screenshot (media_1795079489963_09045777.jpg):
-  // Installed PV capacity is 170 kWp
-  const displayKwp = 170;
-
   return (
     <div className="noc-motion-list grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {/* Card 1: Power & PV Capacity */}
@@ -40,7 +36,7 @@ export default function SolisKPICards({ summary, loading = false }: SolisKPICard
           <div>
             <div className="flex items-baseline">
               <span className="text-2xl font-semibold text-slate-800 tracking-tight">
-                {Math.round(Number(displayKwp || 0))}
+                {Math.round(Number(summary.installedCapacityKwp || 0))}
               </span>
               <span className="text-xs font-normal text-slate-500 ml-1">kWp</span>
             </div>

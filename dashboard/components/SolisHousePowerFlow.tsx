@@ -45,9 +45,10 @@ export default function SolisHousePowerFlow({
   const isGridActive = Math.abs(gridKw) > 0.05;
   const isGridExporting = gridKw >= 0.05; // Positive gridKw or default indicates solar surplus exporting to utility grid
   const isGridImporting = gridKw < -0.05;
+  const renderMetric = (value: number) => { const [whole, decimal] = value.toFixed(1).split("."); return <><span className="text-xl font-semibold tabular-nums text-slate-900">{whole}</span><span className="text-base font-medium tabular-nums text-slate-900">.{decimal}</span></>; };
 
   return (
-    <div className={`relative w-full overflow-hidden transition-all select-none ${isMobile ? "rounded-[22px] bg-gradient-to-b from-[#e4e6e7] via-[#f7f8f9] via-30% to-[#f7f8f9] border border-white shadow-sm p-3" : "rounded-[22px] bg-gradient-to-b from-[#e4e6e7] via-[#f7f8f9] via-30% to-[#f7f8f9] border border-white shadow-[0_8px_30px_rgba(0,0,0,0.07)] p-3 sm:p-5"}`}>
+    <div className={`relative w-full overflow-hidden transition-all select-none ${isMobile ? "min-h-[390px] bg-transparent p-0" : "rounded-[22px] bg-gradient-to-b from-[#e4e6e7] via-[#f7f8f9] via-30% to-[#f7f8f9] border border-white shadow-[0_8px_30px_rgba(0,0,0,0.07)] p-3 sm:p-5"}`}>
       {/* Soft atmospheric sunbeam glow from top-left */}
       <div
         className="absolute top-0 left-0 w-[500px] h-[500px] pointer-events-none rounded-tl-3xl opacity-40"
@@ -73,11 +74,11 @@ export default function SolisHousePowerFlow({
         {/* ======================================================== */}
         {/* 3D VILLA HOUSE & SVG ANIMATIONS (approx 8-9 cols)        */}
         {/* ======================================================== */}
-        <div className={`relative w-full flex items-center justify-center ${isMobile ? "lg:col-span-8 xl:col-span-9" : "min-h-[400px] lg:min-h-[clamp(460px,29vw,540px)]"}`}>
+        <div className={`relative w-full flex items-center justify-center ${isMobile ? "min-h-[390px]" : "min-h-[400px] lg:min-h-[clamp(460px,29vw,540px)]"}`}>
           {/* Base Container maintaining aspect ratio 1024 x 576 */}
-          <div className={`relative w-full max-w-[1080px] ${isMobile ? "aspect-[5/6] min-h-[320px] overflow-visible" : "h-[clamp(400px,29vw,540px)] overflow-visible"}`}>
+          <div className={`relative w-full max-w-[1080px] ${isMobile ? "aspect-[5/6] min-h-[390px] overflow-visible" : "h-[clamp(400px,29vw,540px)] overflow-visible"}`}>
             {/* House Image & Energy Flow SVG overlay - 3% left shift adjustment */}
-            <div className={`absolute inset-0 w-full h-full transition-transform duration-300 origin-center ${isMobile ? "scale-[0.92]" : "scale-[0.72] -translate-x-[8%] translate-y-[3%]"}`}>
+            <div className={`absolute inset-0 w-full h-full transition-transform duration-300 origin-center ${isMobile ? "scale-[1.05]" : "scale-[0.72] -translate-x-[8%] translate-y-[3%]"}`}>
               {/* High-Resolution 3D Modern Villa Image */}
               <img
                 src="/solis_generated_house_transparent.webp"
@@ -242,8 +243,8 @@ export default function SolisHousePowerFlow({
             {/* Responsive callout connectors stay aligned independently of house scaling. */}
             <svg className="pointer-events-none absolute inset-0 z-10 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                 <g fill="none" stroke="#85898b" strokeDasharray="2 3">
-                  <path d={isMobile ? "M12 13V23H32V30" : "M27 14V22H33V30"} vectorEffect="non-scaling-stroke" />
-                  <path d={isMobile ? "M49 13V23H62V31" : "M50 14V22H54V32"} vectorEffect="non-scaling-stroke" />
+                  <path d={isMobile ? "M12 7V23H32V30" : "M27 12V22H33V30"} vectorEffect="non-scaling-stroke" />
+                  <path d={isMobile ? "M49 7V23H62V31" : "M50 12V22H54V32"} vectorEffect="non-scaling-stroke" />
                   <path d={isMobile ? "M42 70V79H35V94" : "M38 78V81H53V91"} vectorEffect="non-scaling-stroke" />
                   <path d={isMobile ? "M65 67V76L73 79V94" : "M54 74V78L73 81V91"} vectorEffect="non-scaling-stroke" />
                 </g>
@@ -254,53 +255,47 @@ export default function SolisHousePowerFlow({
             {/* ---------------------------------------------------- */}
             {/* Callout 1: PV (Top Left) */}
             <div
-              className="absolute z-20 flex flex-col pointer-events-none"
-              style={{ left: isMobile ? "calc(12% + 8px)" : "calc(27% + 8px)", top: isMobile ? "7%" : "12%" }}
+              className="absolute z-20 flex flex-col pointer-events-none border-l-2 border-slate-400 pl-2"
+              style={{ left: isMobile ? "calc(12% - 1px)" : "calc(27% - 0.5px)", top: isMobile ? "7%" : "12%" }}
             >
               <span className="text-[10px] sm:text-xs font-semibold text-slate-700 tracking-tight">
                 PV
               </span>
               <div className="flex items-baseline">
-                <span className={isMobile ? "text-xl font-medium tabular-nums text-neutral-800" : "text-2xl font-medium tabular-nums text-neutral-800"}>
-                  {solarKw.toFixed(1)}
-                </span>
-                <span className="text-[9px] sm:text-xs font-bold text-slate-600 ml-1">kW</span>
+                {renderMetric(solarKw)}
+                <span className="text-[8px] font-semibold text-slate-600 ml-1">kW</span>
               </div>
             </div>
 
             {/* Callout 2: Load (Top Middle-Left) */}
             <div
-              className="absolute z-20 flex flex-col pointer-events-none"
-              style={{ left: isMobile ? "calc(49% + 8px)" : "calc(50% + 8px)", top: isMobile ? "7%" : "12%" }}
+              className="absolute z-20 flex flex-col pointer-events-none border-l-2 border-slate-400 pl-2"
+              style={{ left: isMobile ? "calc(49% - 1px)" : "calc(50% - 0.5px)", top: isMobile ? "7%" : "12%" }}
             >
               <span className="text-[10px] sm:text-xs font-semibold text-slate-700 tracking-tight">
                 Load
               </span>
               <div className="flex items-baseline">
-                <span className={isMobile ? "text-xl font-medium tabular-nums text-neutral-800" : "text-2xl font-medium tabular-nums text-neutral-800"}>
-                  {loadKw.toFixed(1)}
-                </span>
-                <span className="text-[9px] sm:text-xs font-bold text-slate-600 ml-1">kW</span>
+                {renderMetric(loadKw)}
+                <span className="text-[8px] font-semibold text-slate-600 ml-1">kW</span>
               </div>
             </div>
 
             {/* Callout 3: Battery (Aligned vertically with PV on both PC & mobile) */}
             <div
-              className="absolute z-20 flex flex-col items-start pointer-events-none"
-              style={{ left: isMobile ? "calc(35% + 8px)" : "calc(53% + 8px)", top: isMobile ? "86%" : "83%" }}
+              className="absolute z-20 flex flex-col items-start pointer-events-none border-l-2 border-slate-400 pl-2"
+              style={{ left: isMobile ? "calc(35% - 0.5px)" : "calc(53% - 1px)", top: isMobile ? "86%" : "83%" }}
             >
               <span className="text-[10px] sm:text-xs font-semibold text-slate-700 tracking-tight">
                 Battery <strong className="text-emerald-600 font-bold ml-0.5">{batterySoc}%</strong>
               </span>
               <div className="flex items-baseline">
-                <span className={isMobile ? "text-xl font-medium tabular-nums text-neutral-800" : "text-2xl font-medium tabular-nums text-neutral-800"}>
-                  {Math.abs(batteryKw).toFixed(1)}
-                </span>
-                <span className="text-[9px] sm:text-xs font-bold text-slate-600 ml-1">kW</span>
+                {renderMetric(Math.abs(batteryKw))}
+                <span className="text-[8px] font-semibold text-slate-600 ml-1">kW</span>
               </div>
               {/* Charging / Discharging / Idle pill button */}
               <span
-                className={`hidden mt-0.5 sm:mt-1 px-1.5 sm:px-2.5 py-0.5 rounded-md text-[9px] sm:text-[11px] font-semibold border shadow-2xs ${
+                className={`mt-0.5 sm:mt-1 px-1.5 sm:px-2.5 py-0.5 rounded-md text-[9px] sm:text-[11px] font-semibold border shadow-2xs ${
                   isBatteryCharging
                     ? "border-emerald-400 bg-emerald-50 text-emerald-600"
                     : isBatteryActive
@@ -314,21 +309,19 @@ export default function SolisHousePowerFlow({
 
             {/* Callout 4: Grid (Aligned vertically with Load on both PC & mobile) */}
             <div
-              className="absolute z-20 flex flex-col items-start pointer-events-none"
-              style={{ left: "calc(73% + 8px)", top: isMobile ? "86%" : "83%" }}
+              className="absolute z-20 flex flex-col items-start pointer-events-none border-l-2 border-slate-400 pl-2"
+              style={{ left: isMobile ? "calc(73% - 0.5px)" : "calc(73% - 1px)", top: isMobile ? "86%" : "83%" }}
             >
               <span className="text-[10px] sm:text-xs font-semibold text-slate-700 tracking-tight">
                 Grid
               </span>
               <div className="flex items-baseline">
-                <span className={isMobile ? "text-xl font-medium tabular-nums text-neutral-800" : "text-2xl font-medium tabular-nums text-neutral-800"}>
-                  {Math.abs(gridKw).toFixed(1)}
-                </span>
-                <span className="text-[9px] sm:text-xs font-bold text-slate-600 ml-1">kW</span>
+                {renderMetric(Math.abs(gridKw))}
+                <span className="text-[8px] font-semibold text-slate-600 ml-1">kW</span>
               </div>
               {/* Exporting / Importing / Idle pill button matching Charging pill styling */}
               <span
-                className={`hidden mt-0.5 sm:mt-1 px-1.5 sm:px-2.5 py-0.5 rounded-md text-[9px] sm:text-[11px] font-semibold border shadow-2xs ${
+                className={`mt-0.5 sm:mt-1 px-1.5 sm:px-2.5 py-0.5 rounded-md text-[9px] sm:text-[11px] font-semibold border shadow-2xs ${
                   isGridExporting
                     ? "border-emerald-400 bg-emerald-50 text-emerald-600"
                     : isGridImporting

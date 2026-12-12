@@ -8,7 +8,6 @@ import {
   ChevronDown,
   ChevronUp,
   Filter,
-  RotateCw,
   LayoutGrid,
   Wrench,
   BarChart3,
@@ -19,14 +18,16 @@ import {
 import { SolisPlantOverviewItem } from "@/lib/types";
 
 const PLANT_IMAGES: Record<string, string> = {
-  "1298491919451014032": "/images/solis_plant_room.jpg", // Towfiq chinoy
-  "1298491919450851319": "/solis/station_list6-VM077FAH.png", // P2G 20kw
-  "1298491919450840394": "/solis/station_list7-B5Urfb3c.png", // P2G 1ST 6kw
-  "1298491919450797504": "/solis/station_list1-DwRSyVIC.png", // Menu Karachi Office
-  "1298491919450740581": "/solis/station_list5-kp_NUlc_.png", // P2G 50KW
-  "1298491919450734544": "/solis/station_list6-VM077FAH.png", // P2G 15KW
+  "1298491919451014032": "/solis/STATION_default_normal.png", // Towfiq chinoy
+  "1298491919450851319": "/solis/STATION_default_normal.png", // P2G 20kw
+  "1298491919450840394": "/solis/STATION_default_normal.png", // P2G 1ST 6kw
+  "1298491919450797504": "/solis/STATION_default_normal.png", // Menu Karachi Office
+  "1298491919450740581": "/solis/STATION_default_normal.png", // P2G 50KW
+  "1298491919450734544": "/solis/STATION_default_normal.png", // P2G 15KW
   "1298491919450873747": "/solis/STATION_default_normal.png", // 36 Chenab
   "1298491919450958553": "/solis/STATION_default_normal.png", // OPL Residence
+  "1298491919451011621": "/solis/STATION_default_normal.png", // Najeeb Omar
+  "1298491919450021639": "/solis/STATION_default_normal.png", // Adnan Home
 };
 
 interface SolisMobilePlantListProps {
@@ -68,9 +69,21 @@ export default function SolisMobilePlantList({
     "Default" | "Capacity" | "Power" | "Yield" | "LowestPV" | "LowestConsumption" | "HighestPV" | "HighestConsumption"
   >("HighestPV");
   const [selectedParam, setSelectedParam] = useState<"All" | "WithBattery" | "GridTied">("All");
+  const [selectedPlantType, setSelectedPlantType] = useState<"All" | "Residential" | "Commercial & Industrial">("All");
   const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
   const [isParamDropdownOpen, setIsParamDropdownOpen] = useState(false);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+
+  useEffect(() => {
+    const closeMenus = (event: MouseEvent) => {
+      if (!(event.target as HTMLElement).closest("[data-mobile-filter]")) {
+        setIsSortDropdownOpen(false);
+        setIsParamDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", closeMenus);
+    return () => document.removeEventListener("mousedown", closeMenus);
+  }, []);
 
   const effectivePlants = plants || [];
 
@@ -105,6 +118,8 @@ export default function SolisMobilePlantList({
         if (!isGridOnly) return false;
       }
 
+      if (selectedPlantType !== "All" && p.plantType !== selectedPlantType) return false;
+
       // 4. Search Query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -116,7 +131,7 @@ export default function SolisMobilePlantList({
       }
       return true;
     });
-  }, [effectivePlants, activeFilterTab, activeTopTab, selectedParam, searchQuery]);
+  }, [effectivePlants, activeFilterTab, activeTopTab, selectedParam, selectedPlantType, searchQuery]);
 
   const MOBILE_DISPLAY_ORDER = [
     "1298491919450851319", // P2G 20KW
@@ -162,9 +177,10 @@ export default function SolisMobilePlantList({
   }, [filteredPlants, sortBy]);
 
   return (
-    <div className="noc-screen min-h-screen bg-[#f7f9fa] pb-24 text-slate-800 flex flex-col antialiased relative">
+    <div className="noc-screen min-h-screen bg-[#f7f9fa] pb-[7.5rem] text-slate-800 flex flex-col antialiased relative">
+      <div className="mobile-overview-controls fixed inset-x-0 top-0 z-40 bg-[#f7f9fa] shadow-[0_2px_10px_rgba(15,23,42,0.06)]">
       {/* Power2Go Mobile Brand Header - Centered */}
-      <div className="w-full bg-white py-2.5 flex items-center justify-center border-b border-gray-100">
+      <div className="w-full bg-white py-3 flex items-center justify-center border-b border-gray-100">
         <img
           src="/power2go-logo.png"
           alt="Power2Go"
@@ -181,9 +197,10 @@ export default function SolisMobilePlantList({
           <input
             type="text"
             placeholder="Search plant, address or station ID..."
+            aria-label="Search plants"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-gray-50/70 transition-all"
+            className="w-full pl-9 pr-8 py-2.5 rounded-xl border border-gray-200 text-sm text-slate-800 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-gray-50/70 transition-all"
           />
           {searchQuery && (
             <button
@@ -196,15 +213,15 @@ export default function SolisMobilePlantList({
         </div>
       </div>
 
-      <div className="px-3 space-y-3 mt-3">
+      <div className="px-3">
         {/* ======================================================== */}
         {/* 2. SUMMARY COUNTER CARDS: 7 All, 5 Online, 0 Alarm...     */}
         {/* ======================================================== */}
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-4 gap-3 bg-[#f7f9fa] py-1">
           {/* Card 1: All */}
           <button
             onClick={() => setActiveFilterTab("All")}
-            className={`rounded-xl p-2.5 flex flex-col items-center justify-center transition-all ${
+            className={`min-h-14 rounded-xl p-2 flex flex-col items-center justify-center transition-all ${
               activeFilterTab === "All"
                 ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white font-bold shadow-md shadow-emerald-500/25"
                 : "bg-white border border-gray-200 text-slate-700"
@@ -219,7 +236,7 @@ export default function SolisMobilePlantList({
           {/* Card 2: Online */}
           <button
             onClick={() => setActiveFilterTab("Online")}
-            className={`rounded-xl p-2.5 flex flex-col items-center justify-center transition-all ${
+            className={`min-h-14 rounded-xl p-2 flex flex-col items-center justify-center transition-all ${
               activeFilterTab === "Online"
                 ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white font-bold shadow-md shadow-emerald-500/25"
                 : "bg-white border border-gray-200 text-slate-700"
@@ -234,7 +251,7 @@ export default function SolisMobilePlantList({
           {/* Card 3: Alarm */}
           <button
             onClick={() => setActiveFilterTab("Alarm")}
-            className={`rounded-xl p-2.5 flex flex-col items-center justify-center transition-all ${
+            className={`min-h-14 rounded-xl p-2 flex flex-col items-center justify-center transition-all ${
               activeFilterTab === "Alarm"
                 ? "bg-gradient-to-r from-amber-400 to-orange-500 text-white font-bold shadow-md shadow-orange-500/25"
                 : "bg-white border border-gray-200 text-slate-700"
@@ -249,7 +266,7 @@ export default function SolisMobilePlantList({
           {/* Card 4: Offline */}
           <button
             onClick={() => setActiveFilterTab("Offline")}
-            className={`rounded-xl p-2.5 flex flex-col items-center justify-center transition-all ${
+            className={`min-h-14 rounded-xl p-2 flex flex-col items-center justify-center transition-all ${
               activeFilterTab === "Offline"
                 ? "bg-gradient-to-r from-amber-400 to-orange-500 text-white font-bold shadow-md shadow-orange-500/25"
                 : "bg-white border border-gray-200 text-slate-700"
@@ -265,9 +282,9 @@ export default function SolisMobilePlantList({
         {/* ======================================================== */}
         {/* 3. SORT FILTER ROW: Default with Lowest PV, Consumption    */}
         {/* ======================================================== */}
-        <div className="flex items-center justify-between text-xs pb-0.5 relative">
+        <div className="flex items-center gap-2 text-xs bg-[#f7f9fa] py-1 pb-1 relative">
           {/* Sort Dropdown */}
-          <div className="relative">
+          <div className="relative shrink-0" data-mobile-filter>
             <button
               onClick={() => setIsSortDropdownOpen(!isSortDropdownOpen)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200/90 bg-emerald-50/50 text-[#10b981] font-semibold whitespace-nowrap cursor-pointer active:scale-95 transition-all"
@@ -280,7 +297,7 @@ export default function SolisMobilePlantList({
                   : sortBy === "LowestConsumption"
                   ? "Lowest Consumption"
                   : sortBy === "HighestPV"
-                  ? "Highest PV Yield"
+                  ? "Sort: Highest PV Yield"
                   : sortBy === "HighestConsumption"
                   ? "Highest Consumption"
                   : `Sort: ${sortBy}`}
@@ -316,6 +333,15 @@ export default function SolisMobilePlantList({
             )}
           </div>
 
+          <div className="relative ml-auto shrink-0" data-mobile-filter>
+            <button onClick={() => setIsParamDropdownOpen(!isParamDropdownOpen)} className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-semibold whitespace-nowrap transition-all ${selectedPlantType === "All" ? "border-slate-200 bg-white text-slate-600" : "border-emerald-200 bg-emerald-50 text-emerald-600"}`}>
+              <Filter className="h-3.5 w-3.5" /><span>{selectedPlantType === "All" ? "Plant Type" : selectedPlantType}</span><ChevronDown className="h-3.5 w-3.5" />
+            </button>
+            {isParamDropdownOpen && <div className="absolute right-0 mt-1 w-60 max-w-[calc(100vw-1.5rem)] rounded-xl border border-gray-100 bg-white py-1.5 text-xs shadow-xl z-50">
+              {(["All", "Residential", "Commercial & Industrial"] as const).map((type) => <button key={type} onClick={() => { setSelectedPlantType(type); setIsParamDropdownOpen(false); }} className={`w-full px-3.5 py-2 text-left whitespace-normal hover:bg-emerald-50/50 ${selectedPlantType === type ? "font-bold text-emerald-600" : "text-slate-700"}`}>{type === "All" ? "All Plant Types" : type}</button>)}
+            </div>}
+          </div>
+
           {/* Reset Sort Button */}
           {sortBy !== "HighestPV" && (
             <button
@@ -327,6 +353,9 @@ export default function SolisMobilePlantList({
           )}
         </div>
 
+        </div>
+        </div>
+        <div className="px-3 space-y-3 mt-3 pt-[228px]">
         {/* ======================================================== */}
         {/* 4. PLANT CARDS FEED (VERTICAL FEED)                      */}
         {/* ======================================================== */}
@@ -383,27 +412,30 @@ export default function SolisMobilePlantList({
                     onSelectPlant(plant.id);
                   }
                 }}
-                className="noc-motion-card bg-white rounded-2xl border border-gray-100 shadow-2xs p-3.5 cursor-pointer active:scale-[0.99] transition-all hover:border-emerald-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                className="noc-motion-card bg-white rounded-2xl border border-gray-100 shadow-2xs p-4 cursor-pointer active:scale-[0.99] transition-all hover:border-emerald-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                 aria-label={`Open details for plant ${plant.name}`}
               >
                 {/* Row 1: Status Pill & Plant Name */}
-                <div className="flex items-center gap-2 mb-1">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex min-w-0 items-center gap-2">
                   <span
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-semibold tracking-wide ${
+                    className={`min-h-6 px-2 py-0.5 rounded-md text-[11px] font-semibold tracking-wide ${
                       isOnline
                         ? "bg-emerald-50 text-emerald-600 border border-emerald-200"
-                        : "bg-gray-100 text-gray-500 border border-gray-200"
+                        : plant.status === "Alarm" ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-slate-100 text-slate-600 border border-slate-300"
                     }`}
                   >
                     {plant.status}
                   </span>
-                  <h4 className="text-sm font-bold text-slate-900 tracking-tight">
+                    <h4 className="text-base font-semibold text-slate-900 tracking-tight">
                     {plant.name}
                   </h4>
+                  </div>
+                  <button onClick={() => onSelectPlant(plant.id)} className="shrink-0 text-xs font-semibold text-[#059669] hover:underline">View details <span aria-hidden="true">→</span></button>
                 </div>
 
                 {/* Row 2: Address */}
-                <p className="text-[11px] text-slate-400 truncate mb-3">
+                <p className="text-xs text-slate-500 truncate mb-2.5">
                   {plant.address}
                 </p>
 
@@ -413,68 +445,48 @@ export default function SolisMobilePlantList({
                   <div className="grid grid-cols-3 gap-2 flex-1">
                     {/* Stat 1: Daily Yield */}
                     <div>
-                      <div className="text-xs sm:text-sm font-bold text-slate-900 font-mono">
+                      <div className="text-base font-bold text-slate-900 font-mono">
                         {Math.round(Number(plant.dailyYieldKwh || 0))}
-                        <span className="text-[10px] font-normal text-slate-500 ml-0.5">
+                        <span className="text-[11px] font-normal text-slate-500 ml-0.5">
                           kWh
                         </span>
                       </div>
-                      <span className="text-[10px] text-slate-400 font-medium">
+                      <span className="text-xs text-slate-500 font-medium">
                         Daily Yield
                       </span>
                     </div>
 
                     {/* Stat 2: Power */}
                     <div>
-                      <div className="text-xs sm:text-sm font-bold text-slate-900 font-mono">
+                      <div className="text-base font-bold text-slate-900 font-mono">
                         {Math.round(Number(plant.powerKw || 0))}
-                        <span className="text-[10px] font-normal text-slate-500 ml-0.5">
+                        <span className="text-[11px] font-normal text-slate-500 ml-0.5">
                           kW
                         </span>
                       </div>
-                      <span className="text-[10px] text-slate-400 font-medium">Power</span>
+                      <span className="text-xs text-slate-500 font-medium">Power</span>
                     </div>
 
                     {/* Stat 3: Capacity */}
                     <div>
-                      <div className="text-xs sm:text-sm font-bold text-slate-900 font-mono">
+                      <div className="text-base font-bold text-slate-900 font-mono">
                         {Math.round(Number(plant.capacityKwp || 0))}
-                        <span className="text-[10px] font-normal text-slate-500 ml-0.5">
+                        <span className="text-[11px] font-normal text-slate-500 ml-0.5">
                           kWp
                         </span>
                       </div>
-                      <span className="text-[10px] text-slate-400 font-medium">
+                      <span className="text-xs text-slate-500 font-medium">
                         Capacity
                       </span>
                     </div>
                   </div>
 
                   {/* Right Thumbnail: Solar Rooftop Photo */}
-                  <div className="relative w-24 h-16 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/60 flex-shrink-0">
-                    <Image
-                      src={PLANT_IMAGES[plant.id] || "/solis/STATION_default_normal.png"}
-                      alt={plant.name}
-                      fill
-                      className="object-cover"
-                      unoptimized
-                    />
+                  <div className="flex w-[72px] flex-shrink-0 flex-col items-end">
+                    <div className="relative h-[52px] w-[72px] overflow-hidden rounded-xl border border-slate-200/60 bg-slate-100">
+                      <Image src={PLANT_IMAGES[plant.id] || "/solis/STATION_default_normal.png"} alt={plant.name} fill className="object-cover" unoptimized />
+                    </div>
                   </div>
-                </div>
-
-                {/* Row 4: Timestamp / Offline detail + "More" Link */}
-                <div className="flex items-center justify-between pt-2 text-[11px]">
-                  <div className="flex items-center gap-1.5 text-slate-400">
-                    <RotateCw className="w-3 h-3 text-slate-400" />
-                    <span className="text-[10px]">
-                      {isOnline
-                        ? `Live Sync: ${plant.latestTime || "—"}`
-                        : `Offline${plant.latestTime ? ` since ${plant.latestTime}` : " - no recent telemetry"}`}
-                    </span>
-                  </div>
-
-                  <span className="text-[#10b981] font-semibold text-xs hover:underline">
-                    More
-                  </span>
                 </div>
               </div>
             );
@@ -485,7 +497,7 @@ export default function SolisMobilePlantList({
 
 
       {/* Floating Up-Arrow Button at Bottom Right */}
-      <div className="fixed right-4 bottom-20 z-30 pointer-events-auto">
+      <div className="fixed right-4 bottom-24 z-30 pointer-events-auto">
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-xs border border-gray-200 text-slate-600 flex items-center justify-center shadow-md active:scale-95 transition-all"

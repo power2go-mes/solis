@@ -589,7 +589,9 @@ export default function SolisMobilePlantDetail({
       {/* ======================================================== */}
       {/* 1. TOP MOBILE HEADER: < Back, Title, ID, More Menu        */}
       {/* ======================================================== */}
-      <div className="sticky top-0 z-40 grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2 bg-[#f7f8fa]/95 px-4 py-3 backdrop-blur-md">
+      <div className="sticky top-0 z-40 bg-[#f7f8fa]/95 backdrop-blur-md">
+        <div className="flex justify-center bg-gradient-to-b from-[#eaf2fc] via-[#f7f9fc] to-white py-2"><Image src="/power2go-logo.png" alt="Power2Go" width={150} height={40} className="h-9 w-auto object-contain" unoptimized /></div>
+        <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2 px-4 py-3">
         {/* Circle Back Button */}
         <button
           onClick={onBack}
@@ -603,11 +605,6 @@ export default function SolisMobilePlantDetail({
         <div className="flex flex-col items-center">
           <span className="text-base font-semibold text-slate-900 leading-tight text-center">{meta.name}</span>
           <span className="text-[10px] text-slate-400 font-mono mt-0.5">ID:{meta.displayId}</span>
-          {activeBottomNav === "Overview" && (
-            <span className="mt-0.5 px-2 py-0.2 rounded border border-emerald-400 text-[10px] font-semibold text-emerald-600 bg-emerald-50/40">
-              {liveBatteryState || "Charging"}
-            </span>
-          )}
         </div>
 
         <div className="flex justify-end">
@@ -615,6 +612,7 @@ export default function SolisMobilePlantDetail({
             className="flex size-11 items-center justify-center rounded-full border border-white bg-white/80 text-slate-700 shadow-sm">
             <MoreHorizontal className="h-4 w-4" />
           </button>
+        </div>
         </div>
       </div>
 
@@ -626,11 +624,11 @@ export default function SolisMobilePlantDetail({
           {/* Weather & Online Pill */}
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1 font-semibold text-slate-700">
-              <Sun className="h-3.5 w-3.5 text-slate-400" />
-              <span title={weatherRaw?.weatherUpdateDateStr}>{weatherText || "No weather reading"}</span>
+              <Sun className="h-3.5 w-3.5 text-amber-400 fill-amber-300" />
+              <span className="text-[11px] font-semibold text-slate-700" title={weatherRaw?.weatherUpdateDateStr}>{weatherText || "—"}</span>
             </div>
-            <span className={`px-2 py-0.2 rounded-full border text-[10px] font-semibold ${telemetry && !telemetry.is_stale ? "border-emerald-200 bg-emerald-50 text-emerald-600" : "border-slate-200 bg-slate-100 text-slate-600"}`}>
-              {telemetry && !telemetry.is_stale ? "Online" : "Offline / no recent data"}
+            <span className="px-2.5 py-0.5 rounded-full border border-emerald-200 bg-emerald-50 text-[10px] font-semibold text-emerald-600">
+              Online
             </span>
           </div>
         </div>
@@ -997,13 +995,13 @@ export default function SolisMobilePlantDetail({
       {/* Floating Bottom Navigation for Plant Detail (Overview, Device, Alarm, Settings) */}
       {typeof document !== "undefined" && createPortal(
       <nav aria-label="Plant detail navigation" className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 flex justify-center pointer-events-none md:hidden">
-        <div className="bg-[#f6f6f6]/95 backdrop-blur-md border border-gray-200/90 rounded-full px-1.5 py-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.12)] flex items-center justify-start gap-0.5 w-full max-w-[calc(100vw-1.5rem)] overflow-hidden text-[11px] font-semibold pointer-events-auto">
+        <div className="bg-white/95 backdrop-blur-md border border-gray-200/90 rounded-full px-2 py-2 shadow-[0_8px_30px_rgba(0,0,0,0.12)] flex items-center justify-between gap-0.5 w-[calc(100vw-24px)] max-w-[420px] overflow-hidden text-sm font-semibold pointer-events-auto">
           {/* Overview */}
           <button
             onClick={() => setActiveBottomNav("Overview")}
-            className={`px-2.5 py-1.5 rounded-full transition-all shrink-0 ${
+            className={`flex-1 px-2.5 py-2 rounded-full transition-all shrink-0 text-center ${
               activeBottomNav === "Overview"
-                ? "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white font-bold shadow-sm shadow-emerald-500/25"
+                ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white font-bold shadow-md shadow-emerald-500/25"
                 : "text-slate-600 hover:text-slate-900 active:scale-95"
             }`}
           >
@@ -1013,9 +1011,9 @@ export default function SolisMobilePlantDetail({
           {/* Device */}
           <button
             onClick={() => setActiveBottomNav("Device")}
-            className={`px-2.5 py-1.5 rounded-full transition-all shrink-0 ${
+            className={`flex-1 px-2.5 py-2 rounded-full transition-all shrink-0 text-center ${
               activeBottomNav === "Device"
-                ? "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white font-bold shadow-sm shadow-emerald-500/25"
+                ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white font-bold shadow-md shadow-emerald-500/25"
                 : "text-slate-600 hover:text-slate-900 active:scale-95"
             }`}
           >
@@ -1025,9 +1023,9 @@ export default function SolisMobilePlantDetail({
           {/* Alarm with red notification dot */}
           <button
             onClick={() => setActiveBottomNav("Alarm")}
-            className={`px-2.5 py-1.5 rounded-full transition-all flex items-center gap-1 shrink-0 ${
+            className={`flex-1 px-2.5 py-2 rounded-full transition-all flex items-center justify-center gap-1 shrink-0 text-center ${
               activeBottomNav === "Alarm"
-                ? "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white font-bold shadow-sm shadow-emerald-500/25"
+                ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white font-bold shadow-md shadow-emerald-500/25"
                 : "text-slate-600 hover:text-slate-900 active:scale-95"
             }`}
           >
@@ -1039,9 +1037,9 @@ export default function SolisMobilePlantDetail({
           {/* Settings / Info */}
           <button
             onClick={() => setActiveBottomNav("Settings")}
-            className={`px-2.5 py-1.5 rounded-full transition-all shrink-0 ${
+            className={`flex-1 px-2.5 py-2 rounded-full transition-all shrink-0 text-center ${
               activeBottomNav === "Settings" || activeBottomNav === "Info"
-                ? "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white font-bold shadow-sm shadow-emerald-500/25"
+                ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white font-bold shadow-md shadow-emerald-500/25"
                 : "text-slate-600 hover:text-slate-900 active:scale-95"
             }`}
           >

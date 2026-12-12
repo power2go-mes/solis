@@ -1368,9 +1368,46 @@ export const ALL_SOLIS_OVERVIEW_PLANTS = [
     plantType: "Commercial & Industrial",
     investmentType: "Self-owned",
   },
+  {
+    id: "1298491919451011621",
+    name: "Najeeb omar",
+    address: "4, Sunset Commercial Street #1, DHA, Karachi",
+    defaultCapacity: 12.0,
+    inverterTotal: 1,
+    defaultStatus: "Online" as const,
+    owner: "Najeebomar123",
+    ownerContact: "najeebomar001@hotmail.com",
+    installer: "Maxgreen Energy",
+    installerContact: "--",
+    plantType: "Residential",
+    investmentType: "Self-owned",
+  },
+  {
+    id: "1298491919450021639",
+    name: "Adnan home",
+    address: "Pakistan",
+    defaultCapacity: 46.2,
+    inverterTotal: 1,
+    defaultStatus: "Online" as const,
+    owner: "—",
+    ownerContact: "—",
+    installer: "—",
+    installerContact: "—",
+    plantType: "Residential",
+    investmentType: "Self-owned",
+  },
 ];
 
 export async function getPlantOverviewData(): Promise<SolisOverviewResponse> {
+  const productionPlantIds = new Set([
+    "1298491919451014032", // Towfiq Chinoy
+    "1298491919450958553", // OPL Residence
+    "1298491919450873747", // 36 Chenab
+    "1298491919450797504", // Menu Karachi Office
+    "1298491919451011621", // Najeeb Omar
+    "1298491919450021639", // Adnan Home
+  ]);
+
   try {
     const latestRes = await pool.query(
       `SELECT station_id, station_name, location, installed_capacity_kw, solar_power_kw, battery_soc, updated_at, raw_data FROM solis_telemetry_latest`
@@ -1468,7 +1505,9 @@ export async function getPlantOverviewData(): Promise<SolisOverviewResponse> {
       const aDischargeMwh = raw.batteryDischargeTotalEnergyStr === "kWh" || allDischargeRaw > 100 ? allDischargeRaw / 1000 : allDischargeRaw;
 
       totalPowerKw += livePower;
-      totalCapacityKwp += capacity;
+      if (productionPlantIds.has(p.id)) {
+        totalCapacityKwp += capacity;
+      }
       totalDailyCharge += dailyCharge;
       totalDailyDischarge += dailyDischarge;
       totalMonthlyCharge += mChargeMwh;

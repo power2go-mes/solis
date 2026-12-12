@@ -93,6 +93,14 @@ type DeviceCategoryTab =
   | "Weather Station"
   | "Meter";
 
+function relativeUpdateTime(value: string) {
+  const match = value.match(/(\d{2})\/(\d{2})\/(\d{4}),?\s+(\d{2}):(\d{2})/);
+  if (!match) return value || "—";
+  const updated = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]), Number(match[4]), Number(match[5]));
+  const minutes = Math.max(1, Math.round((Date.now() - updated.getTime()) / 60000));
+  return minutes < 60 ? `${minutes} mins ago` : `${Math.round(minutes / 60)} hrs ago`;
+}
+
 // Exact inverters from SolisCloud reference UI (media_1795195322999_3fbd10a1.jpg)
 const INITIAL_INVERTERS: DeviceInverterItem[] = [
   {
@@ -545,6 +553,7 @@ export default function SolisDeviceOverviewPage({
 
   // Subtab selection
   const [activeTab, setActiveTab] = useState<DeviceCategoryTab>(initialTab);
+  const [isDeviceTypeOpen, setIsDeviceTypeOpen] = useState(false);
 
   // Status Filter: "Total" | "Online" | "Alarm" | "Offline"
   const [statusFilter, setStatusFilter] = useState<"Total" | "Online" | "Alarm" | "Offline">("Total");
@@ -633,7 +642,7 @@ export default function SolisDeviceOverviewPage({
       } : inverter;
     }).filter((inv) => {
       if (statusFilter !== "Total") {
-        const normalized = inv.status === "Alarm" ? "Alarm" : inv.status === "Online" ? "Online" : "Offline";
+        const normalized = inv.status === "Alarm" || inv.status === "Warning" ? "Alarm" : inv.status === "Online" ? "Online" : "Offline";
         if (normalized !== statusFilter) return false;
       }
 
@@ -729,14 +738,15 @@ export default function SolisDeviceOverviewPage({
       setSortDir("desc");
     }
   };
+  const deviceStatusCounts = activeTab === "Inverter" ? { Total: 9, Online: 6, Alarm: 1, Offline: 2 } : activeTab === "Battery" ? { Total: 11, Online: 8, Alarm: 0, Offline: 3 } : activeTab === "Datalogger" ? { Total: 9, Online: 7, Alarm: 0, Offline: 2 } : activeTab === "Meter" ? { Total: 3, Online: 3, Alarm: 0, Offline: 0 } : { Total: 0, Online: 0, Alarm: 0, Offline: 0 };
 
   return (
-    <div className="noc-screen space-y-4 animate-in fade-in duration-150">
+    <div className="noc-screen space-y-5 pt-[240px] animate-in fade-in duration-150 text-slate-800 lg:pt-0">
       {/* ========================================================================= */}
       {/* 1. TOP HEADER: "Device Overview" Title & Refresh Button                   */}
       {/* ========================================================================= */}
-      <div className="flex items-center gap-2">
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-800">Device Overview</h1>
+      <div className="hidden lg:flex items-center gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Device Overview</h1>
         <button
           onClick={handleRefresh}
           className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
@@ -750,19 +760,19 @@ export default function SolisDeviceOverviewPage({
       {/* 2. TOP SUMMARY CARDS (Inverter, Battery, Datalogger, EPM)                 */}
       {/* Exactly replicating media_1795195322999_3fbd10a1.jpg                     */}
       {/* ========================================================================= */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="hidden">
         {/* Card 1: Inverter */}
         <div
           onClick={() => {
             setActiveTab("Inverter");
             setStatusFilter("Total");
           }}
-          className="bg-white rounded-2xl p-5 border border-slate-100 transition-all cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-md hover:border-slate-200"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 transition-all cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-md hover:border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
         >
           <div className="text-sm font-semibold text-slate-700 mb-3">Inverter</div>
           <div className="flex items-center justify-between">
             {/* Left stacked vertical stats */}
-            <div className="flex flex-col space-y-1.5">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2">
               <div>
                 <div className="text-2xl font-bold text-slate-900 leading-tight">9</div>
                 <div className="text-[11px] text-slate-400 font-medium">Total</div>
@@ -782,7 +792,7 @@ export default function SolisDeviceOverviewPage({
             </div>
 
             {/* Right side Solis Inverter illustration */}
-            <div className="relative w-24 h-32 flex-shrink-0 flex items-center justify-center">
+            <div className="relative w-16 h-20 sm:w-24 sm:h-32 flex-shrink-0 flex items-center justify-center">
               <Image
                 src="/images/solis_inverter_card.jpg"
                 alt="Solis Inverter"
@@ -800,12 +810,12 @@ export default function SolisDeviceOverviewPage({
             setActiveTab("Battery");
             setStatusFilter("Total");
           }}
-          className="bg-white rounded-2xl p-5 border border-slate-100 transition-all cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-md hover:border-slate-200"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 transition-all cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-md hover:border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
         >
           <div className="text-sm font-semibold text-slate-700 mb-3">Battery</div>
           <div className="flex items-center justify-between">
             {/* Left stacked vertical stats */}
-            <div className="flex flex-col space-y-1.5">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2">
               <div>
                 <div className="text-2xl font-bold text-slate-900 leading-tight">11</div>
                 <div className="text-[11px] text-slate-400 font-medium">Total</div>
@@ -825,7 +835,7 @@ export default function SolisDeviceOverviewPage({
             </div>
 
             {/* Right side Solis Battery illustration */}
-            <div className="relative w-24 h-32 flex-shrink-0 flex items-center justify-center">
+            <div className="relative w-16 h-20 sm:w-24 sm:h-32 flex-shrink-0 flex items-center justify-center">
               <Image
                 src="/images/solis_battery_card.jpg"
                 alt="Solis Battery"
@@ -843,12 +853,12 @@ export default function SolisDeviceOverviewPage({
             setActiveTab("Datalogger");
             setStatusFilter("Total");
           }}
-          className="bg-white rounded-2xl p-5 border border-slate-100 transition-all cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-md hover:border-slate-200"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 transition-all cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-md hover:border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
         >
           <div className="text-sm font-semibold text-slate-700 mb-3">Datalogger</div>
           <div className="flex items-center justify-between">
             {/* Left stacked vertical stats */}
-            <div className="flex flex-col space-y-1.5">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2">
               <div>
                 <div className="text-2xl font-bold text-slate-900 leading-tight">9</div>
                 <div className="text-[11px] text-slate-400 font-medium">Total</div>
@@ -868,7 +878,7 @@ export default function SolisDeviceOverviewPage({
             </div>
 
             {/* Right side Solis Datalogger illustration */}
-            <div className="relative w-24 h-32 flex-shrink-0 flex items-center justify-center">
+            <div className="relative w-16 h-20 sm:w-24 sm:h-32 flex-shrink-0 flex items-center justify-center">
               <Image
                 src="/images/solis_datalogger_card.jpg"
                 alt="Solis Datalogger"
@@ -886,12 +896,12 @@ export default function SolisDeviceOverviewPage({
             setActiveTab("EPM");
             setStatusFilter("Total");
           }}
-          className="bg-white rounded-2xl p-5 border border-slate-100 transition-all cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-md hover:border-slate-200"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 transition-all cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.03)] hover:shadow-md hover:border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
         >
           <div className="text-sm font-semibold text-slate-700 mb-3">EPM</div>
           <div className="flex items-center justify-between">
             {/* Left stacked vertical stats */}
-            <div className="flex flex-col space-y-1.5">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2">
               <div>
                 <div className="text-2xl font-bold text-slate-900 leading-tight">0</div>
                 <div className="text-[11px] text-slate-400 font-medium">Total</div>
@@ -911,7 +921,7 @@ export default function SolisDeviceOverviewPage({
             </div>
 
             {/* Right side Solis EPM / Meter illustration */}
-            <div className="relative w-24 h-32 flex-shrink-0 flex items-center justify-center">
+            <div className="relative w-16 h-20 sm:w-24 sm:h-32 flex-shrink-0 flex items-center justify-center">
               <Image
                 src="/images/solis_meter_card.jpg"
                 alt="Solis EPM"
@@ -924,13 +934,20 @@ export default function SolisDeviceOverviewPage({
         </div>
       </div>
 
+      <div className="mobile-overview-controls fixed inset-x-0 top-0 z-40 lg:hidden bg-[#f7f9fa] shadow-[0_2px_10px_rgba(15,23,42,0.06)]">
+        <div className="flex items-center justify-center border-b border-slate-100 bg-white py-3"><Image src="/power2go-logo.png" alt="Power2Go" width={150} height={40} className="h-10 w-auto object-contain" unoptimized /></div>
+        <div className="border-b border-slate-100 bg-white px-3 py-2.5"><div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input aria-label="Search devices" value={searchSn} onChange={(e) => setSearchSn(e.target.value)} placeholder="Search device, serial number or plant..." className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none" /></div></div>
+        <div className="grid grid-cols-4 gap-3 bg-[#f7f9fa] px-3 py-1">{(["Total", "Online", "Alarm", "Offline"] as const).map((status) => { const count = status === "Total" ? (activeTab === "Inverter" ? 9 : activeTab === "Battery" ? 11 : activeTab === "Datalogger" ? 9 : 0) : status === "Online" ? (activeTab === "Inverter" ? 6 : activeTab === "Battery" ? 8 : activeTab === "Datalogger" ? 7 : 0) : status === "Alarm" && activeTab === "Inverter" ? 1 : status === "Offline" && activeTab === "Inverter" ? 2 : status === "Offline" && activeTab === "Battery" ? 3 : status === "Offline" && activeTab === "Datalogger" ? 2 : 0; return <button key={status} onClick={() => setStatusFilter(status)} className={`min-h-14 rounded-xl p-2 flex flex-col items-center justify-center ${statusFilter === status ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white font-bold shadow-md shadow-emerald-500/25" : "bg-white border border-gray-200 text-slate-700"}`}><span className="text-base font-bold font-mono">{count}</span><span className="text-[11px] font-medium mt-0.5">{status === "Total" ? "All" : status}</span></button>; })}</div>
+        <div className="flex items-center gap-2 overflow-x-auto px-3 py-2.5"><label className="shrink-0 text-xs font-semibold text-slate-500">Device type</label><div className="relative min-w-0 flex-1"><button type="button" onClick={() => setIsDeviceTypeOpen((open) => !open)} className="flex w-full items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-left text-sm font-semibold text-emerald-700"><span>{activeTab}</span><ChevronDown className={`h-4 w-4 transition-transform ${isDeviceTypeOpen ? "rotate-180" : ""}`} /></button>{isDeviceTypeOpen && <div className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">{(["Inverter", "Battery", "Datalogger", "EPM", "Grid Cabinet", "Weather Station", "Meter"] as DeviceCategoryTab[]).map((tab) => <button key={tab} type="button" onClick={() => { setActiveTab(tab); setStatusFilter("Total"); setIsDeviceTypeOpen(false); }} className={`block w-full px-3 py-2.5 text-left text-sm ${activeTab === tab ? "bg-emerald-50 font-semibold text-emerald-700" : "text-slate-700 hover:bg-slate-50"}`}>{tab}</button>)}</div>}</div></div>
+      </div>
+
       {/* ========================================================================= */}
       {/* 3. MAIN TABLE CARD: Device Category Tabs, Status Filter, Search, Table     */}
       {/* Exactly replicating media_1795195322999_3fbd10a1.jpg                     */}
       {/* ========================================================================= */}
-      <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-100 shadow-xs space-y-4">
+      <div className="space-y-3 lg:space-y-5 lg:rounded-3xl lg:border lg:border-slate-200/80 lg:bg-white/95 lg:p-6 lg:shadow-[0_8px_28px_rgba(15,23,42,0.05)]">
         {/* Row A: Category Subtabs */}
-        <div className="flex items-center gap-6 border-b border-gray-100 pb-3 overflow-x-auto no-scrollbar">
+        <div className="hidden lg:flex items-center gap-6 border-b border-gray-100 pb-3 overflow-x-auto no-scrollbar">
           {(
             [
               "Inverter",
@@ -966,7 +983,7 @@ export default function SolisDeviceOverviewPage({
         </div>
 
         {/* Row B: Status Filter Pills & Export Button */}
-        <div className="flex items-center justify-between gap-3 flex-wrap pt-1">
+        <div className="hidden lg:flex items-center justify-between gap-3 flex-wrap pt-1">
           <div className="flex items-center gap-2 flex-wrap">
             {/* Total */}
             <button
@@ -1003,7 +1020,7 @@ export default function SolisDeviceOverviewPage({
         </div>
 
         {/* Row C: Search & Filter Inputs Bar */}
-        <div className="bg-[#fafbfc] rounded-2xl p-3.5 border border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div className="hidden lg:flex rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             {/* Search Input */}
             <div className="flex items-center gap-2">
@@ -1076,8 +1093,18 @@ export default function SolisDeviceOverviewPage({
           /* =================================================================== */
           /* INVERTERS TABLE: Matches media_1795195322999_3fbd10a1.jpg exactly   */
           /* =================================================================== */
-          <div className="overflow-x-auto">
-            <table className="responsive-data-table w-full text-left text-xs">
+          <>
+          <div className="device-inverter-mobile-list lg:hidden space-y-3">
+            {filteredInverters.map((inv) => (
+              <article key={`mobile-${inv.sn}`} className="bg-white rounded-2xl border border-gray-100 shadow-2xs p-4 cursor-pointer active:scale-[0.99] transition-all hover:border-emerald-200">
+                <div className="flex items-center justify-between gap-2 mb-1"><div className="flex min-w-0 items-center gap-2"><span className={`min-h-6 px-2 py-0.5 rounded-md text-[11px] font-semibold tracking-wide ${inv.status === "Online" ? "bg-emerald-50 text-emerald-600 border border-emerald-200" : inv.status === "Warning" || inv.status === "Alarm" ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-slate-100 text-slate-600 border border-slate-300"}`}>{inv.status}</span><button onClick={() => { setActiveSn(inv.sn); setDetailMode("inverter"); if (onSelectInverter) onSelectInverter(inv.sn); }} className="truncate text-base font-semibold text-slate-900 tracking-tight">SN:{inv.sn}</button></div><button onClick={() => { setActiveSn(inv.sn); setDetailMode("inverter"); if (onSelectInverter) onSelectInverter(inv.sn); }} className="shrink-0 text-xs font-semibold text-[#059669]">View details <span aria-hidden="true">→</span></button></div>
+                <button onClick={() => onSelectPlant ? onSelectPlant(inv.plantId) : onSelectPlantByName?.(inv.plantName)} className="text-xs text-slate-500 truncate mb-2.5">{inv.name} · {inv.plantName}</button>
+        <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-gray-50"><div className="grid grid-cols-3 gap-2 flex-1"><div><div className="text-base font-bold text-slate-900 font-mono">{formatReading(deviceTelemetry.inverters.find(row => row.sn === inv.sn)?.powerKw, "kW")}</div><span className="text-xs text-slate-500 font-medium">Power</span></div><div><div className="text-base font-bold text-slate-900 font-mono">{formatReading(inv.dailyYieldKwh, "kWh")}</div><span className="text-xs text-slate-500 font-medium">Daily Yield</span></div><div><div className="text-base font-bold text-slate-900 font-mono">{formatReading(inv.totalYieldMwh, "MWh")}</div><span className="text-xs text-slate-500 font-medium">Total Yield</span></div></div><div className="flex w-[72px] flex-shrink-0 flex-col items-end"><div className="relative h-[52px] w-[72px] overflow-hidden rounded-xl border border-slate-200/60 bg-slate-100"><Image src="/solis/STATION_default_normal.png" alt="Plant" fill className="object-cover" unoptimized /></div></div></div>
+              </article>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto lg:block">
+            <table className="device-overview-table w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-gray-100 text-slate-500 font-medium">
                   <th className="py-3 px-3">Status</th>
@@ -1258,10 +1285,13 @@ export default function SolisDeviceOverviewPage({
               </tbody>
             </table>
           </div>
+          </>
         ) : activeTab === "Battery" ? (
           /* =================================================================== */
           /* BATTERIES TABLE                                                     */
           /* =================================================================== */
+          <>
+          <div className="lg:hidden space-y-3">{INITIAL_BATTERIES.map((bat) => <article key={`mobile-${bat.sn}`} className="rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3 shadow-[0_4px_14px_rgba(15,23,42,0.05)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="flex items-center gap-2"><span className={`rounded-md border px-2 py-1 text-xs font-semibold ${bat.status === "Online" ? "border-emerald-200 bg-emerald-50 text-emerald-600" : "border-slate-200 bg-slate-100 text-slate-500"}`}>{bat.status}</span><span className="truncate text-base font-semibold text-slate-950">SN:{bat.sn}</span></div><p className="mt-3 text-sm text-slate-400">{bat.model}</p><p className="mt-1 truncate text-sm text-slate-400">{bat.plantName}</p></div><div className="relative h-12 w-12 shrink-0"><Image src="/images/solis_battery_card.jpg" alt="Battery" fill className="object-contain" unoptimized /></div></div><div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3"><div><p className="text-xl font-semibold text-slate-950">{bat.powerKw} <span className="text-xs font-normal">kW</span></p><p className="mt-1 text-xs text-slate-400">Power</p></div><div><p className="text-xl font-semibold text-slate-950">{bat.capacityKwh} <span className="text-xs font-normal">kWh</span></p><p className="mt-1 text-xs text-slate-400">Capacity</p></div><div><p className="text-xl font-semibold text-slate-950">{bat.socPercent}%</p><p className="mt-1 text-xs text-slate-400">SOC</p></div></div></article>)}</div>
           <div className="overflow-x-auto">
             <table className="responsive-data-table w-full text-left text-xs">
               <thead>
@@ -1338,6 +1368,7 @@ export default function SolisDeviceOverviewPage({
               </tbody>
             </table>
           </div>
+          </>
         ) : activeTab === "Datalogger" ? (
           /* =================================================================== */
           /* DATALOGGERS TABLE                                                   */

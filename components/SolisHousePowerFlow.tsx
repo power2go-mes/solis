@@ -47,7 +47,7 @@ export default function SolisHousePowerFlow({
   const isGridImporting = gridKw < -0.05;
 
   return (
-    <div className={`relative w-full rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#879bbd] via-[#a8bdd6] to-[#ccd9e7] border border-blue-200/80 shadow-[0_8px_32px_rgba(20,40,80,0.12)] overflow-hidden transition-all select-none ${isMobile ? "p-1.5" : "p-3 sm:p-5"}`}>
+    <div className={`relative w-full overflow-hidden transition-all select-none ${isMobile ? "min-h-[390px] bg-transparent p-0" : "rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#879bbd] via-[#a8bdd6] to-[#ccd9e7] border border-blue-200/80 shadow-[0_8px_32px_rgba(20,40,80,0.12)] p-3 sm:p-5"}`}>
       {/* Soft atmospheric sunbeam glow from top-left */}
       <div
         className="absolute top-0 left-0 w-[500px] h-[500px] pointer-events-none rounded-tl-3xl opacity-40"
@@ -73,11 +73,11 @@ export default function SolisHousePowerFlow({
         {/* ======================================================== */}
         {/* 3D VILLA HOUSE & SVG ANIMATIONS (approx 8-9 cols)        */}
         {/* ======================================================== */}
-        <div className={`lg:col-span-8 xl:col-span-9 relative w-full flex items-center justify-center ${isMobile ? "min-h-[260px]" : "min-h-[380px] sm:min-h-[480px] md:min-h-[540px]"}`}>
+        <div className={`lg:col-span-8 xl:col-span-9 relative w-full flex items-center justify-center ${isMobile ? "min-h-[390px]" : "min-h-[380px] sm:min-h-[480px] md:min-h-[540px]"}`}>
           {/* Base Container maintaining aspect ratio 1024 x 576 */}
-          <div className="relative w-full max-w-[1080px] aspect-[1024/576] rounded-xl sm:rounded-2xl overflow-hidden shadow-[0_12px_36px_rgba(0,0,0,0.18)]">
+          <div className={`relative w-full max-w-[1080px] aspect-[1024/576] overflow-hidden ${isMobile ? "rounded-none shadow-none" : "rounded-xl sm:rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.18)]"}`}>
             {/* House Image & Energy Flow SVG overlay - 3% left shift adjustment */}
-            <div className={`absolute inset-0 w-full h-full transition-transform duration-300 origin-center ${isMobile ? "scale-120 translate-x-[12%]" : "scale-130 translate-x-[17%]"}`}>
+            <div className={`absolute inset-0 w-full h-full transition-transform duration-300 origin-center ${isMobile ? "scale-125 translate-x-[10%]" : "scale-130 translate-x-[17%]"}`}>
               {/* High-Resolution 3D Modern Villa Image */}
               <img
                 src="/solis_villa_hd.jpg"

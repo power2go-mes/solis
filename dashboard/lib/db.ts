@@ -1469,6 +1469,15 @@ export const ALL_SOLIS_OVERVIEW_PLANTS = [
 ];
 
 export async function getPlantOverviewData(): Promise<SolisOverviewResponse> {
+  const productionPlantIds = new Set([
+    "1298491919451014032", // Towfiq Chinoy
+    "1298491919450958553", // OPL Residence
+    "1298491919450873747", // 36 Chenab
+    "1298491919450797504", // Menu Karachi Office
+    "1298491919451011621", // Najeeb Omar
+    "1298491919450021639", // Adnan Home
+  ]);
+
   try {
     if (!connectionString) throw new Error("Database connection is not configured.");
     const latestRes = await pool.query(
@@ -1572,7 +1581,9 @@ export async function getPlantOverviewData(): Promise<SolisOverviewResponse> {
       const aDischargeMwh = raw.batteryDischargeTotalEnergyStr === "kWh" || allDischargeRaw > 100 ? allDischargeRaw / 1000 : allDischargeRaw;
 
       totalPowerKw += livePower;
-      totalCapacityKwp += capacity;
+      if (productionPlantIds.has(p.id)) {
+        totalCapacityKwp += capacity;
+      }
       totalDailyCharge += dailyCharge;
       totalDailyDischarge += dailyDischarge;
       totalMonthlyCharge += mChargeMwh;

@@ -516,7 +516,7 @@ function SolisCloudDashboard() {
       {/*    100% Strict Visual & Functional Parity with Mobile Images   */}
       {/* ============================================================== */}
       {desktop === false && <div className="block md:hidden z-10 w-full min-h-screen">
-        <div key={`mobile-content-${activeView}`} className="w-full min-h-screen view-transition">
+        <div key={`mobile-content-${activeView}`} className="w-full min-h-screen">
           {activeView === "plant_overview" ? (
             <SolisMobilePlantList
               plants={overviewPlants}

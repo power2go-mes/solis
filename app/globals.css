@@ -83,3 +83,32 @@ nextjs-portal, [data-nextjs-toast], #__next-build-watcher {
 * {
   scroll-behavior: smooth;
 }
+
+@media (width < 64rem) {
+  .device-overview-table { display: block !important; }
+  .device-overview-table tbody { display: grid !important; gap: 0.75rem !important; }
+  .device-overview-table tbody tr { display: grid !important; position: relative !important; }
+  .device-overview-table td { display: none !important; }
+  .device-overview-table,
+  .device-overview-table tbody { display: block; }
+  .device-overview-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .device-overview-table tbody { display: grid; gap: 0.75rem; }
+  .device-overview-table tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; padding: 1rem; border: 1px solid #e2e8f0; border-radius: 1.25rem; background: #fff; box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04); }
+  .device-overview-table td { display: none; min-width: 0; padding: 0; white-space: normal; overflow-wrap: anywhere; }
+  .device-overview-table td[data-label="Status"], .device-overview-table td[data-label="Inverter SN"], .device-overview-table td[data-label="Name"], .device-overview-table td[data-label="Plant"], .device-overview-table td[data-label="Power"], .device-overview-table td[data-label="Daily yield"], .device-overview-table td[data-label="Total yield"], .device-overview-table td[data-label="Update time"], .device-overview-table td[data-label="Operation"] { display: block !important; }
+  .device-overview-table td[data-label="Status"] { grid-column: 1 / 3; grid-row: 1; }
+  .device-overview-table td[data-label="Inverter SN"] { grid-column: 1 / 3; grid-row: 2; font-size: 1.25rem; font-weight: 700; }
+  .device-overview-table td[data-label="Name"] { grid-column: 1 / 3; grid-row: 3; color: #64748b; font-size: 0.875rem; }
+  .device-overview-table td[data-label="Plant"] { grid-column: 1 / 3; grid-row: 4; color: #64748b; font-size: 0.875rem; }
+  .device-overview-table td[data-label="Update time"] { grid-column: 3; grid-row: 3 / 5; align-self: center; text-align: right; color: #64748b; font-size: 0.75rem; }
+  .device-overview-table td[data-label="Power"] { grid-column: 1; grid-row: 5; }
+  .device-overview-table td[data-label="Daily yield"] { grid-column: 2; grid-row: 5; }
+  .device-overview-table td[data-label="Total yield"] { grid-column: 3; grid-row: 5; }
+  .device-overview-table td[data-label="Power"], .device-overview-table td[data-label="Daily yield"], .device-overview-table td[data-label="Total yield"] { border-top: 1px solid #f1f5f9; padding-top: 0.75rem; font-size: 1.05rem; font-weight: 700; }
+  .device-overview-table td[data-label="Power"]::after { content: "Power"; display: block; color: #94a3b8; font-size: 0.75rem; font-weight: 400; margin-top: 0.25rem; }
+  .device-overview-table td[data-label="Daily yield"]::after { content: "Daily Yield"; display: block; color: #94a3b8; font-size: 0.75rem; font-weight: 400; margin-top: 0.25rem; }
+  .device-overview-table td[data-label="Total yield"]::after { content: "Total Yield"; display: block; color: #94a3b8; font-size: 0.75rem; font-weight: 400; margin-top: 0.25rem; }
+  .device-overview-table td[data-label="Operation"] { position: absolute; top: 1rem; right: 1rem; }
+  .device-overview-table td[data-label="Operation"] button { width: 2.25rem; height: 2.25rem; padding: 0; font-size: 0; border-radius: 999px; }
+  .device-overview-table td[data-label="Operation"] button::after { content: "⚙"; font-size: 1rem; }
+}
