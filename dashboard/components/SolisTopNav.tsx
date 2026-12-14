@@ -58,13 +58,12 @@ export default function SolisTopNav({ onOpenMobileMenu, canGoBack, onGoBack, onA
 
         <div className="flex items-center">
           <Image
-            src="/power2go-logo.png"
+            src="/power2go_logo.png"
             alt="P2G-CLOUD - Power Your Future With Clean Energy"
             width={280}
             height={68}
             className="h-9 sm:h-10 w-auto object-contain"
             priority
-            unoptimized
           />
           <span className="hidden lg:inline-block ml-2 px-2 py-0.5 text-[11px] font-bold tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md">
             P2G-CLOUD

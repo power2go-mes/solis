@@ -237,8 +237,9 @@ function SolisCloudDashboard() {
     if (activeView === "plant_overview") loadOverviewData();
   }, [activeView, loadOverviewData]);
   useEffect(() => {
+    if (activeView === "plant_overview") return;
     loadPlantsList();
-  }, [loadPlantsList]);
+  }, [activeView, loadPlantsList]);
 
   // Periodic silent background refresh every 15 seconds to fetch latest live values from database
   const refreshOverview = useCallback(async () => {

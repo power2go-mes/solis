@@ -25,12 +25,12 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const statusParam = searchParams.get("status");
 
-    let query = "SELECT * FROM noc_incidents ORDER BY created_at DESC LIMIT 100";
+    let query = "SELECT * FROM noc_incidents WHERE severity IN ('P0', 'P2') ORDER BY created_at DESC LIMIT 100";
     let params: any[] = [];
 
     if (statusParam) {
       const statuses = statusParam.split(",").map(s => s.trim().toUpperCase());
-      query = "SELECT * FROM noc_incidents WHERE status = ANY($1) ORDER BY created_at DESC LIMIT 100";
+      query = "SELECT * FROM noc_incidents WHERE status = ANY($1) AND severity IN ('P0', 'P2') ORDER BY created_at DESC LIMIT 100";
       params = [statuses];
     }
 

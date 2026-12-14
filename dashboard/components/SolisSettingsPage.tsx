@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Settings, Download, Calendar, ShieldCheck, CheckCircle2, AlertCircle, FileText, Loader2, Building2, ThermometerSun, Activity, FileSpreadsheet, BatteryCharging, BellRing } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Settings, Download, Calendar, ShieldCheck, CheckCircle2, AlertCircle, FileText, Loader2, Building2, ThermometerSun, Activity, FileSpreadsheet, BatteryCharging, BellRing, Save, Mail, Smartphone } from "lucide-react";
 import { exportToExcel } from "@/lib/excelExport";
 import { exportPlantReportToPdf } from "@/lib/pdfReportExport";
 
@@ -11,6 +11,21 @@ interface PlantOption {
   capacityKwp: number;
   location: string;
 }
+
+type AlarmConfig = {
+  enabled: boolean;
+  generationThresholdKwh: string;
+  emailEnabled: boolean;
+  inAppEnabled: boolean;
+  alarmTypes: string[];
+};
+
+const ALARM_TYPES = [
+  { id: "low_generation", label: "Low daily generation" },
+  { id: "plant_offline", label: "Plant offline / telemetry lost" },
+  { id: "device_alarm", label: "Inverter/device alarms" },
+  { id: "battery_alarm", label: "Battery alarms" },
+];
 
 const AUTHORIZED_PLANTS: PlantOption[] = [
   { id: "1298491919450797504", name: "Menu Karachi Office", capacityKwp: 80.0, location: "Karachi, Pakistan" },
@@ -49,8 +64,38 @@ export default function SolisSettingsPage() {
   const [exportError, setExportError] = useState<string | null>(null);
   const [isSendingTestNotification, setIsSendingTestNotification] = useState(false);
   const [notificationStatus, setNotificationStatus] = useState<string | null>(null);
+  const [alarmConfigs, setAlarmConfigs] = useState<Record<string, AlarmConfig>>({});
+  const [isLoadingAlarmSettings, setIsLoadingAlarmSettings] = useState(true);
+  const [isSavingAlarmSettings, setIsSavingAlarmSettings] = useState(false);
+  const [alarmSettingsStatus, setAlarmSettingsStatus] = useState<string | null>(null);
 
   const selectedPlant = AUTHORIZED_PLANTS.find((p) => p.id === selectedPlantId) || AUTHORIZED_PLANTS[0];
+  const currentAlarmConfig = alarmConfigs[selectedPlantId] || { enabled: true, generationThresholdKwh: "", emailEnabled: true, inAppEnabled: true, alarmTypes: ALARM_TYPES.map((type) => type.id) };
+
+  useEffect(() => {
+    fetch("/api/noc/settings")
+      .then((response) => response.json())
+      .then((data) => {
+        if (!data.success) throw new Error(data.error || "Unable to load alarm settings");
+        const next: Record<string, AlarmConfig> = {};
+        for (const row of data.settings || []) next[row.station_id] = { enabled: row.enabled, generationThresholdKwh: row.generation_threshold_kwh == null ? "" : String(row.generation_threshold_kwh), emailEnabled: row.email_enabled, inAppEnabled: row.in_app_enabled, alarmTypes: Array.isArray(row.alarm_types) ? row.alarm_types : ALARM_TYPES.map((type) => type.id) };
+        setAlarmConfigs(next);
+      })
+      .catch((error) => setAlarmSettingsStatus(error instanceof Error ? error.message : "Unable to load alarm settings"))
+      .finally(() => setIsLoadingAlarmSettings(false));
+  }, []);
+
+  const updateAlarmConfig = (patch: Partial<AlarmConfig>) => setAlarmConfigs((previous) => ({ ...previous, [selectedPlantId]: { ...currentAlarmConfig, ...patch } }));
+  const saveAlarmConfig = async () => {
+    setIsSavingAlarmSettings(true); setAlarmSettingsStatus(null);
+    try {
+      const response = await fetch("/api/noc/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stationId: selectedPlantId, ...currentAlarmConfig, generationThresholdKwh: currentAlarmConfig.generationThresholdKwh }) });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || "Unable to save alarm settings");
+      setAlarmSettingsStatus("Alarm settings saved. Email recipient: mes@power2go.energy");
+    } catch (error) { setAlarmSettingsStatus(error instanceof Error ? error.message : "Unable to save alarm settings"); }
+    finally { setIsSavingAlarmSettings(false); }
+  };
 
   const handleSendTestNotification = async () => {
     setIsSendingTestNotification(true);
@@ -417,6 +462,34 @@ export default function SolisSettingsPage() {
           <span>Fleet Admin Authorized</span>
         </div>
       </div>
+
+      {/* Alarm Configuration */}
+      <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="px-6 py-4 bg-emerald-50/50 border-b border-emerald-100 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-slate-800 font-semibold text-sm"><BellRing className="w-4 h-4 text-emerald-600" /><span>Plant Alarm Configuration</span></div>
+          <span className="text-[11px] font-medium text-slate-500">Email: mes@power2go.energy</span>
+        </div>
+        <div className="p-6 space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Plant</label>
+              <select value={selectedPlantId} onChange={(e) => setSelectedPlantId(e.target.value)} className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
+                {AUTHORIZED_PLANTS.map((plant) => <option key={plant.id} value={plant.id}>{plant.name}</option>)}
+              </select>
+            </div>
+            <div className="flex items-end justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <div><div className="text-xs font-bold text-slate-800">Alarm monitoring</div><div className="text-[11px] text-slate-500">Enable or disable all alarms for this plant</div></div>
+              <button type="button" role="switch" aria-checked={currentAlarmConfig.enabled} onClick={() => updateAlarmConfig({ enabled: !currentAlarmConfig.enabled })} className={`relative h-6 w-11 rounded-full transition-colors ${currentAlarmConfig.enabled ? "bg-emerald-500" : "bg-slate-300"}`}><span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${currentAlarmConfig.enabled ? "translate-x-6" : "translate-x-1"}`} /></button>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <label className="rounded-xl border border-slate-200 p-3"><span className="block text-xs font-bold text-slate-700">Daily generation threshold</span><span className="mt-1 flex items-center gap-2"><input type="number" min="0" step="0.1" placeholder="e.g. 20" value={currentAlarmConfig.generationThresholdKwh} onChange={(e) => updateAlarmConfig({ generationThresholdKwh: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none" /><span className="text-xs text-slate-500">kWh</span></span><span className="mt-1 block text-[11px] text-slate-400">Alert when daily generation is below this value.</span></label>
+            <div className="rounded-xl border border-slate-200 p-3"><div className="text-xs font-bold text-slate-700 mb-2">Delivery channels</div><label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={currentAlarmConfig.emailEnabled} onChange={(e) => updateAlarmConfig({ emailEnabled: e.target.checked })} className="accent-emerald-600" /><Mail className="h-3.5 w-3.5 text-slate-400" />Email</label><label className="mt-2 flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={currentAlarmConfig.inAppEnabled} onChange={(e) => updateAlarmConfig({ inAppEnabled: e.target.checked })} className="accent-emerald-600" /><Smartphone className="h-3.5 w-3.5 text-slate-400" />In-app</label></div>
+            <div className="rounded-xl border border-slate-200 p-3"><div className="text-xs font-bold text-slate-700 mb-2">Alarm types</div>{ALARM_TYPES.map((type) => <label key={type.id} className="flex items-center gap-2 mb-1.5 text-[11px] text-slate-600"><input type="checkbox" checked={currentAlarmConfig.alarmTypes.includes(type.id)} onChange={(e) => updateAlarmConfig({ alarmTypes: e.target.checked ? [...currentAlarmConfig.alarmTypes, type.id] : currentAlarmConfig.alarmTypes.filter((id) => id !== type.id) })} className="accent-emerald-600" />{type.label}</label>)}</div>
+          </div>
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4"><p className="text-[11px] text-slate-500">{isLoadingAlarmSettings ? "Loading saved settings…" : alarmSettingsStatus || "Settings apply to this plant only."}</p><button type="button" onClick={saveAlarmConfig} disabled={isSavingAlarmSettings || isLoadingAlarmSettings} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"><Save className="h-3.5 w-3.5" />{isSavingAlarmSettings ? "Saving…" : "Save alarm settings"}</button></div>
+        </div>
+      </section>
 
       {/* Main Export Card */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">

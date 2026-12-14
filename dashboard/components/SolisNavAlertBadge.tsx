@@ -6,7 +6,7 @@ import { fetchDashboardData } from "@/lib/fetchDashboardData";
 
 interface NocIncident {
   id: string;
-  severity: "P0" | "P1" | "P2";
+  severity: "P0" | "P2";
   status: "OPEN" | "ACKNOWLEDGED" | "RESOLVED";
 }
 
@@ -73,24 +73,18 @@ export function SolisNavAlertBadge({ onClick }: SolisNavAlertBadgeProps) {
 
   if (incidents.length === 0 && solisAlarmCount === 0) return null;
 
-  // Determine highest severity: P0 > P1 > P2
+  // Determine highest custom NOC severity: P0 > P2
   const hasP0 = incidents.some((i) => i.severity === "P0");
-  const hasP1 = incidents.some((i) => i.severity === "P1");
 
   // Styling based on highest severity
   // P0 (Serious) -> Red
-  // P1 (Medium) -> Yellow / Amber
   // P2 (Low / Minor) -> Blue
   const badgeStyle = hasP0
     ? "bg-rose-500/15 border-rose-400/30 text-rose-600 hover:bg-rose-500/25"
-    : hasP1
-    ? "bg-amber-500/15 border-amber-400/30 text-amber-700 hover:bg-amber-500/25"
     : "bg-blue-500/15 border-blue-400/30 text-blue-600 hover:bg-blue-500/25";
 
   const dotColor = hasP0
     ? "bg-rose-500"
-    : hasP1
-    ? "bg-amber-500"
     : "bg-blue-500";
 
   return (

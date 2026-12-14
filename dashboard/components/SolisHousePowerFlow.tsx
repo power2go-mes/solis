@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { Clock, Box } from "lucide-react";
 
 interface SolisHousePowerFlowProps {
@@ -80,9 +81,12 @@ export default function SolisHousePowerFlow({
             {/* House Image & Energy Flow SVG overlay - 3% left shift adjustment */}
             <div className={`absolute inset-0 w-full h-full transition-transform duration-300 origin-center ${isMobile ? "scale-[1.05]" : "scale-[0.72] -translate-x-[8%] translate-y-[3%]"}`}>
               {/* High-Resolution 3D Modern Villa Image */}
-              <img
+              <Image
                 src="/solis_generated_house_transparent.webp"
                 alt="Solis 3D Villa High Res"
+                fill
+                priority
+                sizes="(max-width: 768px) 100vw, 70vw"
                 className="w-full h-full object-contain object-center pointer-events-none select-none"
               />
 

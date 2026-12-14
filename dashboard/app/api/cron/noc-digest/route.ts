@@ -27,7 +27,7 @@ export async function GET(req: Request) {
     const incidentsRes = await pool.query(`
       SELECT severity, category, title, station_name, created_at
       FROM noc_incidents
-      WHERE status IN ('OPEN', 'ACKNOWLEDGED')
+      WHERE status IN ('OPEN', 'ACKNOWLEDGED') AND severity IN ('P0', 'P2')
       ORDER BY severity ASC, created_at DESC
     `);
 
@@ -100,7 +100,7 @@ export async function GET(req: Request) {
           <div>
             <h4 style="margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #0f172a; text-transform: uppercase; letter-spacing: 0.05em;">Active Open Incidents (${incidentsRes.rows.length})</h4>
             ${incidentsRes.rows.length === 0 ? `
-              <p style="font-size: 12px; color: #64748b; margin: 0;">No active P0/P1 incidents pending resolution.</p>
+              <p style="font-size: 12px; color: #64748b; margin: 0;">No active custom NOC incidents pending resolution.</p>
             ` : `
               <ul style="padding-left: 18px; margin: 0; font-size: 12px; color: #334155;">
                 ${incidentsRes.rows.map(inc => `

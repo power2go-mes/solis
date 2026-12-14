@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
     root: process.cwd(),
   },
   images: {
-    unoptimized: true,
+    // Keep local images optimized/resized by Next for faster first paint.
   },
 };
 

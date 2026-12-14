@@ -800,7 +800,6 @@ export default function SolisDeviceOverviewPage({
                 alt="Solis Inverter"
                 fill
                 className="object-contain"
-                unoptimized
               />
             </div>
           </div>
@@ -843,7 +842,6 @@ export default function SolisDeviceOverviewPage({
                 alt="Solis Battery"
                 fill
                 className="object-contain"
-                unoptimized
               />
             </div>
           </div>
@@ -886,7 +884,6 @@ export default function SolisDeviceOverviewPage({
                 alt="Solis Datalogger"
                 fill
                 className="object-contain"
-                unoptimized
               />
             </div>
           </div>
@@ -929,7 +926,6 @@ export default function SolisDeviceOverviewPage({
                 alt="Solis EPM"
                 fill
                 className="object-contain"
-                unoptimized
               />
             </div>
           </div>
@@ -937,8 +933,8 @@ export default function SolisDeviceOverviewPage({
       </div>
 
       <div className="mobile-overview-controls fixed inset-x-0 top-0 z-40 lg:hidden bg-[#f7f9fa] shadow-[0_2px_10px_rgba(15,23,42,0.06)]">
-        <div className="flex items-center justify-center border-b border-slate-100 bg-white py-3"><Image src="/power2go-logo.png" alt="Power2Go" width={150} height={40} className="h-10 w-auto object-contain" unoptimized /></div>
-        <div className="border-b border-slate-100 bg-white px-3 py-2.5"><div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input aria-label="Search devices" value={searchSn} onChange={(e) => setSearchSn(e.target.value)} placeholder="Search device, serial number or plant..." className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none" /></div></div>
+        <div className="flex items-center justify-center border-b border-slate-100 bg-gradient-to-b from-[#e4e6e7] via-[#f7f8f9] to-[#f7f8f9] py-3"><Image src="/power2go_logo.png" alt="Power2Go" width={150} height={40} className="h-10 w-auto object-contain" /></div>
+        <div className="border-b border-slate-100 bg-white px-3 py-2.5"><div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input aria-label="Search devices" value={searchSn} onChange={(e) => setSearchSn(e.target.value)} placeholder="Search device, serial number or plant..." className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none" /></div></div>
         <div className="grid grid-cols-4 gap-3 bg-[#f7f9fa] px-3 py-1">{(["Total", "Online", "Alarm", "Offline"] as const).map((status) => { const count = status === "Total" ? (activeTab === "Inverter" ? 9 : activeTab === "Battery" ? 11 : activeTab === "Datalogger" ? 9 : 0) : status === "Online" ? (activeTab === "Inverter" ? 6 : activeTab === "Battery" ? 8 : activeTab === "Datalogger" ? 7 : 0) : status === "Alarm" && activeTab === "Inverter" ? 1 : status === "Offline" && activeTab === "Inverter" ? 2 : status === "Offline" && activeTab === "Battery" ? 3 : status === "Offline" && activeTab === "Datalogger" ? 2 : 0; return <button key={status} onClick={() => setStatusFilter(status)} className={`min-h-14 rounded-xl p-2 flex flex-col items-center justify-center ${statusFilter === status ? "bg-gradient-to-r from-emerald-500 to-green-600 text-white font-bold shadow-md shadow-emerald-500/25" : "bg-white border border-gray-200 text-slate-700"}`}><span className="text-base font-bold font-mono">{count}</span><span className="text-[11px] font-medium mt-0.5">{status === "Total" ? "All" : status}</span></button>; })}</div>
         <div className="flex items-center justify-end gap-2 bg-[#f7f9fa] px-3 py-1.5 relative">
           <div className="relative mr-auto shrink-0" data-device-sort>
@@ -1120,7 +1116,7 @@ export default function SolisDeviceOverviewPage({
               <article key={`mobile-${inv.sn}`} className="bg-white rounded-2xl border border-gray-100 shadow-2xs p-4 cursor-pointer active:scale-[0.99] transition-all hover:border-emerald-200">
                 <div className="flex items-center justify-between gap-2 mb-1"><div className="flex min-w-0 items-center gap-2"><span className={`min-h-6 px-2 py-0.5 rounded-md text-[11px] font-semibold tracking-wide ${inv.status === "Online" ? "bg-emerald-50 text-emerald-600 border border-emerald-200" : inv.status === "Warning" || inv.status === "Alarm" ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-slate-100 text-slate-600 border border-slate-300"}`}>{inv.status}</span><button onClick={() => { setActiveSn(inv.sn); setDetailMode("inverter"); if (onSelectInverter) onSelectInverter(inv.sn); }} className="truncate text-sm font-semibold text-slate-900 tracking-tight">SN:{inv.sn}</button></div><button onClick={() => { setActiveSn(inv.sn); setDetailMode("inverter"); if (onSelectInverter) onSelectInverter(inv.sn); }} className="shrink-0 text-[11px] font-semibold text-[#059669]">View details <span aria-hidden="true">→</span></button></div>
                 <button onClick={() => onSelectPlant ? onSelectPlant(inv.plantId) : onSelectPlantByName?.(inv.plantName)} className="text-[11px] text-slate-500 truncate mb-2.5">{inv.name} · {inv.plantName}</button>
-        <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-gray-50"><div className="grid grid-cols-3 gap-2 flex-1"><div><div className="text-sm font-bold text-slate-900 font-mono">{formatReading(deviceTelemetry.inverters.find(row => row.sn === inv.sn)?.powerKw, "kW")}</div><span className="text-[11px] text-slate-500 font-medium">Power</span></div><div><div className="text-sm font-bold text-slate-900 font-mono">{formatReading(inv.dailyYieldKwh, "kWh")}</div><span className="text-[11px] text-slate-500 font-medium">Daily Yield</span></div><div><div className="text-sm font-bold text-slate-900 font-mono">{formatReading(inv.totalYieldMwh, "MWh")}</div><span className="text-[11px] text-slate-500 font-medium">Total Yield</span></div></div><div className="flex w-[72px] flex-shrink-0 flex-col items-end"><div className="relative h-[52px] w-[72px] overflow-hidden rounded-xl border border-slate-200/60 bg-slate-100"><Image src="/solis/STATION_default_normal.png" alt="Plant" fill className="object-cover" unoptimized /></div></div></div>
+        <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-gray-50"><div className="grid grid-cols-3 gap-2 flex-1"><div><div className="text-sm font-bold text-slate-900 font-mono">{formatReading(deviceTelemetry.inverters.find(row => row.sn === inv.sn)?.powerKw, "kW")}</div><span className="text-[11px] text-slate-500 font-medium">Power</span></div><div><div className="text-sm font-bold text-slate-900 font-mono">{formatReading(inv.dailyYieldKwh, "kWh")}</div><span className="text-[11px] text-slate-500 font-medium">Daily Yield</span></div><div><div className="text-sm font-bold text-slate-900 font-mono">{formatReading(inv.totalYieldMwh, "MWh")}</div><span className="text-[11px] text-slate-500 font-medium">Total Yield</span></div></div><div className="flex w-[72px] flex-shrink-0 flex-col items-end"><div className="relative h-[52px] w-[72px] overflow-hidden rounded-xl border border-slate-200/60 bg-slate-100"><Image src="/solis/STATION_default_normal.png" alt="Plant" fill sizes="72px" className="object-cover" /></div></div></div>
               </article>
             ))}
           </div>
@@ -1312,7 +1308,7 @@ export default function SolisDeviceOverviewPage({
           /* BATTERIES TABLE                                                     */
           /* =================================================================== */
           <>
-          <div className="lg:hidden space-y-3">{INITIAL_BATTERIES.map((bat) => <article key={`mobile-${bat.sn}`} className="rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3 shadow-[0_4px_14px_rgba(15,23,42,0.05)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="flex items-center gap-2"><span className={`rounded-md border px-2 py-1 text-xs font-semibold ${bat.status === "Online" ? "border-emerald-200 bg-emerald-50 text-emerald-600" : "border-slate-200 bg-slate-100 text-slate-500"}`}>{bat.status}</span><span className="truncate text-base font-semibold text-slate-950">SN:{bat.sn}</span></div><p className="mt-3 text-sm text-slate-400">{bat.model}</p><p className="mt-1 truncate text-sm text-slate-400">{bat.plantName}</p></div><div className="relative h-12 w-12 shrink-0"><Image src="/images/solis_battery_card.jpg" alt="Battery" fill className="object-contain" unoptimized /></div></div><div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3"><div><p className="text-xl font-semibold text-slate-950">{bat.powerKw} <span className="text-xs font-normal">kW</span></p><p className="mt-1 text-xs text-slate-400">Power</p></div><div><p className="text-xl font-semibold text-slate-950">{bat.capacityKwh} <span className="text-xs font-normal">kWh</span></p><p className="mt-1 text-xs text-slate-400">Capacity</p></div><div><p className="text-xl font-semibold text-slate-950">{bat.socPercent}%</p><p className="mt-1 text-xs text-slate-400">SOC</p></div></div></article>)}</div>
+          <div className="lg:hidden space-y-3">{INITIAL_BATTERIES.map((bat) => <article key={`mobile-${bat.sn}`} className="rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3 shadow-[0_4px_14px_rgba(15,23,42,0.05)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="flex items-center gap-2"><span className={`rounded-md border px-2 py-1 text-xs font-semibold ${bat.status === "Online" ? "border-emerald-200 bg-emerald-50 text-emerald-600" : "border-slate-200 bg-slate-100 text-slate-500"}`}>{bat.status}</span><span className="truncate text-base font-semibold text-slate-950">SN:{bat.sn}</span></div><p className="mt-3 text-sm text-slate-400">{bat.model}</p><p className="mt-1 truncate text-sm text-slate-400">{bat.plantName}</p></div><div className="relative h-12 w-12 shrink-0"><Image src="/images/solis_battery_card.jpg" alt="Battery" fill sizes="48px" className="object-contain" /></div></div><div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3"><div><p className="text-xl font-semibold text-slate-950">{bat.powerKw} <span className="text-xs font-normal">kW</span></p><p className="mt-1 text-xs text-slate-400">Power</p></div><div><p className="text-xl font-semibold text-slate-950">{bat.capacityKwh} <span className="text-xs font-normal">kWh</span></p><p className="mt-1 text-xs text-slate-400">Capacity</p></div><div><p className="text-xl font-semibold text-slate-950">{bat.socPercent}%</p><p className="mt-1 text-xs text-slate-400">SOC</p></div></div></article>)}</div>
           <div className="overflow-x-auto">
             <table className="responsive-data-table w-full text-left text-xs">
               <thead>

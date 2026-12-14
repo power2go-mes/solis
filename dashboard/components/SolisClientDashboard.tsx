@@ -2038,7 +2038,6 @@ export default function SolisClientDashboard({
                   alt="Plant Solar Rooftop"
                   fill
                   className="object-cover"
-                  unoptimized
                 />
                 <div className="absolute top-2.5 left-2.5 bg-black/50 backdrop-blur-xs text-white text-[10px] font-mono px-2 py-0.5 rounded-md flex items-center gap-1">
                   <span>◬</span>
@@ -2155,7 +2154,6 @@ export default function SolisClientDashboard({
                       alt="Trees"
                       fill
                       className="object-contain object-bottom-right"
-                      unoptimized
                     />
                   </div>
                 </div>
@@ -2176,7 +2174,6 @@ export default function SolisClientDashboard({
                       alt="CO2"
                       fill
                       className="object-contain object-bottom-right"
-                      unoptimized
                     />
                   </div>
                 </div>
@@ -2195,7 +2192,6 @@ export default function SolisClientDashboard({
                       alt="Coal"
                       fill
                       className="object-contain object-bottom-right"
-                      unoptimized
                     />
                   </div>
                 </div>

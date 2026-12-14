@@ -8,7 +8,7 @@ export interface NocIncident {
   id: string;
   station_id: string;
   station_name: string;
-  severity: "P0" | "P1" | "P2";
+  severity: "P0" | "P2";
   category: string;
   title: string;
   description: string;
@@ -110,12 +110,8 @@ export function NocAlertManager({ embedded = false }: NocAlertManagerProps) {
         <div className="noc-motion-list flex flex-col gap-2.5 w-full">
           {incidents.slice(0, embedded ? 5 : 3).map((inc) => {
             const isP0 = inc.severity === "P0";
-            const isP1 = inc.severity === "P1";
-
             const bgClass = isP0
               ? "bg-red-500/95 border-red-600 text-white shadow-red-500/20"
-              : isP1
-              ? "bg-amber-500/95 border-amber-600 text-slate-900 shadow-amber-500/20"
               : "bg-blue-600/95 border-blue-700 text-white shadow-blue-500/20";
 
             return (

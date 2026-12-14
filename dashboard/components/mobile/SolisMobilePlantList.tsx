@@ -182,7 +182,7 @@ export default function SolisMobilePlantList({
       {/* Power2Go Mobile Brand Header - Centered */}
       <div className="w-full bg-white py-3 flex items-center justify-center border-b border-gray-100">
         <img
-          src="/power2go-logo.png"
+          src="/power2go_logo.png"
           alt="Power2Go"
           className="h-10 w-auto object-contain"
         />
@@ -419,7 +419,7 @@ export default function SolisMobilePlantList({
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <div className="flex min-w-0 items-center gap-2">
                   <span
-                    className={`min-h-6 px-2 py-0.5 rounded-md text-[11px] font-semibold tracking-wide ${
+                    className={`min-h-6 px-2 py-0.5 rounded-md text-[12px] font-medium tracking-wide ${
                       isOnline
                         ? "bg-emerald-50 text-emerald-600 border border-emerald-200"
                         : plant.status === "Alarm" ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-slate-100 text-slate-600 border border-slate-300"
@@ -427,15 +427,15 @@ export default function SolisMobilePlantList({
                   >
                     {plant.status}
                   </span>
-                    <h4 className="text-sm font-semibold text-slate-900 tracking-tight">
+                    <h4 className="text-[15px] leading-5 font-semibold text-slate-900 tracking-tight">
                     {plant.name}
                   </h4>
                   </div>
-                  <button onClick={() => onSelectPlant(plant.id)} className="shrink-0 text-[11px] font-semibold text-[#059669] hover:underline">View details <span aria-hidden="true">→</span></button>
+                  <button onClick={() => onSelectPlant(plant.id)} className="shrink-0 text-[12px] font-medium text-[#059669] hover:underline">View details <span aria-hidden="true">→</span></button>
                 </div>
 
                 {/* Row 2: Address */}
-                <p className="text-[11px] text-slate-500 truncate mb-2.5">
+                <p className="text-[12px] leading-4 text-slate-500 truncate mb-2.5">
                   {plant.address}
                 </p>
 
@@ -445,37 +445,37 @@ export default function SolisMobilePlantList({
                   <div className="grid grid-cols-3 gap-2 flex-1">
                     {/* Stat 1: Daily Yield */}
                     <div>
-                      <div className="text-sm font-bold text-slate-900 font-mono">
+                      <div className="text-[16px] leading-5 font-semibold text-slate-900 font-mono">
                         {Math.round(Number(plant.dailyYieldKwh || 0))}
                         <span className="text-[11px] font-normal text-slate-500 ml-0.5">
                           kWh
                         </span>
                       </div>
-                      <span className="text-[11px] text-slate-500 font-medium">
+                      <span className="text-[12px] leading-4 text-slate-500 font-normal">
                         Daily Yield
                       </span>
                     </div>
 
                     {/* Stat 2: Power */}
                     <div>
-                      <div className="text-sm font-bold text-slate-900 font-mono">
+                      <div className="text-[16px] leading-5 font-semibold text-slate-900 font-mono">
                         {Math.round(Number(plant.powerKw || 0))}
                         <span className="text-[11px] font-normal text-slate-500 ml-0.5">
                           kW
                         </span>
                       </div>
-                      <span className="text-[11px] text-slate-500 font-medium">Power</span>
+                      <span className="text-[12px] leading-4 text-slate-500 font-normal">Power</span>
                     </div>
 
                     {/* Stat 3: Capacity */}
                     <div>
-                      <div className="text-sm font-bold text-slate-900 font-mono">
+                      <div className="text-[16px] leading-5 font-semibold text-slate-900 font-mono">
                         {Math.round(Number(plant.capacityKwp || 0))}
                         <span className="text-[11px] font-normal text-slate-500 ml-0.5">
                           kWp
                         </span>
                       </div>
-                      <span className="text-[11px] text-slate-500 font-medium">
+                      <span className="text-[12px] leading-4 text-slate-500 font-normal">
                         Capacity
                       </span>
                     </div>
@@ -484,7 +484,7 @@ export default function SolisMobilePlantList({
                   {/* Right Thumbnail: Solar Rooftop Photo */}
                   <div className="flex w-[72px] flex-shrink-0 flex-col items-end">
                     <div className="relative h-[52px] w-[72px] overflow-hidden rounded-xl border border-slate-200/60 bg-slate-100">
-                      <Image src={PLANT_IMAGES[plant.id] || "/solis/STATION_default_normal.png"} alt={plant.name} fill className="object-cover" unoptimized />
+                      <Image src={PLANT_IMAGES[plant.id] || "/solis/STATION_default_normal.png"} alt={plant.name} fill sizes="(max-width: 768px) 100vw, 360px" className="object-cover" />
                     </div>
                   </div>
                 </div>

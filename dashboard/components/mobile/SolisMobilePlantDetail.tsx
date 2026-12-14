@@ -590,7 +590,7 @@ export default function SolisMobilePlantDetail({
       {/* 1. TOP MOBILE HEADER: < Back, Title, ID, More Menu        */}
       {/* ======================================================== */}
       <div className="sticky top-0 z-40 bg-[#f7f8fa]/95 backdrop-blur-md">
-        <div className="flex justify-center bg-gradient-to-b from-[#eaf2fc] via-[#f7f9fc] to-white py-2"><Image src="/power2go-logo.png" alt="Power2Go" width={150} height={40} className="h-9 w-auto object-contain" unoptimized /></div>
+        <div className="flex justify-center bg-gradient-to-b from-[#e4e6e7] via-[#f7f8f9] to-[#f7f8f9] py-2"><Image src="/power2go_logo.png" alt="Power2Go" width={150} height={40} className="h-9 w-auto object-contain" /></div>
         <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2 px-4 py-3">
         {/* Circle Back Button */}
         <button
