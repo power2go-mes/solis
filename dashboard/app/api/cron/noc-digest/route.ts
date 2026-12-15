@@ -3,19 +3,58 @@ import { Pool } from "pg";
 import { Resend } from "resend";
 
 const pool = new Pool({
-  connectionString:
-    process.env.DATABASE_URL ||
-    process.env.SUPABASE_DB_URL ||
-    "postgresql://postgres.jimlvgbbgomrhaqrzllx:Abdul1367453390@aws-1-ap-south-1.pooler.supabase.com:6543/postgres",
+  connectionString:process.env.DATABASE_URL || process.env.SUPABASE_DB_URL,
   ssl: { rejectUnauthorized: false }
 });
 
 export const runtime = "nodejs";
 
+async function evaluateConfiguredGenerationAlarms() {
+  try {
+    const settingsRes = await pool.query(`
+      SELECT station_id, enabled, generation_threshold_kwh, email_enabled, in_app_enabled
+      FROM noc_alarm_settings
+      WHERE enabled = TRUE AND generation_threshold_kwh IS NOT NULL
+        AND alarm_types @> '["low_generation"]'::jsonb
+    `);
+    if (settingsRes.rows.length === 0) return;
+
+    const yesterday = new Date(Date.now() + 5 * 3600 * 1000);
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    const dateKey = yesterday.toISOString().slice(0, 10);
+    const generationRes = await pool.query(`
+      SELECT station_id, COALESCE(SUM(solar_pv_kwh), 0)::numeric AS generation_kwh
+      FROM solis_daily_energy
+      WHERE energy_date = $1::date
+      GROUP BY station_id
+    `, [dateKey]);
+    const generationByPlant = new Map(generationRes.rows.map((row) => [String(row.station_id), Number(row.generation_kwh) || 0]));
+    const plantsRes = await pool.query(`SELECT station_id, station_name FROM solis_telemetry_latest WHERE station_id = ANY($1::text[])`, [settingsRes.rows.map((row) => String(row.station_id))]);
+
+    for (const setting of settingsRes.rows) {
+      const generation = generationByPlant.get(String(setting.station_id)) || 0;
+      const threshold = Number(setting.generation_threshold_kwh);
+      if (generation >= threshold || (!setting.email_enabled && !setting.in_app_enabled)) continue;
+      const plant = plantsRes.rows.find((row) => String(row.station_id) === String(setting.station_id));
+      const title = "Daily Solar Generation Below Threshold";
+      const existing = await pool.query(`SELECT 1 FROM noc_incidents WHERE station_id = $1 AND category = 'LOW_GENERATION' AND title = $2 AND created_at >= $3::date AND created_at < ($3::date + INTERVAL '1 day') LIMIT 1`, [setting.station_id, title, dateKey]);
+      if (existing.rowCount) continue;
+      await pool.query(`
+        INSERT INTO noc_incidents (station_id, station_name, severity, category, title, description, status, created_at, updated_at)
+        VALUES ($1, $2, 'P2', 'LOW_GENERATION', $3, $4, 'OPEN', NOW(), NOW())
+      `, [setting.station_id, plant?.station_name || setting.station_id, title, `Daily generation was ${generation.toFixed(1)} kWh, below the configured threshold of ${threshold.toFixed(1)} kWh for ${dateKey}.`]);
+    }
+  } catch (error) {
+    // Settings may not exist yet on a fresh deployment; the normal digest must still work.
+    console.error("Configured generation alarm evaluation skipped:", error);
+  }
+}
+
 export async function GET(req: Request) {
   // Lazy Resend instantiation — avoids module-load failure when RESEND_API_KEY is missing
   const resend = new Resend(process.env.RESEND_API_KEY || "");
   try {
+    await evaluateConfiguredGenerationAlarms();
     // 1. Fetch all plants and latest telemetry
     const plantsRes = await pool.query(`
       SELECT p.station_id, p.station_name, p.installed_capacity_kw, p.solar_power_kw, p.updated_at
@@ -25,10 +64,12 @@ export async function GET(req: Request) {
 
     // 2. Fetch open NOC incidents
     const incidentsRes = await pool.query(`
-      SELECT severity, category, title, station_name, created_at
-      FROM noc_incidents
-      WHERE status IN ('OPEN', 'ACKNOWLEDGED') AND severity IN ('P0', 'P2')
-      ORDER BY severity ASC, created_at DESC
+      SELECT i.severity, i.category, i.title, i.station_name, i.created_at
+      FROM noc_incidents i
+      LEFT JOIN noc_alarm_settings s ON s.station_id = i.station_id
+      WHERE i.status IN ('OPEN', 'ACKNOWLEDGED') AND i.severity IN ('P0', 'P2')
+        AND NOT (i.category = 'LOW_GENERATION' AND COALESCE(s.email_enabled, TRUE) = FALSE)
+      ORDER BY i.severity ASC, i.created_at DESC
     `);
 
     const totalPlants = plantsRes.rows.length;

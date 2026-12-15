@@ -267,7 +267,7 @@ function SolisCloudDashboard() {
 
   return (
     <div className="min-h-screen bg-[#f7f9fa] font-sans text-slate-800 flex flex-col antialiased relative overflow-hidden">
-      {isOffline && <div className="fixed top-0 left-0 right-0 z-[90] bg-slate-900 px-3 py-1.5 text-center text-xs font-semibold text-white">Offline mode — showing last available data. <button className="ml-2 underline" onClick={() => loadOverviewData(true)}>Retry</button></div>}
+      {isOffline && <div role="status" aria-live="polite" className="fixed top-0 left-0 right-0 z-[90] bg-slate-900 px-3 py-1.5 text-center text-xs font-semibold text-white">Offline — live data may be unavailable; cached overview is shown when available. <button className="ml-2 underline" onClick={() => loadOverviewData(true)}>Retry</button></div>}
       {desktop === null && <DashboardBootScreen />}
 
       {/* Decorative Solis Faint Watermark at Top */}

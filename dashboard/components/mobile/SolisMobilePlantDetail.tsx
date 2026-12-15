@@ -515,7 +515,7 @@ export default function SolisMobilePlantDetail({
     }
 
     const option: echarts.EChartsOption = {
-      animation: true,
+      animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       animationDuration: 400,
       tooltip: {
         trigger: "axis",

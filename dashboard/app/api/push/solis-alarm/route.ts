@@ -12,12 +12,17 @@ export async function POST(req: Request) {
   const payload = await req.json().catch(() => ({}));
   const count = Math.max(1, Number(payload.count) || 1);
   const plant = typeof payload.plant === "string" ? payload.plant : "your plant";
-  const result = await sendWebPushNotification({
-    title: "P2G-NOC · Solis Alarm",
-    body: `${count} new Solis alarm${count === 1 ? "" : "s"} detected at ${plant}.`,
-    url: "/?view=om_alarms",
-    tag: `p2g-solis-alarm-${payload.tag || Date.now()}`,
-    source: "SolisCloud",
-  });
-  return NextResponse.json(result, { status: result.error ? 502 : 200 });
+  try {
+    const result = await sendWebPushNotification({
+      title: "P2G-NOC · Solis Alarm",
+      body: `${count} new Solis alarm${count === 1 ? "" : "s"} detected at ${plant}.`,
+      url: "/?view=om_alarms",
+      tag: `p2g-solis-alarm-${payload.tag || Date.now()}`,
+      source: "SolisCloud",
+    });
+    return NextResponse.json(result);
+  } catch (error) {
+    console.error("Solis alarm push notification failed:", error);
+    return NextResponse.json({ error: "Push notification could not be sent." }, { status: 502 });
+  }
 }

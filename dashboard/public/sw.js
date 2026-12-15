@@ -1,12 +1,12 @@
-// P2G-NOC Service Worker v2026.12.11.2
-const SHELL_CACHE = 'p2g-noc-shell-v6';
+// P2G-NOC Service Worker v2026.12.15.1
+const CACHE_PREFIX = 'p2g-noc-shell-';
+const SHELL_CACHE = `${CACHE_PREFIX}v7`;
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(['/','/manifest.json','/icon-192.png','/icon-512.png'])));
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== SHELL_CACHE).map((key) => caches.delete(key))).then(() => self.clients.claim())));
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== SHELL_CACHE).map((key) => caches.delete(key))).then(() => self.clients.claim())));
 });
 
 self.addEventListener('message', (event) => {
@@ -14,8 +14,16 @@ self.addEventListener('message', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET' || !event.request.url.startsWith(self.location.origin)) return;
-  event.respondWith(fetch(event.request).catch(() => caches.match(event.request).then((cached) => cached || caches.match('/'))));
+  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+  event.respondWith(fetch(event.request).catch(async () => {
+    const cached = await caches.match(event.request);
+    if (cached) return cached;
+    if (event.request.mode === 'navigate') {
+      const shell = await caches.match('/');
+      if (shell) return shell;
+    }
+    return Response.error();
+  }));
 });
 
 self.addEventListener('push', (event) => {

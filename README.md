@@ -32,7 +32,9 @@ A production-quality **SolisCloud Single-Page Monitoring Dashboard** built with 
 ## Deployment on Vercel
 
 1. Import this repository into Vercel.
-2. Root Directory: `./` (Default).
+2. Set **Root Directory** to `dashboard`.
 3. Under **Project Settings &rarr; Environment Variables**, add:
-   - `DATABASE_URL` = Your Supabase PostgreSQL Connection Pooler URL (e.g. port `6543` or `5432` with SSL).
-4. Deploy!
+   - `DATABASE_URL` = Your Supabase PostgreSQL connection pooler URL (port `6543` or `5432` with SSL).
+   - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` = The public key from your Web Push key pair. Set it before building.
+   - `VAPID_PRIVATE_KEY` = The matching private key. Keep it server-side and out of source control.
+4. Deploy. After rotating Web Push keys, verify delivery; the app renews existing subscriptions on the user's next visit when the browser supports key comparison.

@@ -152,7 +152,7 @@ export default function EnergyBreakdownCharts({
     }
 
     const option: echarts.EChartsOption = {
-      animation: true,
+      animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       animationDuration: 600,
       tooltip: {
         trigger: "axis",
@@ -305,7 +305,7 @@ export default function EnergyBreakdownCharts({
     }
 
     const option: echarts.EChartsOption = {
-      animation: true,
+      animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       animationDuration: 600,
       tooltip: {
         trigger: "axis",

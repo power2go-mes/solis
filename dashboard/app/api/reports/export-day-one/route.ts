@@ -5,10 +5,7 @@ import autoTable from "jspdf-autotable";
 import { formatReportNumber } from "@/lib/reportNumberFormat";
 
 const pool = new Pool({
-  connectionString:
-    process.env.DATABASE_URL ||
-    process.env.SUPABASE_DB_URL ||
-    "postgresql://postgres.jimlvgbbgomrhaqrzllx:Abdul1367453390@aws-1-ap-south-1.pooler.supabase.com:6543/postgres",
+  connectionString:process.env.DATABASE_URL || process.env.SUPABASE_DB_URL,
   ssl: { rejectUnauthorized: false },
 });
 

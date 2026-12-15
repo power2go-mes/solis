@@ -8,27 +8,48 @@ export default function PwaUpdatePrompt() {
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
-    let removeVisibilityListener: (() => void) | undefined;
+    let activeRegistration: ServiceWorkerRegistration | null = null;
+    let installingWorker: ServiceWorker | null = null;
+    let checkForUpdate: (() => void) | null = null;
+    let handleUpdateFound: (() => void) | null = null;
+    let handleWorkerStateChange: (() => void) | null = null;
+    let disposed = false;
+
     navigator.serviceWorker.register("/sw.js").then((reg) => {
+      if (disposed) return;
+      activeRegistration = reg;
       setRegistration(reg);
-      // Check immediately and whenever the app returns to the foreground so
-      // installed PWAs do not remain on an old cached bundle.
-      reg.update().catch(() => undefined);
-      const checkForUpdate = () => {
-        if (document.visibilityState === "visible") reg.update().catch(() => undefined);
+      reg.update().catch((error) => console.warn("Service worker update check failed:", error));
+      checkForUpdate = () => {
+        if (document.visibilityState === "visible") {
+          reg.update().catch((error) => console.warn("Service worker update check failed:", error));
+        }
       };
       document.addEventListener("visibilitychange", checkForUpdate);
-      removeVisibilityListener = () => document.removeEventListener("visibilitychange", checkForUpdate);
       if (reg.waiting) setAvailable(true);
-      reg.addEventListener("updatefound", () => {
-        const worker = reg.installing;
-        if (!worker) return;
-        worker.addEventListener("statechange", () => {
-          if (worker.state === "installed" && navigator.serviceWorker.controller) setAvailable(true);
-        });
-      });
-    }).catch(() => undefined);
-    return () => removeVisibilityListener?.();
+      handleUpdateFound = () => {
+        installingWorker = reg.installing;
+        if (!installingWorker) return;
+        handleWorkerStateChange = () => {
+          if (installingWorker?.state === "installed" && navigator.serviceWorker.controller) setAvailable(true);
+        };
+        installingWorker.addEventListener("statechange", handleWorkerStateChange);
+      };
+      reg.addEventListener("updatefound", handleUpdateFound);
+    }).catch((error) => {
+      console.error("Service worker registration failed:", error);
+    });
+
+    return () => {
+      disposed = true;
+      if (activeRegistration && handleUpdateFound) {
+        activeRegistration.removeEventListener("updatefound", handleUpdateFound);
+      }
+      if (installingWorker && handleWorkerStateChange) {
+        installingWorker.removeEventListener("statechange", handleWorkerStateChange);
+      }
+      if (checkForUpdate) document.removeEventListener("visibilitychange", checkForUpdate);
+    };
   }, []);
 
   if (!available) return null;
@@ -38,15 +59,14 @@ export default function PwaUpdatePrompt() {
       window.location.reload();
       return;
     }
-    let fallbackTimer: number | undefined;
-    const reload = () => {
-      if (fallbackTimer) window.clearTimeout(fallbackTimer);
+    const fallbackTimer = window.setTimeout(() => window.location.reload(), 5000);
+    const reloadOnControllerChange = () => {
+      window.clearTimeout(fallbackTimer);
+      navigator.serviceWorker.removeEventListener("controllerchange", reloadOnControllerChange);
       window.location.reload();
     };
-    navigator.serviceWorker.addEventListener("controllerchange", reload, { once: true });
+    navigator.serviceWorker.addEventListener("controllerchange", reloadOnControllerChange, { once: true });
     waiting.postMessage({ type: "SKIP_WAITING" });
-    // Older browsers may not emit controllerchange reliably.
-    fallbackTimer = window.setTimeout(reload, 1500);
   };
 
   return (

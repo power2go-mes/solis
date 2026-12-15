@@ -677,7 +677,7 @@ async function runLiveSync() {
           body: `Battery SOC is critically low at ${liveSoc}% with 0 grid power! Protect system from deep discharge blackout.`,
           url: `/?plantId=${p.id}`,
           tag: `bat-crit-${p.id}`,
-        }).catch(() => {});
+        }).catch(err => console.error(`[Push Error] Critical battery alert failed:`, err));
       } else if (liveSoc >= 15) {
         await autoResolveNocIncident({
           stationId: p.id,

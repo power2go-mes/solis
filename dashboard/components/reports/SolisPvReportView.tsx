@@ -99,7 +99,7 @@ export default function SolisPvReportView() {
     ] as const;
     const visibleRows = rows.filter(row => visiblePlantIds.has(row.id));
     chart.setOption({
-      animation: true,
+      animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       tooltip: {
         trigger: "axis",
         axisPointer: { type: "shadow", shadowStyle: { color: "rgba(250, 204, 21, 0.06)" } },

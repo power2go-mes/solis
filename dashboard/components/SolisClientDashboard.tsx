@@ -892,7 +892,7 @@ export default function SolisClientDashboard({
     const loadKw: (number | null)[] = curve.loadData || (curve as any).loadKw || [];
 
     const option: echarts.EChartsOption = {
-      animation: true,
+      animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       animationDuration: 500,
       tooltip: {
         trigger: "axis",
@@ -1028,7 +1028,7 @@ export default function SolisClientDashboard({
     const feedInTariff = curve.feedInTariffData || timestamps.map(() => 20.0);
 
     const option: echarts.EChartsOption = {
-      animation: true,
+      animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       animationDuration: 500,
       tooltip: {
         trigger: "axis",
@@ -1165,7 +1165,7 @@ export default function SolisClientDashboard({
     ] as const;
 
     const option: echarts.EChartsOption = {
-      animation: true,
+      animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       animationDuration: 600,
       tooltip: {
         trigger: "axis",

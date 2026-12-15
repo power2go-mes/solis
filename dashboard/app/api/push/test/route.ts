@@ -9,12 +9,16 @@ export async function POST() {
   }
 
   lastSentAt = Date.now();
-  const result = await sendWebPushNotification({
-    title: "P2G-NOC Test Notification",
-    body: "Your P2G-NOC push notification is working.",
-    url: "/?view=om_alarms",
-    tag: "p2g-settings-test",
-  });
-
-  return NextResponse.json(result, { status: result.error ? 502 : 200 });
+  try {
+    const result = await sendWebPushNotification({
+      title: "P2G-NOC Test Notification",
+      body: "Your P2G-NOC push notification is working.",
+      url: "/?view=om_alarms",
+      tag: "p2g-settings-test",
+    });
+    return NextResponse.json(result);
+  } catch (error) {
+    console.error("Push test notification failed:", error);
+    return NextResponse.json({ error: "Push notification could not be sent." }, { status: 502 });
+  }
 }

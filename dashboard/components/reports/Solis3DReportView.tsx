@@ -86,7 +86,7 @@ export default function Solis3DReportView() {
     const pointIndex = new Map(points.map(point => [`${point.day}|${point.label}`, point]));
     const gridValues = (day: string, key: string) => times.map(time => Number(pointIndex.get(`${day}|${time}`)?.[key] ?? 0));
     const baseOption = {
-      animation: true,
+      animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       tooltip: { trigger: "item", formatter: (params: any) => `${params.seriesName}<br/>${params.value?.[2] ?? 0} kW` },
       legend: { show: false },
       xAxis3D: { type: "category", name: "Time", nameGap: 72, data: times, axisLabel: { margin: 18 } },

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-const VAPID_PUBLIC_KEY = "BDr870e2VZY_CI2KphF_dUqqkMKCUan-BsUrHBV0AFdHdeMwp85oqna2Y5mnE6A_f7d1afO4sQPsrJjARKDnPFA";
+const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+const PUSH_CONFIGURED = Boolean(VAPID_PUBLIC_KEY);
 const PROMPT_LAST_SHOWN_KEY = "solis_push_notification_prompt_last_shown";
 const PROMPT_SNOOZE_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -17,77 +18,109 @@ function urlBase64ToUint8Array(base64String: string) {
   return outputArray;
 }
 
+function subscriptionUsesKey(subscription: PushSubscription, expectedKey: Uint8Array) {
+  const currentKey = subscription.options.applicationServerKey;
+  if (!currentKey) return false;
+  const currentBytes = new Uint8Array(currentKey);
+  return currentBytes.length === expectedKey.length &&
+    currentBytes.every((value, index) => value === expectedKey[index]);
+}
+
 export function PushNotificationManager() {
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>("default");
+  const [pushError, setPushError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window) {
+    const initialize = () => {
+      if (
+        !("serviceWorker" in navigator) ||
+        !("PushManager" in window) ||
+        !("Notification" in window)
+      ) return;
+
       setPermission(Notification.permission);
+      if (!VAPID_PUBLIC_KEY) {
+        setPushError("Plant alerts are not configured for this deployment.");
+        setShowPrompt(true);
+        return;
+      }
 
-      // Register SW
-      navigator.serviceWorker.register("/sw.js").then((reg) => {
-        reg.pushManager.getSubscription().then(async (sub) => {
-          if (sub) {
-            setIsSubscribed(true);
-            // Sync existing subscription with backend
-            fetch("/api/push/subscribe", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ subscription: sub, userAgent: navigator.userAgent })
-            }).catch(() => {});
-          } else if (Notification.permission === "granted") {
-            // Already granted permission! Subscribe immediately without needing a prompt click
-            try {
-              const newSub = await reg.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
-              });
-              setIsSubscribed(true);
-              fetch("/api/push/subscribe", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ subscription: newSub, userAgent: navigator.userAgent })
-              }).catch(() => {});
-            } catch (subErr) {
-              console.error("Auto subscribe failed:", subErr);
-            }
-          } else if (Notification.permission === "default") {
-            let shouldShowPrompt = true;
+      const showPermissionPrompt = () => {
+        let shouldShowPrompt = true;
+        try {
+          const lastShownAt = Number(localStorage.getItem(PROMPT_LAST_SHOWN_KEY));
+          const elapsedSinceLastShown = Date.now() - lastShownAt;
+          shouldShowPrompt = !(
+            Number.isFinite(lastShownAt) &&
+            lastShownAt > 0 &&
+            elapsedSinceLastShown >= 0 &&
+            elapsedSinceLastShown < PROMPT_SNOOZE_DURATION_MS
+          );
+        } catch (error) {
+          console.error("Could not read push prompt display time:", error);
+        }
 
+        if (shouldShowPrompt) {
+          window.setTimeout(() => {
             try {
-              const lastShownAt = Number(localStorage.getItem(PROMPT_LAST_SHOWN_KEY));
-              const elapsedSinceLastShown = Date.now() - lastShownAt;
-              shouldShowPrompt = !(
-                Number.isFinite(lastShownAt) &&
-                lastShownAt > 0 &&
-                elapsedSinceLastShown >= 0 &&
-                elapsedSinceLastShown < PROMPT_SNOOZE_DURATION_MS
-              );
+              localStorage.setItem(PROMPT_LAST_SHOWN_KEY, String(Date.now()));
             } catch (error) {
-              console.error("Could not read push prompt display time:", error);
+              console.error("Could not save push prompt display time:", error);
             }
+            setShowPrompt(true);
+          }, 1500);
+        }
+      };
 
-            if (shouldShowPrompt) {
-              setTimeout(() => {
-                try {
-                  localStorage.setItem(PROMPT_LAST_SHOWN_KEY, String(Date.now()));
-                } catch (error) {
-                  console.error("Could not save push prompt display time:", error);
-                }
-                setShowPrompt(true);
-              }, 1500);
-            }
-          }
-        });
+      navigator.serviceWorker.ready.then(async (reg) => {
+        const applicationServerKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
+        let subscription = await reg.pushManager.getSubscription();
+        if (subscription && !subscriptionUsesKey(subscription, applicationServerKey)) {
+          await subscription.unsubscribe();
+          subscription = null;
+        }
+
+        if (subscription) {
+          const response = await fetch("/api/push/subscribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ subscription, userAgent: navigator.userAgent })
+          });
+          if (!response.ok) throw new Error(`Subscription sync failed (${response.status}).`);
+          setIsSubscribed(true);
+        } else if (Notification.permission === "granted") {
+          const newSubscription = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey
+          });
+          const response = await fetch("/api/push/subscribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ subscription: newSubscription, userAgent: navigator.userAgent })
+          });
+          if (!response.ok) throw new Error(`Subscription save failed (${response.status}).`);
+          setIsSubscribed(true);
+        } else if (Notification.permission === "default") {
+          showPermissionPrompt();
+        }
+      }).catch((error) => {
+        console.error("Could not initialize push notifications:", error);
+        setPushError("Plant alerts could not be initialized. Please try again later.");
+        setShowPrompt(true);
       });
-    }
+    };
+
+    const initializationTimer = window.setTimeout(initialize, 0);
+    return () => window.clearTimeout(initializationTimer);
   }, []);
 
   const enableNotifications = async () => {
     try {
+      setPushError(null);
       setShowPrompt(false);
+      if (!VAPID_PUBLIC_KEY) throw new Error("Missing NEXT_PUBLIC_VAPID_PUBLIC_KEY.");
       const perm = await Notification.requestPermission();
       setPermission(perm);
 
@@ -98,16 +131,19 @@ export function PushNotificationManager() {
           applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
         });
 
-        await fetch("/api/push/subscribe", {
+        const response = await fetch("/api/push/subscribe", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ subscription: sub, userAgent: navigator.userAgent })
         });
+        if (!response.ok) throw new Error(`Subscription save failed (${response.status}).`);
 
         setIsSubscribed(true);
       }
     } catch (err) {
       console.error("Push subscribe error:", err);
+      setPushError("Plant alerts could not be enabled. Please try again later.");
+      setShowPrompt(true);
     }
   };
 
@@ -128,6 +164,7 @@ export function PushNotificationManager() {
           </p>
         </div>
       </div>
+      {pushError && <p role="alert" className="text-xs text-rose-600">{pushError}</p>}
       <div className="flex items-center justify-end gap-2 mt-1">
         <button
           onClick={() => setShowPrompt(false)}
@@ -135,12 +172,14 @@ export function PushNotificationManager() {
         >
           Later
         </button>
-        <button
-          onClick={enableNotifications}
-          className="text-xs px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-sm transition flex items-center gap-1.5"
-        >
-          Enable Alerts
-        </button>
+        {PUSH_CONFIGURED && (
+          <button
+            onClick={enableNotifications}
+            className="text-xs px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-sm transition flex items-center gap-1.5"
+          >
+            Enable Alerts
+          </button>
+        )}
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import "./globals.css";
 import { PushNotificationManager } from "@/components/PushNotificationManager";
 import { NocAlertManager } from "@/components/NocAlertManager";
 import PwaUpdatePrompt from "@/components/PwaUpdatePrompt";
+import PwaInstallPrompt from "@/components/PwaInstallPrompt";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -56,7 +57,8 @@ export default function RootLayout({
       <body suppressHydrationWarning className="min-h-full flex flex-col bg-slate-50 text-slate-900">
         {children}
         <PushNotificationManager />
-      <PwaUpdatePrompt />
+        <PwaUpdatePrompt />
+        <PwaInstallPrompt />
       </body>
     </html>
   );

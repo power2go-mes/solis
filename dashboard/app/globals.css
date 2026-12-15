@@ -102,6 +102,62 @@ html {
   }
 }
 
+@keyframes p2gEnter {
+  from {
+    opacity: var(--p2g-enter-opacity, 1);
+    transform: translate3d(var(--p2g-enter-x, 0), var(--p2g-enter-y, 0), 0)
+      scale(var(--p2g-enter-scale, 1));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-in {
+  animation: p2gEnter 180ms ease-out both;
+}
+
+.animate-in.fade-in {
+  --p2g-enter-opacity: 0;
+}
+
+.animate-in.zoom-in-95 {
+  --p2g-enter-scale: 0.95;
+}
+
+.animate-in.slide-in-from-left-2 {
+  --p2g-enter-x: -0.5rem;
+}
+
+.animate-in.slide-in-from-bottom-2 {
+  --p2g-enter-y: 0.5rem;
+}
+
+.animate-in.slide-in-from-bottom-5 {
+  --p2g-enter-y: 1.25rem;
+}
+
+.animate-in.slide-in-from-top-2 {
+  --p2g-enter-y: -0.5rem;
+}
+
+.animate-in.duration-100 {
+  animation-duration: 100ms;
+}
+
+.animate-in.duration-150 {
+  animation-duration: 150ms;
+}
+
+.animate-in.duration-200 {
+  animation-duration: 200ms;
+}
+
+.animate-in.duration-300 {
+  animation-duration: 300ms;
+}
+
 .view-transition > *,
 .noc-screen > * {
   animation: nocContentEnter 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -328,6 +384,9 @@ html {
   *::before,
   *::after {
     scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 
   .view-transition,

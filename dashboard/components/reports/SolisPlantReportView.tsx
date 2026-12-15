@@ -257,7 +257,7 @@ export default function SolisPlantReportView({ onSelectPlant, initialStationId =
       const isMobile = window.innerWidth < 768;
 
       option = {
-        animation: true,
+        animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
         tooltip: {
           trigger: "axis",
           backgroundColor: "rgba(255, 255, 255, 0.98)",
@@ -344,7 +344,7 @@ export default function SolisPlantReportView({ onSelectPlant, initialStationId =
       const isMobile = window.innerWidth < 768;
 
       option = {
-        animation: true,
+        animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
         grid: {
           top: 30,
           left: isMobile ? 35 : 50,
