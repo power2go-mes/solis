@@ -9,6 +9,8 @@ export async function GET(request: NextRequest) {
     const batterySn = searchParams.get("batterySn");
     const inverterSn = searchParams.get("inverterSn");
     const stationId = searchParams.get("stationId");
+    const daysParam = Number(searchParams.get("days") || "0");
+    const days = Number.isFinite(daysParam) && daysParam > 0 ? Math.floor(daysParam) : 0;
 
     let invSn = inverterSn || "";
     let stId = stationId || "";
@@ -30,6 +32,10 @@ export async function GET(request: NextRequest) {
     } else if (stId && stId !== "All") {
       params.push(stId);
       whereClauses.push(`station_id = $${params.length}`);
+    }
+    if (days > 0) {
+      params.push(days);
+      whereClauses.push(`alarm_begin_time >= now() - ($${params.length}::int * interval '1 day')`);
     }
 
     const whereSql = whereClauses.length > 0 

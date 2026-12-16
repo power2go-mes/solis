@@ -25,12 +25,12 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const statusParam = searchParams.get("status");
 
-    let query = "SELECT * FROM noc_incidents WHERE severity IN ('P0', 'P2') ORDER BY created_at DESC LIMIT 100";
+    let query = "SELECT i.* FROM noc_incidents i LEFT JOIN noc_alarm_settings s ON s.station_id = i.station_id WHERE i.severity IN ('P0', 'P2') AND COALESCE(s.enabled, FALSE) AND COALESCE(s.in_app_enabled, FALSE) AND (i.category = 'LOW_GENERATION' AND s.alarm_types @> '[\"low_generation\"]'::jsonb OR i.category = 'LOW_CHARGE' AND s.alarm_types @> '[\"low_charge\"]'::jsonb OR i.category = 'LOW_DISCHARGE' AND s.alarm_types @> '[\"low_discharge\"]'::jsonb) ORDER BY i.created_at DESC LIMIT 100";
     let params: any[] = [];
 
     if (statusParam) {
       const statuses = statusParam.split(",").map(s => s.trim().toUpperCase());
-      query = "SELECT * FROM noc_incidents WHERE status = ANY($1) AND severity IN ('P0', 'P2') ORDER BY created_at DESC LIMIT 100";
+      query = "SELECT i.* FROM noc_incidents i LEFT JOIN noc_alarm_settings s ON s.station_id = i.station_id WHERE i.status = ANY($1) AND i.severity IN ('P0', 'P2') AND COALESCE(s.enabled, FALSE) AND COALESCE(s.in_app_enabled, FALSE) AND (i.category = 'LOW_GENERATION' AND s.alarm_types @> '[\"low_generation\"]'::jsonb OR i.category = 'LOW_CHARGE' AND s.alarm_types @> '[\"low_charge\"]'::jsonb OR i.category = 'LOW_DISCHARGE' AND s.alarm_types @> '[\"low_discharge\"]'::jsonb) ORDER BY i.created_at DESC LIMIT 100";
       params = [statuses];
     }
 

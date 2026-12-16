@@ -189,18 +189,18 @@ export async function GET(request: NextRequest) {
           SELECT 
             t.inverter_sn,
             t.station_id,
-            COALESCE(l.station_name, t.station_id) AS plant_name,
-            COALESCE(t.inverter_model, 'S6-EH3P50K-H') AS model,
+            COALESCE(MAX(l.station_name), t.station_id) AS plant_name,
+            COALESCE(MAX(t.inverter_model), 'S6-EH3P50K-H') AS model,
             ROUND(COALESCE(AVG(t.inverter_pac_output_kw), 0), 1) as avg_pac_kw,
             ROUND(COALESCE(MAX(t.inverter_pac_output_kw), 0), 1) as peak_pac_kw,
             ROUND(COALESCE(AVG(t.pv1_voltage), 640), 1) as pv1_voltage,
             ROUND(COALESCE(AVG(t.pv2_voltage), 635), 1) as pv2_voltage,
             ROUND(COALESCE(AVG(t.inverter_temp_c), 36.5), 1) as temp_c,
-            COALESCE(t.inverter_state, 'Normal') as inverter_state
+            COALESCE(MAX(t.inverter_state), 'Normal') as inverter_state
           FROM solis_telemetry t
           LEFT JOIN solis_telemetry_latest l ON l.station_id = t.station_id
           WHERE ($1 = '' OR t.inverter_sn = $1) AND ($2 = '' OR t.station_id = $2)
-          GROUP BY t.inverter_sn, t.station_id, l.station_name, t.inverter_model, t.inverter_state
+          GROUP BY t.inverter_sn, t.station_id
           ORDER BY t.inverter_sn
         `, [inverter, scopedStationId]),
 
@@ -348,6 +348,9 @@ export async function GET(request: NextRequest) {
             AND recorded_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Karachi')
             AND recorded_at <= now()
             AND battery_sn NOT LIKE '%-INV-BAT'
+            AND ($3::text = '' OR b.station_id::text = $3)
+            AND ($4::text = '' OR b.inverter_sn = $4)
+            AND ($5::text = '' OR b.battery_sn = $5)
         ), energy AS (
           SELECT battery_sn,
                  SUM(GREATEST(bms_power_kw, 0) * EXTRACT(EPOCH FROM next_at - recorded_at) / 3600) AS charge_kwh,
@@ -384,12 +387,15 @@ export async function GET(request: NextRequest) {
           WHERE b.recorded_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Karachi')
             AND b.recorded_at <= now()
             AND b.battery_sn NOT LIKE '%-INV-BAT'
+            AND ($3::text = '' OR b.station_id::text = $3)
+            AND ($4::text = '' OR b.inverter_sn = $4)
+            AND ($5::text = '' OR b.battery_sn = $5)
           ORDER BY b.battery_sn, b.recorded_at DESC
         )
         SELECT latest_bms.*, energy.charge_kwh, energy.discharge_kwh
         FROM latest_bms LEFT JOIN energy USING (battery_sn)
         ORDER BY plant_name, inverter_sn, battery_sn
-      `, [fromDate, toDate]);
+      `, [fromDate, toDate, specificStationId, inverterSn === "All" ? "" : inverterSn, deviceSn === "All" ? "" : deviceSn]);
 
       // 2. Fetch Curve Data: If a specific battery pack or inverter is selected, fetch 5-min curves
       let curvePromise;

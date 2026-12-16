@@ -257,6 +257,8 @@ export async function executeLiveSync() {
           ? dayData.totalAndSmartLoadPowerList
           : (dayData.familyLoadPowerList && dayData.familyLoadPowerList.length > 0)
           ? dayData.familyLoadPowerList
+          : (dayData.homeLoadPowerList && dayData.homeLoadPowerList.length > 0)
+          ? dayData.homeLoadPowerList
           : dayData.bypassLoadPowerList || [];
       const socArray = dayData.batteryCapacitySocList || [];
 
@@ -273,11 +275,12 @@ export async function executeLiveSync() {
         if (!tStr) continue;
         if (tStr.length === 5) tStr += ":00";
 
-        const sW = Number(solarPowerArray[idx] || 0);
-        const bW = Number(batteryPowerArray[idx] || 0);
-        const gW = Number(gridPowerArray[idx] || 0);
-        let lW = Number(loadPowerArray[idx] || 0);
-        const sc = Number(socArray[idx] || 0);
+        const curveValue = (value: any) => Number(value?.data ?? value ?? 0);
+        const sW = curveValue(solarPowerArray[idx]);
+        const bW = curveValue(batteryPowerArray[idx]);
+        const gW = curveValue(gridPowerArray[idx]);
+        let lW = curveValue(loadPowerArray[idx]);
+        const sc = curveValue(socArray[idx]);
 
         const sKw = sW / 1000;
         const bKw = bW / 1000;

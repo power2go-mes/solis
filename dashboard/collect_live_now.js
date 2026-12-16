@@ -350,6 +350,8 @@ async function run() {
             ? dayData.totalAndSmartLoadPowerList
             : (dayData.familyLoadPowerList && dayData.familyLoadPowerList.length > 0)
             ? dayData.familyLoadPowerList
+            : (dayData.homeLoadPowerList && dayData.homeLoadPowerList.length > 0)
+            ? dayData.homeLoadPowerList
             : dayData.bypassLoadPowerList || [];
         const socArray = dayData.batteryCapacitySocList || [];
 
@@ -366,11 +368,12 @@ async function run() {
           if (!tStr) continue;
           if (tStr.length === 5) tStr += ":00";
 
-          const sW = Number(solarPowerArray[idx] || 0);
-          const bW = Number(batteryPowerArray[idx] || 0);
-          const gW = Number(gridPowerArray[idx] || 0);
-          let lW = Number(loadPowerArray[idx] || 0);
-          const sc = Number(socArray[idx] || 0);
+          const curveValue = (value) => Number(value?.data ?? value ?? 0);
+          const sW = curveValue(solarPowerArray[idx]);
+          const bW = curveValue(batteryPowerArray[idx]);
+          const gW = curveValue(gridPowerArray[idx]);
+          let lW = curveValue(loadPowerArray[idx]);
+          const sc = curveValue(socArray[idx]);
 
           const sKw = sW / 1000;
           const bKw = bW / 1000;
@@ -868,9 +871,9 @@ async function run() {
                 if (!tStr || !epoch) continue;
                 const bW = numOrNull(hc.batteryPowerList?.[idx]) ?? 0;
                 const soc = numOrNull(hc.batteryCapacitySocList?.[idx]) ?? 0;
-                const sW = numOrNull(hc.powerList?.[idx]) ?? 0;
-                const gW = numOrNull(hc.gridPurchasedPowerList?.[idx]) ?? 0;
-                const lW = (numOrNull(hc.totalAndSmartLoadPowerList?.[idx]) || null) ?? (numOrNull(hc.bypassLoadPowerList?.[idx]) || null) ?? numOrNull(hc.familyLoadPowerList?.[idx]) ?? 0;
+                const sW = numOrNull(hc.pvAndAcCoupledPowerList?.[idx] ?? hc.powerList?.[idx]) ?? 0;
+                const gW = numOrNull(hc.psum?.[idx] ?? hc.gridPowerList?.[idx] ?? hc.gridPurchasedPowerList?.[idx]) ?? 0;
+                const lW = numOrNull(hc.totalAndSmartLoadPowerList?.[idx] ?? hc.homeLoadPowerList?.[idx] ?? hc.bypassLoadPowerList?.[idx] ?? hc.familyLoadPowerList?.[idx]) ?? 0;
                 histRows.push({
                   stationId: p.id,
                   dateStr: targetDate,

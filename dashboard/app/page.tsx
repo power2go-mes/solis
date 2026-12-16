@@ -317,7 +317,6 @@ function SolisCloudDashboard() {
               onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
               canGoBack={activeView !== "plant_overview" || navigationHistory.length > 0}
               onGoBack={handleGoBack}
-              onAlertClick={() => navigateToView("om_noc")}
             />
           </div>
 
@@ -346,9 +345,6 @@ function SolisCloudDashboard() {
                   summary={overviewSummary}
                   loading={overviewLoading}
                 />
-
-                {/* Active NOC Alarms & Incident Stream (Between KPI Cards & Plant Table) */}
-                <NocAlertManager embedded={true} />
 
                 {/* 3. Plant List Container & Table */}
                 <SolisPlantTable
@@ -449,6 +445,7 @@ function SolisCloudDashboard() {
               /* BATTERY STORAGE & HEALTH REPORT                                */
               /* ============================================================== */
               <SolisBatteryReportView
+                onSeeAllAlarms={() => navigateToView("om_alarms")}
                 onSelectBattery={(sn) => {
                   setDeviceInitialTab("Battery");
                   setDeviceInitialSn(sn);
@@ -625,6 +622,7 @@ function SolisCloudDashboard() {
                 </button>
               </div>
               <SolisBatteryReportView
+                onSeeAllAlarms={() => navigateToView("om_alarms")}
                 onSelectBattery={(sn) => {
                   setDeviceInitialTab("Battery");
                   setDeviceInitialSn(sn);

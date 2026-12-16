@@ -9,40 +9,44 @@ const pool = new Pool({
 
 export const runtime = "nodejs";
 
-async function evaluateConfiguredGenerationAlarms() {
+async function evaluateConfiguredEnergyAlarms() {
   try {
     const settingsRes = await pool.query(`
-      SELECT station_id, enabled, generation_threshold_kwh, email_enabled, in_app_enabled
+      SELECT station_id, enabled, generation_threshold_kwh, charge_threshold_kwh, discharge_threshold_kwh, email_enabled, in_app_enabled, alarm_types
       FROM noc_alarm_settings
-      WHERE enabled = TRUE AND generation_threshold_kwh IS NOT NULL
-        AND alarm_types @> '["low_generation"]'::jsonb
+      WHERE enabled = TRUE
     `);
     if (settingsRes.rows.length === 0) return;
 
     const yesterday = new Date(Date.now() + 5 * 3600 * 1000);
     yesterday.setUTCDate(yesterday.getUTCDate() - 1);
     const dateKey = yesterday.toISOString().slice(0, 10);
-    const generationRes = await pool.query(`
-      SELECT station_id, COALESCE(SUM(solar_pv_kwh), 0)::numeric AS generation_kwh
+    const energyRes = await pool.query(`
+      SELECT station_id, COALESCE(SUM(solar_pv_kwh), 0)::numeric AS generation_kwh,
+             COALESCE(SUM(battery_charge_kwh), 0)::numeric AS charge_kwh,
+             COALESCE(SUM(battery_discharge_kwh), 0)::numeric AS discharge_kwh
       FROM solis_daily_energy
       WHERE energy_date = $1::date
       GROUP BY station_id
     `, [dateKey]);
-    const generationByPlant = new Map(generationRes.rows.map((row) => [String(row.station_id), Number(row.generation_kwh) || 0]));
+    const energyByPlant = new Map(energyRes.rows.map((row) => [String(row.station_id), row]));
     const plantsRes = await pool.query(`SELECT station_id, station_name FROM solis_telemetry_latest WHERE station_id = ANY($1::text[])`, [settingsRes.rows.map((row) => String(row.station_id))]);
 
     for (const setting of settingsRes.rows) {
-      const generation = generationByPlant.get(String(setting.station_id)) || 0;
-      const threshold = Number(setting.generation_threshold_kwh);
-      if (generation >= threshold || (!setting.email_enabled && !setting.in_app_enabled)) continue;
+      const energy = energyByPlant.get(String(setting.station_id)) || { generation_kwh: 0, charge_kwh: 0, discharge_kwh: 0 };
+      const checks = [
+        { type: "low_generation", value: Number(energy.generation_kwh) || 0, threshold: Number(setting.generation_threshold_kwh), label: "Solar generation", unit: "kWh", category: "LOW_GENERATION" },
+        { type: "low_charge", value: Number(energy.charge_kwh) || 0, threshold: Number(setting.charge_threshold_kwh), label: "Battery charge", unit: "kWh", category: "LOW_CHARGE" },
+        { type: "low_discharge", value: Number(energy.discharge_kwh) || 0, threshold: Number(setting.discharge_threshold_kwh), label: "Battery discharge", unit: "kWh", category: "LOW_DISCHARGE" },
+      ];
       const plant = plantsRes.rows.find((row) => String(row.station_id) === String(setting.station_id));
-      const title = "Daily Solar Generation Below Threshold";
-      const existing = await pool.query(`SELECT 1 FROM noc_incidents WHERE station_id = $1 AND category = 'LOW_GENERATION' AND title = $2 AND created_at >= $3::date AND created_at < ($3::date + INTERVAL '1 day') LIMIT 1`, [setting.station_id, title, dateKey]);
-      if (existing.rowCount) continue;
-      await pool.query(`
-        INSERT INTO noc_incidents (station_id, station_name, severity, category, title, description, status, created_at, updated_at)
-        VALUES ($1, $2, 'P2', 'LOW_GENERATION', $3, $4, 'OPEN', NOW(), NOW())
-      `, [setting.station_id, plant?.station_name || setting.station_id, title, `Daily generation was ${generation.toFixed(1)} kWh, below the configured threshold of ${threshold.toFixed(1)} kWh for ${dateKey}.`]);
+      for (const check of checks) {
+        if (!Array.isArray(setting.alarm_types) || !setting.alarm_types.includes(check.type) || !Number.isFinite(check.threshold) || check.value >= check.threshold || (!setting.email_enabled && !setting.in_app_enabled)) continue;
+        const title = `${check.label} Below Threshold`;
+        const existing = await pool.query(`SELECT 1 FROM noc_incidents WHERE station_id = $1 AND category = $2 AND created_at >= $3::date AND created_at < ($3::date + INTERVAL '1 day') LIMIT 1`, [setting.station_id, check.category, dateKey]);
+        if (existing.rowCount) continue;
+        await pool.query(`INSERT INTO noc_incidents (station_id, station_name, severity, category, title, description, status, created_at, updated_at) VALUES ($1, $2, 'P2', $3, $4, $5, 'OPEN', NOW(), NOW())`, [setting.station_id, plant?.station_name || setting.station_id, check.category, title, `${check.label} was ${check.value.toFixed(1)} ${check.unit}, below the configured threshold of ${check.threshold.toFixed(1)} ${check.unit} for ${dateKey}.`]);
+      }
     }
   } catch (error) {
     // Settings may not exist yet on a fresh deployment; the normal digest must still work.
@@ -54,7 +58,7 @@ export async function GET(req: Request) {
   // Lazy Resend instantiation — avoids module-load failure when RESEND_API_KEY is missing
   const resend = new Resend(process.env.RESEND_API_KEY || "");
   try {
-    await evaluateConfiguredGenerationAlarms();
+    await evaluateConfiguredEnergyAlarms();
     // 1. Fetch all plants and latest telemetry
     const plantsRes = await pool.query(`
       SELECT p.station_id, p.station_name, p.installed_capacity_kw, p.solar_power_kw, p.updated_at
@@ -66,9 +70,12 @@ export async function GET(req: Request) {
     const incidentsRes = await pool.query(`
       SELECT i.severity, i.category, i.title, i.station_name, i.created_at
       FROM noc_incidents i
-      LEFT JOIN noc_alarm_settings s ON s.station_id = i.station_id
+      JOIN noc_alarm_settings s ON s.station_id = i.station_id
       WHERE i.status IN ('OPEN', 'ACKNOWLEDGED') AND i.severity IN ('P0', 'P2')
-        AND NOT (i.category = 'LOW_GENERATION' AND COALESCE(s.email_enabled, TRUE) = FALSE)
+        AND s.enabled = TRUE AND s.email_enabled = TRUE
+        AND ((i.category = 'LOW_GENERATION' AND s.alarm_types @> '["low_generation"]'::jsonb)
+          OR (i.category = 'LOW_CHARGE' AND s.alarm_types @> '["low_charge"]'::jsonb)
+          OR (i.category = 'LOW_DISCHARGE' AND s.alarm_types @> '["low_discharge"]'::jsonb))
       ORDER BY i.severity ASC, i.created_at DESC
     `);
 

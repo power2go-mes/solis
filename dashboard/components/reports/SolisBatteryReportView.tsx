@@ -79,6 +79,7 @@ interface BatteryReportRecord {
 }
 
 type PreviewReport = "Battery" | "Plant" | "Inverter";
+type DateSelectionMode = "range" | "single";
 
 interface SolisBatteryReportViewProps {
   renderPreviewReport?: (report: Exclude<PreviewReport, "Battery">, station: string, date: string) => React.ReactNode;
@@ -86,20 +87,12 @@ interface SolisBatteryReportViewProps {
   initialStationId?: string;
   initialDate?: string;
   onSelectBattery?: (sn: string) => void;
+  onSeeAllAlarms?: (stationId?: string, plantName?: string) => void;
 }
 
 function HistoryPanel({ label, children }: { label: string; children: React.ReactNode }) {
-  const panel = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    if (!panel.current || visible || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) setVisible(true);
-    }, { rootMargin: "200px" });
-    observer.observe(panel.current);
-    return () => observer.disconnect();
-  }, [visible]);
-  return <div ref={panel}>{visible ? children : (
+  return <div>{visible ? children : (
     <button type="button" onClick={() => setVisible(true)}
       className="min-h-11 w-full rounded-xl border border-slate-200 bg-white p-3 text-left text-sm font-semibold text-slate-700">
       Load {label}
@@ -107,7 +100,7 @@ function HistoryPanel({ label, children }: { label: string; children: React.Reac
   )}</div>;
 }
 
-export default function SolisBatteryReportView({ onSelectBattery, initialPlant = "All", initialStationId, initialDate, renderPreviewReport }: SolisBatteryReportViewProps) {
+export default function SolisBatteryReportView({ onSelectBattery, onSeeAllAlarms, initialPlant = "All", initialStationId, initialDate, renderPreviewReport }: SolisBatteryReportViewProps) {
   const [selectedPlant, setSelectedPlant] = useState<string>(renderPreviewReport ? "" : initialPlant);
   const [previewReport, setPreviewReport] = useState<PreviewReport>("Battery");
   const showBattery = !renderPreviewReport || (selectedPlant !== "" && previewReport === "Battery");
@@ -120,6 +113,7 @@ export default function SolisBatteryReportView({ onSelectBattery, initialPlant =
   const [globalTo, setGlobalTo] = useState(() => {
     return initialDate || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
   });
+  const [dateSelectionMode, setDateSelectionMode] = useState<DateSelectionMode>("range");
   const [globalGranularity, setGlobalGranularity] = useState<"5min" | "hourly" | "daily">("5min");
   const isSingleDay = globalFrom === globalTo;
 
@@ -168,8 +162,10 @@ export default function SolisBatteryReportView({ onSelectBattery, initialPlant =
         setReportError(null);
       }
       const snParam = selectedSn !== "All" ? `&deviceSn=${encodeURIComponent(selectedSn)}` : "";
+      const stationParam = selectedPlant !== "All" && station ? `&stationId=${encodeURIComponent(station)}` : "";
+      const inverterParam = selectedInverter !== "All" ? `&inverterSn=${encodeURIComponent(selectedInverter)}` : "";
 
-      fetchDashboardData(`/api/reports?type=battery&period=day&date=${globalTo}&dateFrom=${globalFrom}&dateTo=${globalTo}&granularity=${globalGranularity}${snParam}&${scopeQuery}`, 60_000)
+      fetchDashboardData(`/api/reports?type=battery&period=day&date=${globalTo}&dateFrom=${globalFrom}&dateTo=${globalTo}&granularity=${globalGranularity}${snParam}${stationParam}${inverterParam}${scopeQuery ? `&${scopeQuery}` : ""}`, 60_000)
         .then((res) => res.json())
         .then((data) => {
           if (!active) return;
@@ -260,6 +256,7 @@ export default function SolisBatteryReportView({ onSelectBattery, initialPlant =
           setBatteryAlarms([]);
           return;
         }
+        params.set("days", "14");
         const response = await fetch(`/api/bms/alarms?${params}`, {signal: controller.signal, cache: "no-store"});
         const data = await response.json();
         if (!controller.signal.aborted && data.success) setBatteryAlarms(data.alarms || []);
@@ -773,28 +770,53 @@ export default function SolisBatteryReportView({ onSelectBattery, initialPlant =
 
         {/* From Date */}
         <div className="flex min-w-0 items-center gap-1.5">
-          <label className="text-xs font-medium text-slate-500">From</label>
+          <label className="text-xs font-medium text-slate-500">{dateSelectionMode === "single" ? "Date" : "From"}</label>
           <input
             type="date"
-            aria-label="Global From Date"
+            aria-label={dateSelectionMode === "single" ? "Global Date" : "Global From Date"}
             value={globalFrom}
-            max={globalTo}
-            onChange={(e) => setGlobalFrom(e.target.value)}
+            max={dateSelectionMode === "single" ? undefined : globalTo}
+            onChange={(e) => {
+              setGlobalFrom(e.target.value);
+              if (dateSelectionMode === "single") setGlobalTo(e.target.value);
+            }}
             className="min-w-0 flex-1 text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500"
           />
         </div>
 
         {/* To Date */}
-        <div className="flex min-w-0 items-center gap-1.5">
-          <label className="text-xs font-medium text-slate-500">To</label>
-          <input
-            type="date"
-            aria-label="Global To Date"
-            value={globalTo}
-            min={globalFrom}
-            onChange={(e) => setGlobalTo(e.target.value)}
-            className="min-w-0 flex-1 text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500"
-          />
+        {dateSelectionMode === "range" && (
+          <div className="flex min-w-0 items-center gap-1.5">
+            <label className="text-xs font-medium text-slate-500">To</label>
+            <input
+              type="date"
+              aria-label="Global To Date"
+              value={globalTo}
+              min={globalFrom}
+              onChange={(e) => setGlobalTo(e.target.value)}
+              className="min-w-0 flex-1 text-xs bg-gray-50 text-slate-800 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-amber-500"
+            />
+          </div>
+        )}
+
+        {/* Date selection mode */}
+        <div className="flex items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5" role="group" aria-label="Date selection mode">
+          {(["range", "single"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={dateSelectionMode === mode}
+              onClick={() => {
+                setDateSelectionMode(mode);
+                if (mode === "single") setGlobalTo(globalFrom);
+              }}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                dateSelectionMode === mode ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              {mode === "range" ? "Range" : "Single date"}
+            </button>
+          ))}
         </div>
 
         {/* Granularity */}
@@ -1079,6 +1101,15 @@ export default function SolisBatteryReportView({ onSelectBattery, initialPlant =
             <span className="text-xs font-semibold px-2.5 py-1 bg-white border border-amber-200 rounded-full text-amber-800">
               {batteryAlarms.length} Alarms Logged
             </span>
+            {onSeeAllAlarms && (
+              <button
+                type="button"
+                onClick={() => onSeeAllAlarms(station || undefined, selectedPlant !== "All" ? selectedPlant : undefined)}
+                className="text-xs font-semibold px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-full transition-colors"
+              >
+                See More
+              </button>
+            )}
           </div>
         </div>
 
