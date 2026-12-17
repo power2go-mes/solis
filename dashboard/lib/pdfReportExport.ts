@@ -38,17 +38,14 @@ export function exportPlantReportToPdf({
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
 
-  // Top header banner: Deep Emerald Green
-  doc.setFillColor(16, 122, 67);
-  doc.rect(0, 0, pageWidth, 22, "F");
-
-  doc.setTextColor(255, 255, 255);
+  // Clean white header without a colored banner.
+  doc.setTextColor(15, 23, 42);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(15);
-  doc.text("P2G-CLOUD Plant Performance Report", 14, 11);
+  doc.setFontSize(18);
+  doc.text("P2G NOC - Plant Performance Report", 14, 11);
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
+  doc.setFontSize(9.5);
   doc.text(
     "Automated Telemetry & Generation, Battery Storage, Consumption & Grid Energy Breakdown",
     14,
@@ -67,6 +64,53 @@ export function exportPlantReportToPdf({
   doc.text("Report Date:", 75, 30);
   doc.setFont("helvetica", "normal");
   doc.text(reportDate, 98, 30);
+  doc.setFont("helvetica", "bold");
+  doc.text("Fleet:", 151, 30);
+  doc.setFont("helvetica", "normal");
+  doc.text(`${rows.length} plants`, 166, 30);
+  doc.setFont("helvetica", "bold");
+  doc.text("Capacity:", 205, 30);
+  doc.setFont("helvetica", "normal");
+  doc.text(`${Math.round(rows.reduce((sum, r) => sum + Number(r.capacityKwp || 0), 0))} kWp`, 224, 30);
+
+  const totals = rows.reduce((a, r) => ({
+    yield: a.yield + Number(r.yieldKwh || 0),
+    consumption: a.consumption + Number(r.consumptionKwh || 0),
+    charge: a.charge + Number(r.chargeKwh || 0),
+    discharge: a.discharge + Number(r.dischargeKwh || 0),
+    imp: a.imp + Number(r.gridPurchasedKwh || 0),
+    exp: a.exp + Number(r.gridSoldKwh || 0),
+  }), { yield: 0, consumption: 0, charge: 0, discharge: 0, imp: 0, exp: 0 });
+  const cards = [["PV Yield", totals.yield, [245, 158, 11]], ["Consumption", totals.consumption, [124, 58, 237]], ["Charge", totals.charge, [16, 185, 129]], ["Discharge", totals.discharge, [13, 148, 136]], ["Grid Import", totals.imp, [71, 85, 105]], ["Grid Export", totals.exp, [2, 132, 199]]] as const;
+  cards.forEach(([label, value, color], i) => {
+    const x = 14 + (i % 3) * 91, y = 38 + Math.floor(i / 3) * 22;
+    doc.setFillColor(248, 250, 252); doc.roundedRect(x, y, 83, 19, 2, 2, "F");
+    doc.setFillColor(color[0], color[1], color[2]); doc.rect(x, y, 2, 17, "F");
+    doc.setTextColor(71, 85, 105); doc.setFontSize(8); doc.setFont("helvetica", "normal"); doc.text(label, x + 6, y + 7);
+    doc.setTextColor(15, 23, 42); doc.setFontSize(14); doc.setFont("helvetica", "bold"); doc.text(`${Math.round(value)} kWh`, x + 6, y + 15);
+  });
+  const drawBars = (title: string, field: "yieldKwh" | "consumptionKwh" | "gridPurchasedKwh" | "dischargeKwh" | "efficiencyPct", x: number, color: [number, number, number], yStart = 94) => {
+    const metric = (r: PlantPdfRow) => field === "efficiencyPct"
+      ? (Number(r.capacityKwp) > 0 ? Number(r.yieldKwh || 0) / (Number(r.capacityKwp) * 4) * 100 : 0)
+      : Number(r[field] || 0);
+    const top = [...rows].sort((a, b) => metric(b) - metric(a)).slice(0, 5);
+    const max = Math.max(...top.map(metric), 1);
+    doc.setTextColor(30, 41, 59); doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.text(title, x, yStart - 7);
+    top.forEach((r, i) => {
+      const y = yStart + i * 10, value = metric(r);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(71, 85, 105);
+      doc.text(String(r.name).slice(0, 22), x, y + 4);
+      doc.setFillColor(226, 232, 240); doc.roundedRect(x + 40, y, 50, 6, 1, 1, "F");
+      doc.setFillColor(color[0], color[1], color[2]); doc.roundedRect(x + 40, y, Math.max(1, value / max * 50), 6, 1, 1, "F");
+      doc.setTextColor(30, 41, 59); doc.text(`${Math.round(value)}${field === "efficiencyPct" ? "%" : " kWh"}`, x + 93, y + 4);
+    });
+  };
+  drawBars("Top 5 Efficiency", "efficiencyPct", 14, [16, 122, 67]);
+  drawBars("Top 5 Consumption", "consumptionKwh", 151, [124, 58, 237]);
+  drawBars("Top 5 Grid Import", "gridPurchasedKwh", 14, [71, 85, 105], 158);
+  drawBars("Top 5 Discharge", "dischargeKwh", 151, [13, 148, 136], 158);
+  // Keep the first page clean; pagination is shown only on detail pages.
+  doc.addPage("a4", "landscape");
 
   // Table Data (No duplicate green KPI box, no redundant total summary row)
   // Keep units in the column headings and values compact.
@@ -85,7 +129,7 @@ export function exportPlantReportToPdf({
   ]);
 
   autoTable(doc, {
-    startY: 35,
+    startY: 20,
     head: [
       [
         "Plant Name",
@@ -101,19 +145,19 @@ export function exportPlantReportToPdf({
     body: tableData,
     theme: "striped",
     headStyles: {
-      fillColor: [16, 122, 67],
+      fillColor: [15, 23, 42],
       textColor: [255, 255, 255],
       fontStyle: "bold",
       fontSize: 8.5,
       halign: "center",
     },
     bodyStyles: {
-      fontSize: 8,
+      fontSize: 7,
       textColor: [30, 41, 59],
-      cellPadding: 2.5,
+      cellPadding: 1.7,
     },
     alternateRowStyles: {
-      fillColor: [240, 253, 244],
+      fillColor: [248, 250, 252],
     },
     columnStyles: {
       0: { cellWidth: 55, halign: "left", fontStyle: "bold" },
@@ -127,13 +171,14 @@ export function exportPlantReportToPdf({
     },
     margin: { left: 14, right: 14 },
     didDrawPage: (data) => {
-      const pageCount = (doc.internal as any).getNumberOfPages
-        ? (doc.internal as any).getNumberOfPages()
-        : doc.getNumberOfPages();
+      doc.setTextColor(15, 23, 42);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.text(`P2G NOC - Plant Detail Table - ${reportDate}${data.pageNumber > 2 ? " (Continued)" : ""}`, 14, 9);
       doc.setFontSize(8);
       doc.setTextColor(100, 116, 139);
       doc.text(
-        `Page ${data.pageNumber} of ${pageCount} | P2G-CLOUD Intelligent Energy Monitoring`,
+        `Page ${data.pageNumber} | P2G-CLOUD Intelligent Energy Monitoring`,
         pageWidth / 2,
         doc.internal.pageSize.getHeight() - 7,
         { align: "center" }

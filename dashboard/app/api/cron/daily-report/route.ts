@@ -83,6 +83,73 @@ export async function GET(request: NextRequest) {
     doc.text(`Fleet Capacity: ${Math.round(totals.capacityKwp)} kWp | Total Plants: ${rows.length}`, 14, 34);
     doc.text(`Generated At: ${nowPkt.toISOString().replace("T", " ").slice(0, 19)} PKT`, pageWidth - 14, 29, { align: "right" });
 
+    // Page 1: compact executive summary with visual comparisons.
+    const cards = [
+      ["PV Yield", totals.yieldKwh, [245, 158, 11]],
+      ["Consumption", totals.consumptionKwh, [124, 58, 237]],
+      ["Battery Charge", totals.chargeKwh, [16, 185, 129]],
+      ["Battery Discharge", totals.dischargeKwh, [13, 148, 136]],
+      ["Grid Import", totals.importKwh, [71, 85, 105]],
+      ["Grid Export", totals.exportKwh, [2, 132, 199]],
+    ] as const;
+    cards.forEach(([label, value, color], index) => {
+      const x = 14 + (index % 3) * 91;
+      const y = 43 + Math.floor(index / 3) * 24;
+      doc.setFillColor(248, 250, 252);
+      doc.roundedRect(x, y, 83, 19, 2, 2, "F");
+      doc.setFillColor(color[0], color[1], color[2]);
+      doc.rect(x, y, 2, 19, "F");
+      doc.setTextColor(71, 85, 105);
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "normal");
+      doc.text(label, x + 6, y + 7);
+      doc.setTextColor(15, 23, 42);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(13);
+      doc.text(`${Math.round(value)} kWh`, x + 6, y + 15);
+    });
+
+    const drawBarChart = (title: string, key: "yield_kwh" | "consumption_kwh", x: number, y: number, color: [number, number, number]) => {
+      const chartRows = [...rows].sort((a, b) => Number(b[key] || 0) - Number(a[key] || 0)).slice(0, 10);
+      const max = Math.max(...chartRows.map((r) => Number(r[key] || 0)), 1);
+      doc.setTextColor(30, 41, 59);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.text(title, x, y);
+      chartRows.forEach((r, i) => {
+        const yy = y + 7 + i * 10;
+        const name = String(r.station_name || "Plant").slice(0, 22);
+        const value = Number(r[key] || 0);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(6.5);
+        doc.setTextColor(71, 85, 105);
+        doc.text(name, x, yy + 3.5);
+        doc.setFillColor(226, 232, 240);
+        doc.roundedRect(x + 40, yy, 50, 5, 1, 1, "F");
+        doc.setFillColor(color[0], color[1], color[2]);
+        doc.roundedRect(x + 40, yy, Math.max(1, (value / max) * 50), 5, 1, 1, "F");
+        doc.setTextColor(30, 41, 59);
+        doc.text(`${Math.round(value)} kWh`, x + 93, yy + 3.5);
+      });
+    };
+    drawBarChart("Top 10 PV Yield", "yield_kwh", 14, 95, [245, 158, 11]);
+    drawBarChart("Top 10 Consumption", "consumption_kwh", 151, 95, [124, 58, 237]);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.text("Charts show the ten highest plants for the selected day. Full plant-level values are on page 2.", 14, 207);
+    doc.setFontSize(8);
+    doc.text("Page 1 of 2 | P2G-CLOUD Intelligent Energy Monitoring", pageWidth / 2, 288, { align: "center" });
+
+    // Page 2: complete compact fleet table.
+    doc.addPage();
+    doc.setFillColor(16, 122, 67);
+    doc.rect(0, 0, pageWidth, 14, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text(`Plant Detail Table - ${reportDate}`, 14, 9);
+
     // Table
     const tableHeaders = [
       ["Plant Name", "Capacity", "Day Yield", "Charge", "Discharge", "Consumption", "Grid Export", "Grid Import"]
@@ -114,7 +181,7 @@ export async function GET(request: NextRequest) {
     autoTable(doc, {
       head: tableHeaders,
       body: tableBody,
-      startY: 38,
+      startY: 20,
       theme: "grid",
       styles: {
         fontSize: 8.5,
@@ -146,6 +213,11 @@ export async function GET(request: NextRequest) {
       },
       margin: { left: 14, right: 14 },
     });
+
+    doc.setTextColor(100, 116, 139);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.text("Page 2 of 2 | P2G-CLOUD Intelligent Energy Monitoring", pageWidth / 2, 288, { align: "center" });
 
     const pdfBuffer = Buffer.from(doc.output("arraybuffer"));
 

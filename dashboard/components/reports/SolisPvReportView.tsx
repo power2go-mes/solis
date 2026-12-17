@@ -10,7 +10,7 @@ type Period = (typeof periods)[number];
 const reportTitle = "PV Generation & Ideal Yield Report";
 const labels = ["Plant Name", "Import (kWh)", "Consumption (kWh)", "Discharge (kWh)", "Charge (kWh)", "Actual Gen (kWh)", "Generation at 4H (kWh)", "Efficiency (kWh)", "Installed Solar (KW)", "Export (kWh)"];
 const excelHeaderRows = [["Plant Name", "Import", "Consumption", "Discharge", "Charge", "Actual Gen", "Generation", "Efficiency", "Installed Solar", "Export"], ["", "(kWh)", "(kWh)", "(kWh)", "(kWh)", "(kWh)", "at 4H (kWh)", "(kWh)", "(KW)", "(kWh)"]];
-const pdfHeaders = ["Plant Name", "Import\n(kWh)", "Consumption\n(kWh)", "Discharge\n(kWh)", "Charge\n(kWh)", "Actual Gen\n(kWh)", "Generation\nat 4H (kWh)", "Efficiency\n(kWh)", "Installed Solar\n(KW)", "Export\n(kWh)"];
+const pdfHeaders = ["Plant Name", "Import\n(kWh)", "Consumption\n(kWh)", "Discharge\n(kWh)", "Charge\n(kWh)", "Actual Gen\n(kWh)", "Generation\nat 4H (kWh)", "Efficiency\n(kWh)", "Installed Solar\n(kW)", "Export\n(kWh)"];
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
 
@@ -99,7 +99,7 @@ export default function SolisPvReportView() {
     ] as const;
     const visibleRows = rows.filter(row => visiblePlantIds.has(row.id));
     chart.setOption({
-      animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      animation: false,
       tooltip: {
         trigger: "axis",
         axisPointer: { type: "shadow", shadowStyle: { color: "rgba(250, 204, 21, 0.06)" } },
@@ -155,36 +155,125 @@ export default function SolisPvReportView() {
     try {
       const [{ jsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
       const doc = new jsPDF({ orientation: "landscape", format: "a4" });
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
       doc.setProperties({ title: reportTitle });
-      doc.setTextColor("#000000");
+
+      // 1. Clean Header
+      doc.setTextColor(15, 23, 42);
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(18);
-      doc.text(`P2G CLOUD - ${period === "Day" ? "Yesterday Plant" : "PV Plant"} Report`, 14, 16);
+      doc.setFontSize(14);
+      doc.text(`P2G NOC - ${period === "Day" ? "Daily" : period} PV Plant Report`, 12, 12);
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(11);
-      doc.text(`Report date: ${pdfDate}`, 14, 25);
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`Report Period: ${pdfDate}  |  Plants: ${rows.length}`, 12, 18.5);
+      doc.text(`Generated: ${new Date().toLocaleString("en-GB", { timeZone: "Asia/Karachi" })} PKT`, pageW - 12, 18.5, { align: "right" });
+      doc.setDrawColor(226, 232, 240);
+      doc.line(12, 22, pageW - 12, 22);
+
+      // 2. Fleet KPI Summary Strip
+      const sum = (fn: (r: typeof rows[number]) => number) => rows.reduce((acc, r) => acc + fn(r), 0);
+      const totalGen = Math.round(sum(r => r.actualGen));
+      const totalCons = Math.round(sum(r => r.consumption));
+      const totalImp = Math.round(sum(r => r.import));
+      const totalExp = Math.round(sum(r => r.export));
+      const totalCap = Math.round(sum(r => r.installed ?? 0) * 10) / 10;
+
+      const kpis = [
+        { label: "Total Actual Gen", value: `${totalGen.toLocaleString()} kWh`, accent: [234, 179, 8] as const },
+        { label: "Total Consumption", value: `${totalCons.toLocaleString()} kWh`, accent: [14, 165, 233] as const },
+        { label: "Grid Import / Export", value: `${totalImp.toLocaleString()} / ${totalExp.toLocaleString()} kWh`, accent: [29, 120, 212] as const },
+        { label: "Installed Solar", value: `${totalCap.toLocaleString()} kW`, accent: [16, 185, 129] as const },
+      ];
+      const gap = 4;
+      const cardW = (pageW - 24 - gap * (kpis.length - 1)) / kpis.length;
+      kpis.forEach((k, i) => {
+        const x = 12 + i * (cardW + gap);
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(x, 27, cardW, 17, 2, 2, "FD");
+        doc.setFillColor(k.accent[0], k.accent[1], k.accent[2]);
+        doc.rect(x, 27, 2, 17, "F");
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text(k.label, x + 5, 33);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text(k.value, x + 5, 40.5);
+      });
+
+      // 3. Embedded PV Fleet Chart (Page 1)
+      const chartImg = pvChartInstance.current && !pvChartInstance.current.isDisposed()
+        ? pvChartInstance.current.getDataURL({ pixelRatio: 2, backgroundColor: "#ffffff" })
+        : "";
+      if (chartImg) {
+        const chartH = pageH - 64;
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(12, 47, pageW - 24, chartH + 4, 2, 2, "S");
+        doc.addImage(chartImg, "PNG", 14, 49, pageW - 28, chartH);
+      }
+
+      // 4. Compact Data Table + Fleet Totals (Page 2)
+      doc.addPage();
+      const tableStartY = 16;
+      const totalRow = [
+        "Fleet Total",
+        totalImp.toLocaleString(),
+        totalCons.toLocaleString(),
+        Math.round(sum(r => r.discharge)).toLocaleString(),
+        Math.round(sum(r => r.charge)).toLocaleString(),
+        totalGen.toLocaleString(),
+        Math.round(sum(r => r.generation4h ?? 0)).toLocaleString(),
+        "—",
+        totalCap.toLocaleString(),
+        totalExp.toLocaleString(),
+      ];
 
       autoTable(doc, {
-        startY: 34,
+        startY: tableStartY,
+        margin: { left: 12, right: 12, bottom: 14 },
         head: [pdfHeaders],
-        body: rows.map(row => [
-          row.name,
-          row.import,
-          row.consumption,
-          row.discharge,
-          row.charge,
-          row.actualGen,
-          row.generation4h ?? "Unavailable",
-          row.efficiency ?? "Unavailable",
-          row.installed ?? "Unavailable",
-          row.export,
-        ]),
-        styles: { halign: "center", textColor: "#111111", fontSize: 9, cellPadding: 3.5, lineColor: [190, 190, 190], lineWidth: 0.2 },
-        headStyles: { fillColor: [236, 236, 236], textColor: [0, 0, 0], fontStyle: "bold", halign: "center" },
-        alternateRowStyles: { fillColor: [248, 248, 248] },
-        columnStyles: { 0: { halign: "center", cellWidth: 48 } },
+        body: [
+          ...rows.map(row => [
+            row.name,
+            row.import,
+            row.consumption,
+            row.discharge,
+            row.charge,
+            row.actualGen,
+            row.generation4h ?? "—",
+            row.efficiency ?? "—",
+            row.installed ?? "—",
+            row.export,
+          ]),
+          totalRow,
+        ],
+        styles: { halign: "center", textColor: "#1e293b", fontSize: 8, cellPadding: 2.2, lineColor: [226, 232, 240], lineWidth: 0.2 },
+        headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: "bold", halign: "center", fontSize: 7.5 },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: { 0: { halign: "left", cellWidth: 46, fontStyle: "bold" } },
+        didParseCell: (data) => {
+          if (data.section === "body" && data.row.index === rows.length) {
+            data.cell.styles.fillColor = [236, 253, 245];
+            data.cell.styles.textColor = [6, 95, 70];
+            data.cell.styles.fontStyle = "bold";
+          }
+        },
         rowPageBreak: "avoid",
       });
+
+      const pageCount = doc.getNumberOfPages();
+      for (let p = 1; p <= pageCount; p++) {
+        doc.setPage(p);
+        doc.setFontSize(7.5);
+        doc.setTextColor(148, 163, 184);
+        doc.text(`P2G Cloud • PV Plant Performance Report`, 12, pageH - 6);
+        doc.text(`Page ${p} of ${pageCount}`, pageW - 12, pageH - 6, { align: "right" });
+      }
+
       doc.save(reportFilename + ".pdf");
     } catch {
       setPdfError(true);

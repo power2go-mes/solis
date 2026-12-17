@@ -162,6 +162,18 @@ export async function getAuthorizedPlants(): Promise<PlantInfo[]> {
     const dbStations = new Map<string, any>();
     res.rows.forEach((r) => dbStations.set(r.station_id, r));
 
+    // A station can be re-created in SolisCloud with the same display name.
+    // Keep the newest record for that name so consumers that identify plants
+    // by name do not bind to an obsolete station id.
+    const currentStations = new Map<string, [string, any]>();
+    for (const [stationId, station] of dbStations.entries()) {
+      const name = String(station.station_name || stationId).trim();
+      const previous = currentStations.get(name);
+      if (!previous || new Date(station.updated_at || 0).getTime() > new Date(previous[1].updated_at || 0).getTime()) {
+        currentStations.set(name, [stationId, station]);
+      }
+    }
+
     // Also get the latest curve reading so the tile always matches the latest point on the graph
     const curveRes = await pool.query(`
       SELECT DISTINCT ON (station_id)
@@ -184,7 +196,7 @@ export async function getAuthorizedPlants(): Promise<PlantInfo[]> {
     // Current date in PKT
     const todayPkt = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
 
-    return Array.from(dbStations.entries()).map(([stationId, match]) => {
+    return Array.from(currentStations.values()).map(([stationId, match]) => {
       const p = AUTHORIZED_PLANTS.find((item) => item.id === stationId) || {
         id: stationId,
         name: match.station_name || stationId,
