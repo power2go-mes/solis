@@ -25,8 +25,7 @@ export async function GET(request: NextRequest) {
           CASE WHEN a.protection_category ILIKE '%alert%' OR lower(a.alarm_code::text) IN ('107d', '1055')
                  THEN 'Alert' ELSE 'Alarm' END AS category,
           CASE WHEN a.device_sn ~* 'BAT[0-9]+$' THEN 'Battery'
-               WHEN EXISTS (SELECT 1 FROM solis_inverter_day_curve i WHERE i.inverter_sn = a.device_sn)
-                 OR EXISTS (SELECT 1 FROM solis_telemetry t WHERE t.inverter_sn = a.device_sn) THEN 'Inverter'
+               WHEN EXISTS (SELECT 1 FROM solis_telemetry_latest t WHERE t.inverter_sn = a.device_sn) THEN 'Inverter'
                ELSE 'Unknown' END AS device_type
         FROM solis_alarm_logs a
         WHERE ($1 = 'All' OR a.station_id = $1 OR a.station_name = $1)
