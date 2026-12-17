@@ -191,7 +191,7 @@ export async function GET(req: NextRequest) {
 
     // Check cached file
     if (config?.cacheFileName) {
-      const cachePath = path.join(process.cwd(), config.cacheFileName);
+      const cachePath = path.join(process.cwd(), "cache", config.cacheFileName);
       if (fs.existsSync(cachePath)) {
         try {
           const raw = JSON.parse(fs.readFileSync(cachePath, "utf8"));

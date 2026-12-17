@@ -270,6 +270,7 @@ export default function SolisClientDashboard({
   // Data states
   const [telemetry, setTelemetry] = useState<TelemetryLatest | null>(null);
   const [dayCurveData, setDayCurveData] = useState<ChartSeriesData | null>(null);
+  const [dayCurveError, setDayCurveError] = useState<string | null>(null);
   const [dayDailyEnergy, setDayDailyEnergy] = useState<DailyEnergyRecord | null>(null);
   const dataScopeRef = useRef("");
   const [monthData, setMonthData] = useState<EnergyBreakdownResult | null>(null);
@@ -652,6 +653,7 @@ export default function SolisClientDashboard({
   const {remember: rememberDayCurve, refresh: refreshLiveDayCurve} = useLivePlantCurve(selectedPlantId, currentDate, setDayCurveData);
   const loadDayCurve = useCallback(async () => {
     const requestScope = `${selectedPlantId}:${currentDate}`;
+    setDayCurveError(null);
     try {
       const ttl = currentDate === getPktDateStr() ? 45_000 : 600_000;
       const [curveRes, dailyRes] = await Promise.all([
@@ -682,10 +684,14 @@ export default function SolisClientDashboard({
           rememberDayCurve(cData.chartData);
           return;
         }
+        setDayCurveError(cData.error || "Curve API returned no chart points.");
+      } else {
+        setDayCurveError(`Curve API failed (${curveRes.status}).`);
       }
       setDayCurveData(getFallbackDayCurve(currentDate));
     } catch (err) {
       console.error("Error loading day curves:", err);
+      setDayCurveError(err instanceof Error ? err.message : "Curve request failed.");
       setDayCurveData(getFallbackDayCurve(currentDate));
     }
   }, [selectedPlantId, currentDate, getFallbackDayCurve, rememberDayCurve]);
@@ -697,6 +703,7 @@ export default function SolisClientDashboard({
     dataScopeRef.current = `${selectedPlantId}:${currentDate}`;
     setTelemetry(null);
     setDayCurveData(null);
+    setDayCurveError(null);
     setDayDailyEnergy(null);
   }, [selectedPlantId, currentDate]);
 
@@ -1945,6 +1952,11 @@ export default function SolisClientDashboard({
                         <RotateCw className="w-3.5 h-3.5" />
                       </button>
                     </div>
+                    {dayCurveError && (
+                      <div className="mb-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                        Operating curve unavailable: {dayCurveError}
+                      </div>
+                    )}
                     <div ref={powerChartRef} className="w-full h-[220px] xl:h-[360px]" />
                   </div>
 
