@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { PushNotificationManager } from "@/components/PushNotificationManager";
 import { NocAlertManager } from "@/components/NocAlertManager";
 import PwaServiceWorkerRegistration from "@/components/PwaServiceWorkerRegistration";
 
@@ -55,7 +54,6 @@ export default function RootLayout({
     >
       <body suppressHydrationWarning className="min-h-full flex flex-col bg-slate-50 text-slate-900">
         {children}
-        <PushNotificationManager />
         <PwaServiceWorkerRegistration />
       </body>
     </html>

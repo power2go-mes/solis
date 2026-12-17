@@ -34,19 +34,6 @@ export function SolisNavAlertBadge({ onClick }: SolisNavAlertBadgeProps) {
       } catch { /* ignore */ }
       const records = Array.isArray(solisData?.records) ? solisData.records : [];
       const currentIds: Set<string> = new Set<string>(records.map((record: { id: unknown }) => String(record.id)));
-      const previousIds = solisAlarmSnapshot.current;
-      if (previousIds && currentIds.size > previousIds.size) {
-        const newCount = [...currentIds].filter((id) => !previousIds.has(id)).length;
-        if (newCount > 0 && "serviceWorker" in navigator && "Notification" in window && Notification.permission === "granted") {
-          navigator.serviceWorker.ready.then((registration) => registration.showNotification("P2G-NOC · Solis Alarm", {
-            body: `${newCount} new Solis alarm${newCount === 1 ? "" : "s"} detected.`,
-            icon: "/icon-192.png",
-            badge: "/icon-192.png",
-            tag: "p2g-solis-alarm",
-            data: { url: "/?view=om_alarms" },
-          })).catch(() => undefined);
-        }
-      }
       solisAlarmSnapshot.current = currentIds;
       const unreadSolis = records.filter((record: {id: string}) => !readIds.has(String(record.id))).length;
       setSolisAlarmCount(unreadSolis);
@@ -62,14 +49,6 @@ export function SolisNavAlertBadge({ onClick }: SolisNavAlertBadgeProps) {
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => { clearInterval(interval); document.removeEventListener("visibilitychange", refreshWhenVisible); };
   }, [fetchIncidents]);
-
-  useEffect(() => {
-    const unreadCount = incidents.length + solisAlarmCount;
-    if (typeof navigator === "undefined") return;
-    const appBadge = navigator as Navigator & { setAppBadge?: (count?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
-    if (unreadCount > 0) void appBadge.setAppBadge?.(unreadCount).catch(() => undefined);
-    else void appBadge.clearAppBadge?.().catch(() => undefined);
-  }, [incidents.length, solisAlarmCount]);
 
   if (incidents.length === 0 && solisAlarmCount === 0) return null;
 
