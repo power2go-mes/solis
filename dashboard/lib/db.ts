@@ -396,7 +396,12 @@ export async function getPlantPowerCurve(
     if (res.rows.length > 0) {
       // Raw telemetry can fill individual missing slots even when another
       // slot in the same day already has a curve load value.
-      const missingLoadSeries = res.rows.some((row) => row.load_power_kw == null || Number(row.load_power_kw) === 0);
+      // Zero is a normal night-time reading. Do not scan the large raw
+      // telemetry table merely because a few slots are zero; only use the
+      // fallback when the entire stored load series is absent/zero.
+      const missingLoadSeries = res.rows.length > 0 && res.rows.every(
+        (row) => row.load_power_kw == null || Number(row.load_power_kw) === 0
+      );
       // Some production records after 12 Dec have load_power_kw = 0 in the
       // derived curve, while the collector still stored totalLoadPower in the
       // raw telemetry payload. Rebuild the 5-minute load series from that
