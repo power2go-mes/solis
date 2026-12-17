@@ -17,48 +17,6 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { sendWebPushNotification } = require("./lib/webPushNotifier");
-
-// NOC Incident Creator & Deduplicator Helper
-async function triggerNocIncident({ stationId, stationName, severity, category, title, description }) {
-  try {
-    const existing = await pool.query(
-      "SELECT id FROM noc_incidents WHERE station_id = $1 AND category = $2 AND status IN ('OPEN', 'ACKNOWLEDGED') LIMIT 1",
-      [stationId, category]
-    );
-    if (existing.rowCount === 0) {
-      await pool.query(
-        `INSERT INTO noc_incidents (station_id, station_name, severity, category, title, description, status, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, 'OPEN', NOW(), NOW())`,
-        [stationId, stationName, severity, category, title, description]
-      );
-      console.log(`🚨 [NOC ${severity}] Logged new incident for ${stationName}: ${title}`);
-      return true;
-    }
-    return false;
-  } catch (err) {
-    console.error(`[NOC Incident Error] Failed to log incident for ${stationName}:`, err.message);
-    return false;
-  }
-}
-
-async function autoResolveNocIncident({ stationId, category, resolutionNotes }) {
-  try {
-    await pool.query(
-      `UPDATE noc_incidents
-       SET status = 'RESOLVED',
-           resolved_by = 'System Auto-Recovery',
-           resolved_at = NOW(),
-           resolution_notes = $1,
-           updated_at = NOW()
-       WHERE station_id = $2 AND category = $3 AND status IN ('OPEN', 'ACKNOWLEDGED')`,
-      [resolutionNotes, stationId, category]
-    );
-  } catch (err) {
-    console.error(`[NOC Resolve Error]:`, err.message);
-  }
-}
-
 function loadEnvFile(filePath) {
   if (!fs.existsSync(filePath)) return {};
   const content = fs.readFileSync(filePath, "utf8");
@@ -285,8 +243,10 @@ async function uploadCurveBatch(rows) {
         solar_power_kw = EXCLUDED.solar_power_kw,
         grid_power_w = EXCLUDED.grid_power_w,
         grid_power_kw = EXCLUDED.grid_power_kw,
-        load_power_w = EXCLUDED.load_power_w,
-        load_power_kw = EXCLUDED.load_power_kw
+        /* Historical SolisCloud responses may omit load. Never erase a
+           verified value already recovered from raw telemetry. */
+        load_power_w = COALESCE(EXCLUDED.load_power_w, solis_battery_power_curve.load_power_w),
+        load_power_kw = COALESCE(EXCLUDED.load_power_kw, solis_battery_power_curve.load_power_kw)
     `;
 
     await pool.query(batchSql, params);
@@ -296,19 +256,31 @@ async function uploadCurveBatch(rows) {
 
 function parseCurveRows(stationId, dateStr, curveData, mixData = {}) {
   if (!curveData) return [];
+  const firstUsableSeries = (...names) => {
+    for (const name of names) {
+      const series = curveData[name];
+      if (Array.isArray(series) && series.some((value) => value !== null && value !== undefined && value !== "" && value?.data !== null && value?.data !== undefined)) {
+        return series;
+      }
+    }
+    return [];
+  };
   const timeArray = curveData.time || [];
   const timeStrArray = curveData.timeStr || [];
   const solarPowerArray = curveData.pvAndAcCoupledPowerList || curveData.powerList || [];
   const batteryPowerArray = curveData.batteryPower || [];
   const gridPowerArray = curveData.psum || curveData.gridPowerList || [];
-  const loadPowerArray =
-    (curveData.totalAndSmartLoadPowerList && curveData.totalAndSmartLoadPowerList.length > 0)
-      ? curveData.totalAndSmartLoadPowerList
-      : (curveData.familyLoadPowerList && curveData.familyLoadPowerList.length > 0)
-      ? curveData.familyLoadPowerList
-      : (curveData.homeLoadPowerList && curveData.homeLoadPowerList.length > 0)
-      ? curveData.homeLoadPowerList
-      : curveData.bypassLoadPowerList || [];
+  const loadPowerArray = firstUsableSeries(
+    "totalLoadPowerList",
+    "consumeEnergy",
+    "totalAndSmartLoadPowerList",
+    "loadPowerList",
+    "familyLoadPowerList",
+    "homeLoadPowerList",
+    "bypassLoadPowerList",
+    "totalLoadList",
+    "loadList",
+  );
   const socArray = curveData.batteryCapacitySocList || [];
 
   if (timeArray.length === 0) return [];
@@ -334,29 +306,22 @@ function parseCurveRows(stationId, dateStr, curveData, mixData = {}) {
     const sW = curveValue(solarPowerArray[idx]);
     const bW = curveValue(batteryPowerArray[idx]);
     const gW = curveValue(gridPowerArray[idx]);
-    let lW = curveValue(loadPowerArray[idx]);
+    const rawLoad = loadPowerArray[idx];
+    const hasLoad = rawLoad !== null && rawLoad !== undefined && rawLoad !== "" && rawLoad?.data !== null && rawLoad?.data !== undefined;
+    let lW = hasLoad ? curveValue(rawLoad) : null;
     const soc = curveValue(socArray[idx]);
 
     const sKw = sW / 1000;
     const bKw = bW / 1000;
     const gKw = gW / 1000;
-    let lKw = lW / 1000;
+    let lKw = lW === null ? null : lW / 1000;
 
     let bState = "Idle";
     if (bKw > 0.05) bState = "Charging";
     else if (bKw < -0.05) bState = "Discharging";
 
-    // Calculate load from inverter power balance or mix totalLoadPower if 0
-    if (lKw <= 0) {
-      const calculatedLoadKw = sKw - bKw - gKw;
-      if (calculatedLoadKw > 0) {
-        lKw = calculatedLoadKw;
-        lW = calculatedLoadKw * 1000;
-      } else if (idx === timeArray.length - 1 && mixLoadKw > 0) {
-        lKw = mixLoadKw;
-        lW = mixLoadKw * 1000;
-      }
-    }
+    // Never derive load from PV/battery/grid. A missing SolisCloud load
+    // reading must remain NULL rather than becoming fake history.
 
     rows.push({
       stationId,
@@ -482,9 +447,7 @@ async function runLiveSync() {
       const mixLoadKw = Number(mix.totalLoadPower || mix.familyLoadPower || mix.totalAndSmartLoadPower || 0);
       const liveLoadKw = mixLoadKw > 0
         ? mixLoadKw
-        : (isOnline && latestCurvePoint.loadKw > 0
-          ? latestCurvePoint.loadKw
-          : Math.max(0, liveSolarKw + (liveBatState === "Discharging" ? liveBatKw : -liveBatKw) - liveGridKw));
+        : (isOnline ? latestCurvePoint.loadKw : null);
 
       const telemetryLatestUpsertSql = `
         INSERT INTO solis_telemetry_latest (
@@ -610,115 +573,6 @@ async function runLiveSync() {
         JSON.stringify(todayRecord || mix),
       ]);
 
-      // 5. Staleness & Offline Detector (P1 Major Alert)
-      if (!plantStaleTracker[p.id]) {
-        plantStaleTracker[p.id] = { lastTimeStr: "", staleCount: 0, alerted: false };
-      }
-      const tracker = plantStaleTracker[p.id];
-      const curDataTime = latestCurvePoint ? latestCurvePoint.timeStr : "";
-
-      if (!curDataTime || curDataTime === tracker.lastTimeStr) {
-        tracker.staleCount += 1;
-        console.warn(`[Stale Warning] ${p.name}: Consecutive stale count = ${tracker.staleCount}/3 (Last seen: ${curDataTime || tracker.lastTimeStr || "Never"})`);
-
-        if (tracker.staleCount >= 3 && !tracker.alerted) {
-          tracker.alerted = true;
-          console.error(`🚨 [OFFLINE ALERT] ${p.name} has had NO new telemetry for 3 consecutive sync cycles!`);
-
-          // 1. Log P1 Incident in NOC table
-          await triggerNocIncident({
-            stationId: p.id,
-            stationName: p.name,
-            severity: "P1",
-            category: "OFFLINE_STALE",
-            title: "Plant Offline / Telemetry Lost",
-            description: `No new telemetry received for 3 consecutive cycles (>30m). Last seen: ${curDataTime || tracker.lastTimeStr || "N/A"} PKT.`
-          });
-
-          // 2. Dispatch Web Push
-          sendWebPushNotification({
-            title: `⚠️ Plant Offline Alert: ${p.name}`,
-            body: `${p.name} has stopped sending telemetry data (last packet: ${curDataTime || tracker.lastTimeStr || "N/A"} PKT). Checked 3 consecutive times with no new data.`,
-            url: `/?plantId=${p.id}`,
-            tag: `stale-${p.id}`,
-          }).catch(err => console.error(`[Push Error] Failed to send push for ${p.name}:`, err));
-        }
-      } else {
-        // Telemetry is healthy and advancing!
-        if (tracker.alerted) {
-          console.log(`✅ [RECOVERED] ${p.name} resumed telemetry data (New time: ${curDataTime}).`);
-          await autoResolveNocIncident({
-            stationId: p.id,
-            category: "OFFLINE_STALE",
-            resolutionNotes: `Telemetry automatically resumed at ${curDataTime} PKT.`
-          });
-
-          sendWebPushNotification({
-            title: `✅ Plant Online: ${p.name}`,
-            body: `${p.name} has resumed normal telemetry communication at ${curDataTime} PKT.`,
-            url: `/?plantId=${p.id}`,
-            tag: `recovery-${p.id}`,
-          }).catch(err => console.error(`[Push Error] Recovery push failed:`, err));
-        }
-        tracker.lastTimeStr = curDataTime;
-        tracker.staleCount = 0;
-        tracker.alerted = false;
-      }
-
-      // 6. 🔴 P0 Critical: Battery Deep Discharge Protection (SOC < 10% during Grid Outage)
-      if (liveSoc > 0 && liveSoc < 10 && liveGridKw <= 0) {
-        await triggerNocIncident({
-          stationId: p.id,
-          stationName: p.name,
-          severity: "P0",
-          category: "BATTERY_CRITICAL",
-          title: "Critical Battery Deep Discharge Risk",
-          description: `Battery SOC has reached ${liveSoc}% with no grid power. Imminent BMS shutdown & lockout risk.`
-        });
-        sendWebPushNotification({
-          title: `🔴 Critical Battery Alert: ${p.name}`,
-          body: `Battery SOC is critically low at ${liveSoc}% with 0 grid power! Protect system from deep discharge blackout.`,
-          url: `/?plantId=${p.id}`,
-          tag: `bat-crit-${p.id}`,
-        }).catch(err => console.error(`[Push Error] Critical battery alert failed:`, err));
-      } else if (liveSoc >= 15) {
-        await autoResolveNocIncident({
-          stationId: p.id,
-          category: "BATTERY_CRITICAL",
-          resolutionNotes: `Battery recovered to ${liveSoc}%.`
-        });
-      }
-
-      // 7. 🔵 P2 Minor: Midday Generation Loss / Clipping Detector (11:00 AM - 02:00 PM PKT)
-      const nowPktHours = new Date(Date.now() + 5 * 3600 * 1000).getUTCHours();
-      if (nowPktHours >= 11 && nowPktHours <= 14 && p.capacityKwp > 5) {
-        const expectedMinKw = p.capacityKwp * 0.30; // 30% of installed capacity
-        if (liveSolarKw < expectedMinKw && tracker.staleCount === 0) {
-          const incidentCreated = await triggerNocIncident({
-            stationId: p.id,
-            stationName: p.name,
-            severity: "P2",
-            category: "UNDERPERFORMANCE",
-            title: "Midday Solar Generation Anomaly",
-            description: `Midday generation is only ${liveSolarKw.toFixed(1)} kW (Expected > ${expectedMinKw.toFixed(1)} kW for ${p.capacityKwp} kWp capacity). Check strings or DC isolators.`
-          });
-          if (incidentCreated) {
-            sendWebPushNotification({
-              title: `⚠️ Solar Generation Alert: ${p.name}`,
-              body: `Midday generation is only ${liveSolarKw.toFixed(1)} kW (expected above ${expectedMinKw.toFixed(1)} kW). Check the plant in P2G-NOC.`,
-              url: `/?plantId=${p.id}`,
-              tag: `underperformance-${p.id}`,
-              source: "Power2Go NOC",
-            }).catch(err => console.error(`[Push Error] Generation alert failed:`, err));
-          }
-        } else if (liveSolarKw >= expectedMinKw) {
-          await autoResolveNocIncident({
-            stationId: p.id,
-            category: "UNDERPERFORMANCE",
-            resolutionNotes: `Generation normal at ${liveSolarKw.toFixed(1)} kW.`
-          });
-        }
-      }
     } catch (err) {
       console.error(`[Error] Updating ${p.name}:`, err.message || err);
     }
@@ -735,7 +589,7 @@ async function runLiveSync() {
 
 /**
  * 6-Hour Missing Data Audit & Backfill Engine
- * Audits all 5 client plants from Day 1 to Today.
+   * Audits the recent 30-day window to avoid rewriting unrelated old history.
  */
 async function runMissingDataAudit() {
   const auditStart = Date.now();
@@ -743,7 +597,7 @@ async function runMissingDataAudit() {
 
   console.log(`\n=================================================================`);
   console.log(`[${pktLogTime}] RUNNING 6-HOUR COMPREHENSIVE DATA AUDIT`);
-  console.log(`Checking Day 1 (Commissioning) to Today across all 5 clients...`);
+    console.log(`Checking the last 30 days across all registered clients...`);
   console.log(`=================================================================`);
 
   try {
@@ -758,8 +612,9 @@ async function runMissingDataAudit() {
         FROM solis_battery_power_curve
         GROUP BY station_id, curve_date
       ) c ON e.station_id = c.station_id AND e.energy_date = c.curve_date
-      WHERE c.curve_date IS NULL
-         OR (e.energy_date < CURRENT_DATE AND (c.max_time < '23:45:00' OR c.pt_count < 260))
+      WHERE e.energy_date >= CURRENT_DATE - INTERVAL '30 days'
+        AND (c.curve_date IS NULL
+          OR (e.energy_date < CURRENT_DATE AND (c.max_time < '23:45:00' OR c.pt_count < 260)))
       ORDER BY e.station_id, e.energy_date DESC
     `);
 

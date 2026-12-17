@@ -149,12 +149,15 @@ export const AUTHORIZED_PLANTS: PlantInfo[] = [
 
 export async function getAuthorizedPlants(): Promise<PlantInfo[]> {
   try {
+    const testOnly = Boolean(process.env.TEST_DATABASE_URL && process.env.DATABASE_URL === process.env.TEST_DATABASE_URL);
+    const stationFilter = testOnly ? "WHERE station_id LIKE 'TEST-%'" : "";
     // Check which plants actually have telemetry records in Supabase and pull live status
     const res = await pool.query(`
       SELECT station_id, station_name, location, installed_capacity_kw,
              solar_power_kw, battery_soc, battery_power_kw, battery_direction, grid_power_kw, load_power_kw,
              summary, updated_at
       FROM solis_telemetry_latest
+      ${stationFilter}
     `);
     const dbStations = new Map<string, any>();
     res.rows.forEach((r) => dbStations.set(r.station_id, r));
@@ -172,6 +175,7 @@ export async function getAuthorizedPlants(): Promise<PlantInfo[]> {
         grid_power_kw,
         load_power_kw
       FROM solis_battery_power_curve
+      ${testOnly ? "WHERE station_id LIKE 'TEST-%'" : ""}
       ORDER BY station_id, timestamp_epoch DESC
     `);
     const curveMap = new Map<string, any>();
@@ -180,9 +184,18 @@ export async function getAuthorizedPlants(): Promise<PlantInfo[]> {
     // Current date in PKT
     const todayPkt = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
 
-    return AUTHORIZED_PLANTS.map((p) => {
-      const match = dbStations.get(p.id);
-      const curveMatch = curveMap.get(p.id);
+    return Array.from(dbStations.entries()).map(([stationId, match]) => {
+      const p = AUTHORIZED_PLANTS.find((item) => item.id === stationId) || {
+        id: stationId,
+        name: match.station_name || stationId,
+        location: match.location || "Pakistan",
+        capacityKwp: Number(match.installed_capacity_kw) || 0,
+        inverterCount: 1,
+        batteryInstalled: true,
+        dataloggerSn: match.datalogger_sn || "",
+        hasDataInDb: true,
+      };
+      const curveMatch = curveMap.get(stationId);
 
       if (match || curveMatch) {
         // A plant is only online today if its latest curve record is from today
@@ -381,7 +394,30 @@ export async function getPlantPowerCurve(
     );
 
     if (res.rows.length > 0) {
-      const missingLoadSeries = res.rows[0].load_missing_for_day;
+      // Raw telemetry can fill individual missing slots even when another
+      // slot in the same day already has a curve load value.
+      const missingLoadSeries = res.rows.some((row) => row.load_power_kw == null || Number(row.load_power_kw) === 0);
+      // Some production records after 12 Dec have load_power_kw = 0 in the
+      // derived curve, while the collector still stored totalLoadPower in the
+      // raw telemetry payload. Rebuild the 5-minute load series from that
+      // source before declaring load unavailable.
+      const rawLoadBySlot = new Map<number, number>();
+      if (missingLoadSeries) {
+        const rawLoadRes = await pool.query(`
+          SELECT FLOOR(EXTRACT(EPOCH FROM ((recorded_at AT TIME ZONE 'Asia/Karachi')::time)) / 300)::int AS slot,
+                 AVG(NULLIF(raw_data->>'totalLoadPower', '')::numeric)::float AS load_kw
+          FROM solis_telemetry
+          WHERE station_id = $1
+            AND recorded_at >= ($2::date::timestamp AT TIME ZONE 'Asia/Karachi')
+            AND recorded_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Karachi')
+            AND NULLIF(raw_data->>'totalLoadPower', '') IS NOT NULL
+          GROUP BY slot
+        `, [stationId, targetDate]);
+        rawLoadRes.rows.forEach((row) => {
+          const value = Number(row.load_kw);
+          if (Number.isFinite(value)) rawLoadBySlot.set(Number(row.slot), value);
+        });
+      }
       const today = new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Karachi"}).format(new Date());
       const live = targetDate === today ? await getLatestTelemetry(stationId) : null;
       const measured = live?.raw_data?.totalLoadPower;
@@ -394,6 +430,18 @@ export async function getPlantPowerCurve(
       return res.rows.map((r) => {
         const useLiveLoad = Number.isFinite(liveKw) && liveKw >= 0
           && liveBucket === `${r.curve_date} ${r.time_str.slice(0, 5)}`;
+        const [hours, minutes] = r.time_str.split(":").map(Number);
+        const rawLoad = rawLoadBySlot.get(hours * 12 + Math.floor(minutes / 5));
+        // Zero is a valid measured load. Only NULL means the curve has no
+        // stored load value; do not convert zero into "missing".
+        const storedLoad = r.load_power_kw == null ? null : Number(r.load_power_kw);
+        // The raw SolisCloud telemetry is the authoritative value whenever a
+        // slot exists in it.  Some collector runs wrote a zero into the
+        // derived curve before the load field was parsed, so preferring the
+        // derived zero hides valid 15-minute readings from the graph.
+        const resolvedLoad = useLiveLoad
+          ? liveKw
+          : (rawLoad != null ? rawLoad : (storedLoad ?? null));
         return {
           id: Number(r.id),
           station_id: r.station_id,
@@ -405,9 +453,9 @@ export async function getPlantPowerCurve(
           battery_soc: Number(r.battery_soc) || 0,
           solar_power_kw: Number(r.solar_power_kw) || 0,
           grid_power_kw: Number(r.grid_power_kw) || 0,
-          load_power_kw: useLiveLoad ? liveKw : Number(r.load_power_kw) || 0,
-          load_unavailable: missingLoadSeries && !useLiveLoad,
-          load_from_live: useLiveLoad,
+          load_power_kw: resolvedLoad ?? 0,
+          load_unavailable: resolvedLoad == null,
+          load_from_live: useLiveLoad || rawLoad != null,
           resolution_minutes: Number(r.resolution_minutes) || 5,
           sample_count: Number(r.sample_count) || 1,
         };
@@ -1485,6 +1533,21 @@ export async function getPlantOverviewData(): Promise<SolisOverviewResponse> {
     );
     const latestMap = new Map<string, any>();
     latestRes.rows.forEach((r) => latestMap.set(r.station_id, r));
+    const energyRes = await pool.query(`
+      SELECT station_id,
+        COALESCE(SUM(solar_pv_kwh) FILTER (WHERE energy_date = CURRENT_DATE), 0) AS daily_pv,
+        COALESCE(SUM(battery_charge_kwh) FILTER (WHERE energy_date = CURRENT_DATE), 0) AS daily_charge,
+        COALESCE(SUM(battery_discharge_kwh) FILTER (WHERE energy_date = CURRENT_DATE), 0) AS daily_discharge,
+        COALESCE(SUM(battery_charge_kwh) FILTER (WHERE energy_date >= CURRENT_DATE - INTERVAL '29 days'), 0) AS month_charge,
+        COALESCE(SUM(battery_discharge_kwh) FILTER (WHERE energy_date >= CURRENT_DATE - INTERVAL '29 days'), 0) AS month_discharge,
+        COALESCE(SUM(solar_pv_kwh), 0) AS total_pv,
+        COALESCE(SUM(battery_charge_kwh), 0) AS total_charge,
+        COALESCE(SUM(battery_discharge_kwh), 0) AS total_discharge
+      FROM solis_daily_energy
+      GROUP BY station_id
+    `);
+    const energyMap = new Map<string, any>();
+    energyRes.rows.forEach((r) => energyMap.set(r.station_id, r));
 
     const curveRes = await pool.query(`
       SELECT latest.*
@@ -1497,7 +1560,7 @@ export async function getPlantOverviewData(): Promise<SolisOverviewResponse> {
         ORDER BY timestamp_epoch DESC
         LIMIT 1
       ) latest
-    `, [ALL_SOLIS_OVERVIEW_PLANTS.map(plant => plant.id)]);
+    `, [latestRes.rows.map((plant) => plant.station_id)]);
     const curveMap = new Map<string, any>();
     curveRes.rows.forEach((r) => curveMap.set(r.station_id, r));
 
@@ -1516,9 +1579,23 @@ export async function getPlantOverviewData(): Promise<SolisOverviewResponse> {
     let offlineCount = 0;
     let alarmCount = 0;
 
-    const plants: SolisPlantOverviewItem[] = ALL_SOLIS_OVERVIEW_PLANTS.map((p) => {
-      const dbRow = latestMap.get(p.id);
+    const plants: SolisPlantOverviewItem[] = latestRes.rows.map((dbRow) => {
+      const p = ALL_SOLIS_OVERVIEW_PLANTS.find((item) => item.id === dbRow.station_id) || {
+        id: dbRow.station_id,
+        name: dbRow.station_name || dbRow.station_id,
+        address: dbRow.location || "Pakistan",
+        defaultCapacity: Number(dbRow.installed_capacity_kw) || 0,
+        inverterTotal: 1,
+        defaultStatus: "Online" as const,
+        owner: "—",
+        ownerContact: "—",
+        installer: "—",
+        installerContact: "—",
+        plantType: "Test Plant",
+        investmentType: "Synthetic",
+      };
       const curveRow = curveMap.get(p.id);
+      const energy = energyMap.get(p.id) || {};
       const raw = dbRow?.raw_data || {};
 
       let status: "Online" | "Offline" | "Alarm" = p.defaultStatus;
@@ -1548,18 +1625,18 @@ export async function getPlantOverviewData(): Promise<SolisOverviewResponse> {
       const livePower = status === "Online" ? (Number(curveRow?.solar_power_kw) || Number(dbRow?.solar_power_kw) || 0) : 0;
       const capacity = Number(dbRow?.installed_capacity_kw) || p.defaultCapacity;
 
-      const dailyYield = Number(raw.dayEnergy) || 0;
-      const dailyCharge = Number(raw.batteryTodayChargeEnergy) || 0;
-      const dailyDischarge = Number(raw.batteryTodayDischargeEnergy) || 0;
+      const dailyYield = Number(energy.daily_pv) || Number(raw.dayEnergy) || 0;
+      const dailyCharge = Number(energy.daily_charge) || Number(raw.batteryTodayChargeEnergy) || 0;
+      const dailyDischarge = Number(energy.daily_discharge) || Number(raw.batteryTodayDischargeEnergy) || 0;
 
-      let totalYieldVal = Number(raw.allEnergy) || 0;
+      let totalYieldVal = Number(energy.total_pv) || Number(raw.allEnergy) || 0;
       let totalYieldStr = raw.allEnergyStr
         ? `${totalYieldVal}${raw.allEnergyStr}`
         : totalYieldVal >= 1000
           ? `${(totalYieldVal / 1000).toFixed(3)}MWh`
           : `${totalYieldVal.toFixed(1)}kWh`;
 
-      let totalChargeVal = Number(raw.batteryChargeTotalEnergy) || 0;
+      let totalChargeVal = Number(energy.total_charge) || Number(raw.batteryChargeTotalEnergy) || 0;
       let totalChargeStr = raw.batteryChargeTotalEnergyStr
         ? `${totalChargeVal}${raw.batteryChargeTotalEnergyStr}`
         : totalChargeVal >= 1000
@@ -1567,23 +1644,21 @@ export async function getPlantOverviewData(): Promise<SolisOverviewResponse> {
           : `${totalChargeVal.toFixed(0)}kWh`;
 
       // Convert monthly kWh to MWh if unit is kWh
-      const monthChargeRaw = Number(raw.batteryChargeMonthEnergy) || 0;
+      const monthChargeRaw = Number(energy.month_charge) || Number(raw.batteryChargeMonthEnergy) || 0;
       const mChargeMwh = raw.batteryChargeMonthEnergyStr === "kWh" || monthChargeRaw > 100 ? monthChargeRaw / 1000 : monthChargeRaw;
 
-      const monthDischargeRaw = Number(raw.batteryDischargeMonthEnergy) || 0;
+      const monthDischargeRaw = Number(energy.month_discharge) || Number(raw.batteryDischargeMonthEnergy) || 0;
       const mDischargeMwh = raw.batteryDischargeMonthEnergyStr === "kWh" || monthDischargeRaw > 100 ? monthDischargeRaw / 1000 : monthDischargeRaw;
 
       // Convert total charge/discharge to MWh
-      const allChargeRaw = Number(raw.batteryChargeTotalEnergy) || 0;
+      const allChargeRaw = Number(energy.total_charge) || Number(raw.batteryChargeTotalEnergy) || 0;
       const aChargeMwh = raw.batteryChargeTotalEnergyStr === "kWh" || allChargeRaw > 100 ? allChargeRaw / 1000 : allChargeRaw;
 
-      const allDischargeRaw = Number(raw.batteryDischargeTotalEnergy) || 0;
+      const allDischargeRaw = Number(energy.total_discharge) || Number(raw.batteryDischargeTotalEnergy) || 0;
       const aDischargeMwh = raw.batteryDischargeTotalEnergyStr === "kWh" || allDischargeRaw > 100 ? allDischargeRaw / 1000 : allDischargeRaw;
 
       totalPowerKw += livePower;
-      if (productionPlantIds.has(p.id)) {
-        totalCapacityKwp += capacity;
-      }
+      totalCapacityKwp += capacity;
       totalDailyCharge += dailyCharge;
       totalDailyDischarge += dailyDischarge;
       totalMonthlyCharge += mChargeMwh;
@@ -1625,7 +1700,6 @@ export async function getPlantOverviewData(): Promise<SolisOverviewResponse> {
       };
     });
 
-    const storagePlantIds = ["1298491919450797504", "1298491919450740581"];
     let storageDailyCharge = 0;
     let storageDailyDischarge = 0;
     let storageMonthlyCharge = 0;
@@ -1634,10 +1708,8 @@ export async function getPlantOverviewData(): Promise<SolisOverviewResponse> {
     let storageTotalDischarge = 0;
 
     plants.forEach((p) => {
-      if (storagePlantIds.includes(p.id)) {
-        storageDailyCharge += p.dailyChargeKwh;
-        storageDailyDischarge += p.dailyDischargeKwh;
-      }
+      storageDailyCharge += p.dailyChargeKwh;
+      storageDailyDischarge += p.dailyDischargeKwh;
     });
 
     const summary: SolisOverviewSummary = {

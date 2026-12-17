@@ -22,6 +22,10 @@ export default function Solis3DReportView() {
   const [plants, setPlants] = useState<{ id: string; name: string }[]>([{ id: MENU_KARACHI, name: "Menu Karachi Office" }]);
   const [plantId, setPlantId] = useState(MENU_KARACHI);
   const [showAnomalies, setShowAnomalies] = useState(true);
+  const numeric = (value: unknown) => {
+    const result = Number(value);
+    return Number.isFinite(result) ? result : 0;
+  };
 
   useEffect(() => {
     fetch("/api/plants").then(response => response.json()).then(data => {
@@ -45,7 +49,7 @@ export default function Solis3DReportView() {
       return date.toISOString().slice(0, 10);
     });
     Promise.all(dates.map(async date => {
-      const response = await fetch(`/api/telemetry/curve?stationId=${plantId}&range=day&date=${date}`, { signal: controller.signal });
+      const response = await fetch(`/api/telemetry/curve?stationId=${encodeURIComponent(plantId)}&range=day&date=${date}&_=${Date.now()}`, { signal: controller.signal, cache: "no-store" });
       if (!response.ok) throw new Error("Telemetry request failed");
       const data = await response.json();
       return (data?.chartData?.timeLabels || []).map((label: string, index: number) => {
@@ -53,15 +57,15 @@ export default function Solis3DReportView() {
         const batteryValue = Number(data.chartData.batteryData?.[index] ?? 0);
         return {
           label, day: date,
-          pv: data.chartData.pvData?.[index] ?? 0,
+          pv: numeric(data.chartData.pvData?.[index]),
           grid: gridValue,
           battery: batteryValue,
-          load: data.chartData.loadData?.[index] ?? 0,
-          import: data.chartData.importData?.[index] ?? data.chartData.import?.[index] ?? Math.max(gridValue, 0),
+          load: numeric(data.chartData.loadData?.[index]),
+          import: numeric(data.chartData.importData?.[index] ?? data.chartData.import?.[index] ?? Math.max(gridValue, 0)),
           export: (() => { const value = Number(data.chartData.exportData?.[index] ?? data.chartData.export?.[index] ?? -Math.max(-gridValue, 0)); return value > 0 ? -value : value; })(),
-          charge: data.chartData.chargeData?.[index] ?? data.chartData.charge?.[index] ?? Math.max(batteryValue, 0),
+          charge: numeric(data.chartData.chargeData?.[index] ?? data.chartData.charge?.[index] ?? Math.max(batteryValue, 0)),
           discharge: (() => { const value = Number(data.chartData.dischargeData?.[index] ?? data.chartData.discharge?.[index] ?? -Math.max(-batteryValue, 0)); return value > 0 ? -value : value; })(),
-          consumption: data.chartData.consumptionData?.[index] ?? data.chartData.consumption?.[index] ?? data.chartData.loadData?.[index] ?? 0,
+          consumption: numeric(data.chartData.consumptionData?.[index] ?? data.chartData.consumption?.[index] ?? data.chartData.loadData?.[index]),
         };
       });
     })).then(results => { setPoints(results.flat()); setLoading(false); }).catch(error => { if (error.name !== "AbortError") { setPoints([]); setLoadError(true); setLoading(false); } });
@@ -114,13 +118,14 @@ export default function Solis3DReportView() {
     }));
     const selectedValues = points.flatMap(point => metrics.filter(metric => visibleMetrics.has(metric[0])).map(metric => Number(point[metric[1]] ?? 0)));
     const maxValue = Math.max(...selectedValues, 0);
+    const maxAbsValue = Math.max(...selectedValues.map(value => Math.abs(value)), 1);
     const peakIndex = selectedValues.indexOf(maxValue);
     const peakPoint = points[peakIndex];
     const minValue = Math.min(...selectedValues, 0);
     const zeroPlane = { name: "Zero power", type: "surface", data: [[0, 0, 0], [Math.max(times.length - 1, 1), 0, 0], [0, Math.max(daysAxis.length - 1, 1), 0], [Math.max(times.length - 1, 1), Math.max(daysAxis.length - 1, 1), 0]], shading: "color", itemStyle: { color: "#94a3b8", opacity: 0.12 }, wireframe: { show: false } };
     const anomalyPoints = renderedPoints.filter(point => Number(point.pv ?? 0) < 5 && Number(point.load ?? 0) > 10).map(point => [times.indexOf(point.label), daysAxis.indexOf(point.day), Number(point.pv ?? 0)]);
     const pointTooltip = (params: any) => { const value = params?.value || []; const point = points.find(item => times[value[0]] === item.label && daysAxis[value[1]] === item.day); if (!point) return ""; return `<div style="padding:10px 12px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;color:#0f172a"><strong>${point.day} · ${point.label}</strong><br/>PV: ${point.pv ?? "—"} kW<br/>Import: ${point.import ?? "—"} kW<br/>Export: ${point.export ?? "—"} kW<br/>Charge: ${point.charge ?? "—"} kW<br/>Discharge: ${point.discharge ?? "—"} kW<br/>Consumption: ${point.consumption ?? "—"} kW</div>`; };
-    chartV2.setOption({ ...baseOption, backgroundColor: "#ffffff", legend: { show: false }, tooltip: { trigger: "item", formatter: pointTooltip }, xAxis3D: { type: "value", name: "Time of Day", min: 0, max: Math.max(times.length - 1, 1), axisLine: { lineStyle: { color: "#94a3b8" } }, splitLine: { lineStyle: { color: "#e2e8f0" } }, axisLabel: { color: "#64748b", formatter: (value: number) => times[Math.round(value)] || "" } }, yAxis3D: { type: "category", name: "Date", data: daysAxis.map(day => day.replace(/^(\\d{4})-(\\d{2})-(\\d{2})$/, "$2/$3")), axisLine: { lineStyle: { color: "#94a3b8" } }, splitLine: { lineStyle: { color: "#e2e8f0" } }, axisLabel: { color: "#64748b" } }, zAxis3D: { ...baseOption.zAxis3D, name: "Power (kW)", min: minValue, max: Math.max(maxValue, 1), axisLine: { lineStyle: { color: "#94a3b8" } }, axisLabel: { color: "#64748b" } }, grid3D: { ...baseOption.grid3D, boxWidth: 360, boxDepth: 190, boxHeight: 210, axisLine: { lineStyle: { color: "#94a3b8" } }, splitLine: { lineStyle: { color: "#e2e8f0" } }, viewControl: { ...baseOption.grid3D.viewControl, autoRotate, alpha: 24, beta: 35, distance: 300 }, light: { main: { intensity: 1.8, shadow: true }, ambient: { intensity: 0.65 } } }, series: [...selectedSeries, zeroPlane, ...(showAnomalies ? [{ name: "PV anomaly", type: "scatter3D", data: anomalyPoints, symbolSize: 5, itemStyle: { color: "#ef4444" } }] : [])] });
+    chartV2.setOption({ ...baseOption, backgroundColor: "#ffffff", legend: { show: false }, tooltip: { trigger: "item", formatter: pointTooltip }, xAxis3D: { type: "value", name: "Time of Day", min: 0, max: Math.max(times.length - 1, 1), axisLine: { lineStyle: { color: "#94a3b8" } }, splitLine: { lineStyle: { color: "#e2e8f0" } }, axisLabel: { color: "#64748b", formatter: (value: number) => times[Math.round(value)] || "" } }, yAxis3D: { type: "category", name: "Date", data: daysAxis.map(day => day.replace(/^(\\d{4})-(\\d{2})-(\\d{2})$/, "$2/$3")), axisLine: { lineStyle: { color: "#94a3b8" } }, splitLine: { lineStyle: { color: "#e2e8f0" } }, axisLabel: { color: "#64748b" } }, zAxis3D: { ...baseOption.zAxis3D, name: "Power (kW)", min: Math.min(minValue, -maxAbsValue), max: Math.max(maxValue, maxAbsValue), axisLine: { lineStyle: { color: "#94a3b8" } }, axisLabel: { color: "#64748b" } }, grid3D: { ...baseOption.grid3D, boxWidth: 360, boxDepth: 190, boxHeight: 210, axisLine: { lineStyle: { color: "#94a3b8" } }, splitLine: { lineStyle: { color: "#e2e8f0" } }, viewControl: { ...baseOption.grid3D.viewControl, autoRotate, alpha: 24, beta: 35, distance: 300 }, light: { main: { intensity: 1.8, shadow: true }, ambient: { intensity: 0.65 } } }, series: [...selectedSeries, zeroPlane, ...(showAnomalies ? [{ name: "PV anomaly", type: "scatter3D", data: anomalyPoints, symbolSize: 5, itemStyle: { color: "#ef4444" } }] : [])] });
     chart.setOption({ xAxis3D: { nameGap: 72, axisLabel: { margin: 18 } }, yAxis3D: { type: "category", name: "Date", nameGap: 78, data: spacedDays, axisLabel: { margin: 18 } }, zAxis3D: { nameGap: 72, axisLabel: { margin: 18 } }, grid3D: { boxWidth: 300, boxDepth: 180, boxHeight: 170 } });
     chartV2.setOption({ xAxis3D: { nameGap: 72, axisLabel: { margin: 18 } }, yAxis3D: { type: "category", name: "Date", nameGap: 78, data: spacedDays, axisLabel: { margin: 18 } }, zAxis3D: { nameGap: 72, axisLabel: { margin: 18 } }, grid3D: { boxWidth: 420, boxDepth: 260, boxHeight: 260 } });
     const resize = () => chart.resize();

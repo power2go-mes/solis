@@ -577,6 +577,22 @@ export default function SolisDeviceOverviewPage({
 
   // Refresh animation state
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [fleetInverters, setFleetInverters] = useState<DeviceInverterItem[]>([]);
+  const [fleetBatteries, setFleetBatteries] = useState<DeviceBatteryItem[]>([]);
+  const inverterCatalog = fleetInverters.length ? fleetInverters : INITIAL_INVERTERS;
+  const batteryCatalog = fleetBatteries.length ? fleetBatteries : INITIAL_BATTERIES;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/devices/fleet", { cache: "no-store", signal: controller.signal })
+      .then((response) => response.json())
+      .then((data) => {
+        if (!data.success) return;
+        setFleetInverters((data.inverters || []).map((row: any) => ({ status: "Online", name: row.inverter_model || "Inverter", sn: row.inverter_sn, ratedPowerKw: Number(row.installed_capacity_kw) || 0, powerKw: Number(row.solar_power_kw) || 0, dailyYieldKwh: Number(row.solar_yield_today_kwh) || 0, totalYieldMwh: 0, plantName: row.station_name || row.station_id, plantId: row.station_id, warrantyExpiry: "—", updateTime: row.updated_at || "—", commissioningDate: "—" })));
+        setFleetBatteries((data.batteries || []).map((row: any) => ({ status: "Online", name: "Battery", sn: row.battery_sn, model: row.battery_type || "Battery", capacityKwh: Number(row.rated_kwh) || 0, socPercent: Number(row.soc_percent) || 0, powerKw: Number(row.bms_power_kw) || 0, voltageV: Number(row.battery_voltage) || 0, temperatureC: Number(row.avg_temp_c) || 0, plantName: row.station_name || row.station_id, plantId: row.station_id, warrantyExpiry: "—" })));
+      }).catch(() => undefined);
+    return () => controller.abort();
+  }, []);
 
   const [deviceTelemetry, setDeviceTelemetry] = useState<{
     inverters: {sn: string; powerKw: number | null; recordedAt: string | null; model?: string | null; state?: string | null; alarmState?: string | null; dailyYieldKwh?: number | null; ratedPowerKw?: number | string | null}[];
@@ -584,7 +600,7 @@ export default function SolisDeviceOverviewPage({
   }>({inverters: [], batteries: []});
   const loadDeviceTelemetry = useCallback(async (signal?: AbortSignal) => {
     const params = new URLSearchParams();
-    for (const device of [...INITIAL_INVERTERS, ...INITIAL_BATTERIES]) params.append("sn", device.sn);
+    for (const device of [...inverterCatalog, ...batteryCatalog]) params.append("sn", device.sn);
     try {
       const response = await fetch(`/api/devices/telemetry?${params}`, {cache: "no-store", signal});
       if (!response.ok) return;
@@ -593,7 +609,7 @@ export default function SolisDeviceOverviewPage({
     } catch (error) {
       if (!signal?.aborted) console.error("Error refreshing device telemetry:", error);
     }
-  }, []);
+  }, [inverterCatalog, batteryCatalog]);
   useEffect(() => {
     const controller = new AbortController();
     loadDeviceTelemetry(controller.signal);
@@ -601,7 +617,7 @@ export default function SolisDeviceOverviewPage({
   }, [loadDeviceTelemetry]);
   useBackgroundRefresh(loadDeviceTelemetry, 30_000);
 
-  const batteries = useMemo(() => INITIAL_BATTERIES.map(battery => {
+  const batteries = useMemo(() => batteryCatalog.map(battery => {
     const live = deviceTelemetry.batteries.find(row => row.sn === battery.sn);
     return live ? {
       ...battery,
@@ -610,7 +626,7 @@ export default function SolisDeviceOverviewPage({
       temperatureC: live.temperatureC ?? battery.temperatureC,
       socPercent: live.socPercent ?? battery.socPercent,
     } : battery;
-  }), [deviceTelemetry.batteries]);
+  }), [batteryCatalog, deviceTelemetry.batteries]);
 
   const formatReading = (value: number | null | undefined, unit: string) =>
     value == null ? "—" : `${value} ${unit}`;
@@ -625,7 +641,7 @@ export default function SolisDeviceOverviewPage({
 
   // Filtered inverters
   const filteredInverters = useMemo(() => {
-    return INITIAL_INVERTERS.map(inverter => {
+    return inverterCatalog.map(inverter => {
       const live = deviceTelemetry.inverters.find(row => row.sn === inverter.sn);
       return live ? {
         ...inverter,
@@ -708,8 +724,8 @@ export default function SolisDeviceOverviewPage({
 
   const backToDevices = onBackFromPlantDevice ?? (() => setDetailMode(null));
   if (detailMode) {
-    const directory = detailMode === "battery" ? INITIAL_BATTERIES
-      : detailMode === "inverter" ? INITIAL_INVERTERS
+    const directory = detailMode === "battery" ? batteryCatalog
+      : detailMode === "inverter" ? inverterCatalog
       : detailMode === "meter" ? INITIAL_METERS : INITIAL_DATALOGGERS;
     const entry = directory.find(device => device.sn === activeSn);
     const plant = sourcePlant ?? plants.find(item =>

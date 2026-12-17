@@ -51,6 +51,7 @@ solis_telemetry_latest.json
 daemon.log
 logs/
 scratch/
+dashboard/.solis_session.json
 
 
 

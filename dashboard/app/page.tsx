@@ -493,6 +493,7 @@ function SolisCloudDashboard() {
               /* ============================================================== */
               <div className="space-y-4 animate-in fade-in duration-200">
                 <SolisClientDashboard
+                  key={selectedPlantId}
                   onOpenDevice={openPlantDevice}
                   selectedPlantId={selectedPlantId}
                   plantsList={plantsList}

@@ -253,7 +253,9 @@ export async function executeLiveSync() {
       const batteryPowerArray = dayData.batteryPower || [];
       const gridPowerArray = dayData.psum || dayData.gridPowerList || [];
       const loadPowerArray =
-        (dayData.totalAndSmartLoadPowerList && dayData.totalAndSmartLoadPowerList.length > 0)
+        (dayData.consumeEnergy && dayData.consumeEnergy.length > 0)
+          ? dayData.consumeEnergy
+          : (dayData.totalAndSmartLoadPowerList && dayData.totalAndSmartLoadPowerList.length > 0)
           ? dayData.totalAndSmartLoadPowerList
           : (dayData.familyLoadPowerList && dayData.familyLoadPowerList.length > 0)
           ? dayData.familyLoadPowerList
@@ -279,13 +281,15 @@ export async function executeLiveSync() {
         const sW = curveValue(solarPowerArray[idx]);
         const bW = curveValue(batteryPowerArray[idx]);
         const gW = curveValue(gridPowerArray[idx]);
-        let lW = curveValue(loadPowerArray[idx]);
+        const rawLoad = loadPowerArray[idx];
+        const hasLoad = rawLoad !== null && rawLoad !== undefined && rawLoad !== "" && rawLoad?.data !== null && rawLoad?.data !== undefined;
+        let lW = hasLoad ? curveValue(rawLoad) : null;
         const sc = curveValue(socArray[idx]);
 
         const sKw = sW / 1000;
         const bKw = bW / 1000;
         const gKw = gW / 1000;
-        let lKw = lW / 1000;
+        let lKw = lW === null ? null : lW / 1000;
 
         let bState = "Idle";
         if (bKw > 0.05) bState = "Charging";
@@ -293,13 +297,9 @@ export async function executeLiveSync() {
 
         const mixLoadKw = Number(mix.totalLoadPower || mix.familyLoadPower || mix.totalAndSmartLoadPower || 0);
 
-        if (lKw <= 0) {
-          const calculatedLoadKw = sKw - bKw - gKw;
-          lKw = idx === timeArray.length - 1 && mixLoadKw > 0
-            ? mixLoadKw
-            : Math.max(0, calculatedLoadKw);
-          lW = lKw * 1000;
-        }
+        // Do not synthesize load from PV/battery/grid. SolisCloud's load
+        // channel can be absent; preserving NULL is safer than storing a
+        // plausible but incorrect value.
 
         curveRows.push({
           stationId: p.id,
@@ -325,7 +325,7 @@ export async function executeLiveSync() {
           batState: bState,
           soc: sc,
           gridKw: gKw,
-          loadKw: lKw,
+        loadKw: lKw,
         };
       }
 
@@ -340,7 +340,7 @@ export async function executeLiveSync() {
       const mixLoadKw = Number(mix.totalLoadPower || mix.familyLoadPower || mix.totalAndSmartLoadPower || 0);
       const liveLoadKw = mixLoadKw > 0
         ? mixLoadKw
-        : (latestCurvePoint && latestCurvePoint.loadKw > 0 ? latestCurvePoint.loadKw : Math.max(0, liveSolarKw + (liveBatState === "Discharging" ? liveBatKw : -liveBatKw) - liveGridKw));
+        : (latestCurvePoint?.loadKw ?? null);
 
       const telemetryLatestUpsertSql = `
         INSERT INTO solis_telemetry_latest (

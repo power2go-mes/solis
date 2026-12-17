@@ -68,6 +68,16 @@ function getPktDateStr() {
 }
 
 export async function GET(request: NextRequest) {
+  // Live telemetry is owned by solis_auto_daemon.js. Keeping this legacy route
+  // write-disabled prevents a second, differently-mapped writer from
+  // overwriting production telemetry.
+  return NextResponse.json({
+    success: false,
+    disabled: true,
+    message: "Legacy sync route disabled; use the single Solis daemon writer.",
+  }, { status: 410 });
+
+  /* Legacy writer retained temporarily for reference; do not execute. */
   try {
     const todayDateStr = getPktDateStr();
     let updatedCount = 0;

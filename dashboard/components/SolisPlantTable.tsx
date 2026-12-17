@@ -198,12 +198,8 @@ export default function SolisPlantTable({
       "Plant Name",
       "Address",
       "Weather",
-      "Owner",
-      "Owner Contact",
       "Inverters Online",
       "Inverters Total",
-      "Installer",
-      "Installer Contact",
       "Capacity (kWp)",
       "Daily Yield (kWh)",
       "Daily Charge (kWh)",
@@ -218,12 +214,8 @@ export default function SolisPlantTable({
       `"${p.name}"`,
       `"${p.address}"`,
       p.weatherCondition || p.weather,
-      `"${p.owner}"`,
-      `"${p.ownerContact}"`,
       p.inverterOnline,
       p.inverterTotal,
-      `"${p.installer}"`,
-      `"${p.installerContact}"`,
       p.capacityKwp,
       p.dailyYieldKwh,
       p.dailyChargeKwh,
@@ -403,11 +395,7 @@ export default function SolisPlantTable({
                 </div>
               </th>
               <th className="py-3 px-3.5 whitespace-nowrap">Weather</th>
-              <th className="py-3 px-3.5 whitespace-nowrap">Owner</th>
-              <th className="py-3 px-3.5 whitespace-nowrap">Owner's Contact</th>
               <th className="py-3 px-3.5 whitespace-nowrap">Inverter Online/Total</th>
-              <th className="py-3 px-3.5 whitespace-nowrap">Installer</th>
-              <th className="py-3 px-3.5 whitespace-nowrap">Installer's Contact</th>
               <th
                 onClick={() => handleSort("dailyYieldKwh")}
                 className="py-3 px-3.5 whitespace-nowrap cursor-pointer hover:text-slate-800 group"
@@ -604,31 +592,11 @@ export default function SolisPlantTable({
                       </div>
                     </td>
 
-                    {/* Owner */}
-                    <td className="py-3.5 px-3.5 whitespace-nowrap text-slate-600 font-normal">
-                      {plant.owner || "--"}
-                    </td>
-
-                    {/* Owner's Contact */}
-                    <td className="py-3.5 px-3.5 whitespace-nowrap text-slate-500 text-[11px] max-w-[160px] truncate">
-                      {plant.ownerContact || "--"}
-                    </td>
-
                     {/* Inverter Online/Total (Distinctive Orange font) */}
                     <td className="py-3.5 px-3.5 whitespace-nowrap">
                       <span className="font-semibold text-[#10b981]">
                         {plant.inverterOnline}/{plant.inverterTotal}
                       </span>
-                    </td>
-
-                    {/* Installer */}
-                    <td className="py-3.5 px-3.5 whitespace-nowrap text-slate-600 font-normal">
-                      {plant.installer || "--"}
-                    </td>
-
-                    {/* Installer's Contact */}
-                    <td className="py-3.5 px-3.5 whitespace-nowrap text-slate-500 text-[11px] max-w-[160px] truncate">
-                      {plant.installerContact || "--"}
                     </td>
 
                     {/* Daily Yield */}

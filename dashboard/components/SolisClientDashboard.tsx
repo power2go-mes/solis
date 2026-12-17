@@ -271,6 +271,7 @@ export default function SolisClientDashboard({
   const [telemetry, setTelemetry] = useState<TelemetryLatest | null>(null);
   const [dayCurveData, setDayCurveData] = useState<ChartSeriesData | null>(null);
   const [dayDailyEnergy, setDayDailyEnergy] = useState<DailyEnergyRecord | null>(null);
+  const dataScopeRef = useRef("");
   const [monthData, setMonthData] = useState<EnergyBreakdownResult | null>(null);
   const [yearData, setYearData] = useState<EnergyBreakdownResult | null>(null);
   const [lifetimeData, setLifetimeData] = useState<EnergyBreakdownResult | null>(null);
@@ -649,6 +650,7 @@ export default function SolisClientDashboard({
   // Load Day Curve Data and Day Energy Totals
   const {remember: rememberDayCurve, refresh: refreshLiveDayCurve} = useLivePlantCurve(selectedPlantId, currentDate, setDayCurveData);
   const loadDayCurve = useCallback(async () => {
+    const requestScope = `${selectedPlantId}:${currentDate}`;
     try {
       const ttl = currentDate === getPktDateStr() ? 45_000 : 600_000;
       const [curveRes, dailyRes] = await Promise.all([
@@ -664,6 +666,7 @@ export default function SolisClientDashboard({
 
       if (dailyRes.ok) {
         const dData = await dailyRes.json();
+        if (dataScopeRef.current !== requestScope) return;
         if (dData.success && dData.records && dData.records.length > 0) {
           setDayDailyEnergy(dData.records[0]);
         } else {
@@ -673,6 +676,7 @@ export default function SolisClientDashboard({
 
       if (curveRes.ok) {
         const cData = await curveRes.json();
+        if (dataScopeRef.current !== requestScope) return;
         if (cData.success && cData.chartData && cData.chartData.timeLabels && cData.chartData.timeLabels.length > 0) {
           rememberDayCurve(cData.chartData);
           return;
@@ -684,6 +688,16 @@ export default function SolisClientDashboard({
       setDayCurveData(getFallbackDayCurve(currentDate));
     }
   }, [selectedPlantId, currentDate, getFallbackDayCurve, rememberDayCurve]);
+
+  // Clear the previous plant's values immediately when switching plants or
+  // dates. This prevents stale curves/telemetry from remaining on screen while
+  // the new station is loading.
+  useEffect(() => {
+    dataScopeRef.current = `${selectedPlantId}:${currentDate}`;
+    setTelemetry(null);
+    setDayCurveData(null);
+    setDayDailyEnergy(null);
+  }, [selectedPlantId, currentDate]);
 
   // Load Month Breakdown Data
   const loadMonthData = useCallback(async () => {
@@ -1467,20 +1481,23 @@ export default function SolisClientDashboard({
   })();
 
   // Live telemetry metrics for the 3D House - seamlessly synchronized with live curve graph data
-  const liveSolar = telemetry && telemetry.solar_power_kw !== undefined && telemetry.solar_power_kw !== null
-    ? Number(telemetry.solar_power_kw)
+  const liveSolarValue = Number(telemetry?.solar_power_kw);
+  const liveSolar = Number.isFinite(liveSolarValue) && liveSolarValue !== 0
+    ? liveSolarValue
     : (curvePv !== null ? curvePv : 0);
 
-  const liveLoad = telemetry && telemetry.load_power_kw !== undefined && telemetry.load_power_kw !== null
-    ? Number(telemetry.load_power_kw)
+  const liveLoadValue = Number(telemetry?.load_power_kw);
+  const liveLoad = Number.isFinite(liveLoadValue) && liveLoadValue !== 0
+    ? liveLoadValue
     : (curveLoad !== null ? curveLoad : 0);
 
   const liveBatterySoc = telemetry && telemetry.battery_soc !== undefined && telemetry.battery_soc !== null && Number(telemetry.battery_soc) > 0
     ? Number(telemetry.battery_soc)
     : (curveSoc !== null && curveSoc > 0 ? curveSoc : (Number((telemetry as any)?.raw_data?.batteryPercent || 0) || 100));
 
-  const liveBatteryKw = telemetry && telemetry.battery_power_kw !== undefined && telemetry.battery_power_kw !== null
-    ? Number(telemetry.battery_power_kw)
+  const liveBatteryValue = Number(telemetry?.battery_power_kw);
+  const liveBatteryKw = Number.isFinite(liveBatteryValue) && liveBatteryValue !== 0
+    ? liveBatteryValue
     : (curveBat !== null ? curveBat : 0);
 
   const liveBatteryState = telemetry?.battery_direction
