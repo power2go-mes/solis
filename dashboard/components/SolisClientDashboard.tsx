@@ -634,11 +634,12 @@ export default function SolisClientDashboard({
 
   // Load telemetry latest for the house diagram and top indicators
   const loadTelemetry = useCallback(async () => {
+    const scope = dataScopeRef.current;
     try {
-      const res = await fetchDashboardData(`/api/telemetry/latest?stationId=${selectedPlantId}&fields=dashboard`, 10_000);
-      if (res.ok) {
+      const res = await fetchDashboardData(`/api/telemetry/latest?stationId=${selectedPlantId}&fields=dashboard`, 0);
+      if (res.ok && dataScopeRef.current === scope) {
         const data = await res.json();
-        if (data.success && data.telemetry) {
+        if (data.success && data.telemetry && dataScopeRef.current === scope) {
           setTelemetry(data.telemetry);
         }
       }
