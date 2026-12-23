@@ -262,6 +262,7 @@ async function uploadCurveBatch(rows) {
 }
 
 async function run() {
+  const cycleRecordedAt = new Date(Math.floor(Date.now() / 300000) * 300000);
   const todayDateStr = getPktDateStr();
   const todayMonthStr = getPktMonthStr();
 
@@ -783,8 +784,8 @@ async function run() {
               $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
               $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
               $21, $22, $23, $24, $25, $26, $27, $28, $29, $30,
-              $31, $32, $33, $34, $35, $36, $37, $38, $39, NOW()
-            )`,
+              $31, $32, $33, $34, $35, $36, $37, $38, $39, $40
+            ) ON CONFLICT (station_id, inverter_sn, battery_sn, recorded_at) DO NOTHING`,
             [
               stationId,
               sn,
@@ -825,6 +826,7 @@ async function run() {
               b.bmsFcv ?? 0,
               b.bmsAcv ?? 0,
               JSON.stringify(b),
+              cycleRecordedAt,
             ]
           ).catch(() => null);
           bmsRacksSynced++;

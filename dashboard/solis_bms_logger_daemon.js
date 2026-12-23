@@ -124,6 +124,7 @@ const FLEET_PLANTS = [
 
 async function collectBmsTelemetryCycle() {
   const timestamp = new Date().toISOString();
+  const cycleRecordedAt = new Date(Math.floor(Date.now() / 300000) * 300000);
   console.log(`[${timestamp}] --- Starting 5-Minute BMS Telemetry Log Cycle ---`);
 
   try {
@@ -158,26 +159,27 @@ async function collectBmsTelemetryCycle() {
                 uvp_protection_v, ovp_protection_v, fcv_float_v, acv_absorption_v,
                 raw
               ) VALUES (
-                $1, $2, $3, NOW(),
-                $4, $5, $6, $7,
-                $8, $9, $10,
-                $11, $12, $13,
-                $14, $15, $16, $17,
-                $18, $19, $20,
-                $21, $22,
-                $23, $24, $25,
-                $26, $27,
-                $28, $29, $30, $31,
-                $32, $33, $34,
-                $35, $36, $37, $38,
-                $39
-              );
+                $1, $2, $3, $4,
+                $5, $6, $7, $8,
+                $9, $10, $11,
+                $12, $13, $14,
+                $15, $16, $17, $18,
+                $19, $20, $21,
+                $22, $23,
+                $24, $25, $26,
+                $27, $28,
+                $29, $30, $31, $32,
+                $33, $34, $35,
+                $36, $37, $38, $39,
+                $40
+              ) ON CONFLICT (station_id, inverter_sn, battery_sn, recorded_at) DO NOTHING;
             `;
 
             const values = [
               plant.stationId,
               sn,
               b.batterySn || `${sn}BAT01`,
+              cycleRecordedAt,
               b.batteryCapacitySoc ?? 0,
               b.batteryHealthSoh ?? 100,
               b.bmsBmsState ?? b.bmsState ?? 0,
