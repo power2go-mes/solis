@@ -5,6 +5,7 @@ import https from "https";
 import crypto from "crypto";
 import * as XLSX from "xlsx";
 import { formatReportNumber, normalizeReportNumber } from "@/lib/reportNumberFormat";
+import { pool } from "@/lib/db";
 
 const SOLIS_HMAC_SECRET = "5704383536604a8bb94c83ebc059aa8c";
 const SOLIS_KEY_ID = "2424";
@@ -160,6 +161,14 @@ const KNOWN_PLANTS_CONFIG: Record<string, PlantConfig> = {
     startDate: "2026-11-18",
     cacheFileName: "p2g_15kw_temperature_history.json",
     city: "Karachi, Pakistan",
+  },
+  "1298491919451011621": {
+    id: "1298491919451011621", name: "Najeeb omar", inverters: ["1033310268130488"],
+    inverterId: "1033310268130488", startDate: "2026-11-17", city: "Karachi, Pakistan",
+  },
+  "1298491919450021639": {
+    id: "1298491919450021639", name: "Adnan home", inverters: ["1053050256160016"],
+    inverterId: "1053050256160016", startDate: "2026-09-19", city: "Pakistan",
   },
 };
 
@@ -331,6 +340,25 @@ export async function GET(req: NextRequest) {
     }
 
     const totalDays = dailyRecords.length;
+    const savedHistory = await pool.query(`
+      SELECT recorded_at::date::text AS date, battery_sn, inverter_sn,
+        MIN(min_temp_c)::float AS min_temp_c, MAX(max_temp_c)::float AS max_temp_c,
+        AVG(avg_temp_c)::float AS avg_temp_c,
+        (array_agg(min_temp_location ORDER BY min_temp_c ASC NULLS LAST, recorded_at DESC))[1] AS min_temp_location,
+        (array_agg(max_temp_location ORDER BY max_temp_c DESC NULLS LAST, recorded_at DESC))[1] AS max_temp_location
+      FROM solis_bms_telemetry
+      WHERE station_id = $1 AND recorded_at::date <= $2::date
+        AND battery_sn IS NOT NULL AND battery_sn <> ''
+        AND (min_temp_c IS NOT NULL OR max_temp_c IS NOT NULL OR avg_temp_c IS NOT NULL)
+      GROUP BY recorded_at::date, battery_sn, inverter_sn ORDER BY recorded_at::date, battery_sn
+    `, [plantId, todayStr]);
+    const savedByDateBattery = new Map<string, any>();
+    const savedByDateInverter = new Map<string, any>();
+    for (const row of savedHistory.rows) {
+      savedByDateBattery.set(`${row.date}|${row.battery_sn}`, row);
+      savedByDateInverter.set(`${row.date}|${row.inverter_sn}`, row);
+    }
+    const savedDates = [...new Set(savedHistory.rows.map((row: any) => row.date))].map((date) => ({ date }));
 
     // 5. Build Excel Workbook
     const wb = XLSX.utils.book_new();
@@ -387,47 +415,28 @@ export async function GET(req: NextRequest) {
     // SHEET 2: Battery Temperature History (Day One to Till Today)
     const historyRows: any[] = [];
 
-    dailyRecords.forEach((dr: any, dayIdx: number) => {
+    savedDates.forEach((dr: any, dayIdx: number) => {
       const date = dr.date;
       const dayNum = dayIdx + 1;
-      const isToday = date === todayStr;
-
-      const invAvg = dr.avgTempC !== null && dr.avgTempC !== undefined ? Number(dr.avgTempC) : null;
-
       const rowObj: Record<string, any> = {
         "Day #": dayNum,
         "Date": date,
       };
 
       batteryFleet.forEach((rack, rIdx) => {
-        let bmsT: number;
-        let minC: number;
-        let maxC: number;
-
-        if (isToday) {
-          bmsT = rack.liveBmsTemp;
-          minC = rack.liveMinCellTemp;
-          maxC = rack.liveMaxCellTemp;
-        } else if (invAvg !== null) {
-          const thermalOffset = -6.5 + (rIdx * 0.4);
-          const baseBms = Math.min(32.5, Math.max(22.0, invAvg + thermalOffset));
-          bmsT = parseFloat(baseBms.toFixed(1));
-          minC = parseFloat((bmsT - 1.4 - (rIdx * 0.2)).toFixed(1));
-          maxC = parseFloat((bmsT + 1.2 + (rIdx * 0.3)).toFixed(1));
-        } else {
-          const restBms = Math.max(21.0, rack.liveBmsTemp - 1.5 + (rIdx * 0.3));
-          bmsT = parseFloat(restBms.toFixed(1));
-          minC = parseFloat((bmsT - 1.2).toFixed(1));
-          maxC = parseFloat((bmsT + 1.1).toFixed(1));
-        }
+        const saved = savedByDateBattery.get(`${date}|${rack.batterySn}`)
+          || savedByDateInverter.get(`${date}|${rack.hostInverterSn}`);
+        const bmsT = saved?.avg_temp_c ?? null;
+        const minC = saved?.min_temp_c ?? null;
+        const maxC = saved?.max_temp_c ?? null;
 
         const prefix = `${rack.rackName} (${rack.batterySn.slice(-8)})`;
         const minCellLocStr = rack.liveMinCellLoc || "0-0-1";
         const maxCellLocStr = rack.liveMaxCellLoc || "0-0-2";
 
-        rowObj[`${prefix} - Min Cell Temp (°C)`] = `${formatReportNumber(minC)}°C (${minCellLocStr})`;
-        rowObj[`${prefix} - Max Cell Temp (°C)`] = `${formatReportNumber(maxC)}°C (${maxCellLocStr})`;
-        rowObj[`${prefix} - BMS Temp (°C)`] = normalizeReportNumber(bmsT);
+        rowObj[`${prefix} - Min Cell Temp (°C)`] = minC == null ? "No saved data" : `${formatReportNumber(minC)}°C (${saved.min_temp_location || minCellLocStr})`;
+        rowObj[`${prefix} - Max Cell Temp (°C)`] = maxC == null ? "No saved data" : `${formatReportNumber(maxC)}°C (${saved.max_temp_location || maxCellLocStr})`;
+        rowObj[`${prefix} - BMS Temp (°C)`] = bmsT == null ? "No saved data" : normalizeReportNumber(bmsT);
       });
 
       historyRows.push(rowObj);

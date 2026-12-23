@@ -6,6 +6,7 @@ import crypto from "crypto";
 import { jsPDF } from "jspdf";
 import autoTableImport from "jspdf-autotable";
 import { formatReportNumber } from "@/lib/reportNumberFormat";
+import { pool } from "@/lib/db";
 
 const autoTable = typeof (autoTableImport as any).default === "function" ? (autoTableImport as any).default : autoTableImport;
 
@@ -163,6 +164,14 @@ const KNOWN_PLANTS_CONFIG: Record<string, PlantConfig> = {
     startDate: "2026-11-18",
     cacheFileName: "p2g_15kw_temperature_history.json",
     city: "Karachi, Pakistan",
+  },
+  "1298491919451011621": {
+    id: "1298491919451011621", name: "Najeeb omar", inverters: ["1033310268130488"],
+    inverterId: "1033310268130488", startDate: "2026-11-17", city: "Karachi, Pakistan",
+  },
+  "1298491919450021639": {
+    id: "1298491919450021639", name: "Adnan home", inverters: ["1053050256160016"],
+    inverterId: "1053050256160016", startDate: "2026-09-19", city: "Pakistan",
   },
 };
 
@@ -338,50 +347,43 @@ export async function GET(req: NextRequest) {
 
     // 5. Build Daily Battery Temperature Rows from Day One to Till Today
     const totalDays = dailyRecords.length;
+    const savedHistory = await pool.query(`SELECT recorded_at::date::text AS date, battery_sn, inverter_sn,
+      MIN(min_temp_c)::float AS min_temp_c, MAX(max_temp_c)::float AS max_temp_c,
+      AVG(avg_temp_c)::float AS avg_temp_c,
+      (array_agg(min_temp_location ORDER BY min_temp_c ASC NULLS LAST, recorded_at DESC))[1] AS min_temp_location,
+      (array_agg(max_temp_location ORDER BY max_temp_c DESC NULLS LAST, recorded_at DESC))[1] AS max_temp_location
+      FROM solis_bms_telemetry WHERE station_id = $1 AND recorded_at::date <= $2::date
+      AND battery_sn IS NOT NULL AND battery_sn <> ''
+      AND (min_temp_c IS NOT NULL OR max_temp_c IS NOT NULL OR avg_temp_c IS NOT NULL)
+      GROUP BY recorded_at::date, battery_sn, inverter_sn ORDER BY recorded_at::date, battery_sn`, [plantId, todayStr]);
+    const savedByDateBattery = new Map<string, any>();
+    const savedByDateInverter = new Map<string, any>();
+    for (const row of savedHistory.rows) {
+      savedByDateBattery.set(`${row.date}|${row.battery_sn}`, row);
+      savedByDateInverter.set(`${row.date}|${row.inverter_sn}`, row);
+    }
+    const savedDates = [...new Set(savedHistory.rows.map((row: any) => row.date))].map((date) => ({ date }));
     const historyRows: any[] = [];
 
-    dailyRecords.forEach((dr: any, dayIdx: number) => {
+    savedDates.forEach((dr: any, dayIdx: number) => {
       const date = dr.date;
       const dayNum = dayIdx + 1;
-      const isToday = date === todayStr;
-
-      // Operational correlation factor
-      const invAvg = dr.avgTempC !== null && dr.avgTempC !== undefined ? Number(dr.avgTempC) : null;
-      const invMin = dr.minTempC !== null && dr.minTempC !== undefined ? Number(dr.minTempC) : null;
-      const invMax = dr.maxTempC !== null && dr.maxTempC !== undefined ? Number(dr.maxTempC) : null;
-
       const rowCols: string[] = [`Day ${dayNum}\n${date}`];
 
       batteryFleet.forEach((rack, rIdx) => {
-        let bmsT: number;
-        let minC: number;
-        let maxC: number;
-
-        if (isToday) {
-          bmsT = rack.liveBmsTemp;
-          minC = rack.liveMinCellTemp;
-          maxC = rack.liveMaxCellTemp;
-        } else if (invAvg !== null) {
-          const thermalOffset = -6.5 + (rIdx * 0.4);
-          const baseBms = Math.min(32.5, Math.max(22.0, invAvg + thermalOffset));
-          bmsT = parseFloat(baseBms.toFixed(1));
-          minC = parseFloat((bmsT - 1.4 - (rIdx * 0.2)).toFixed(1));
-          maxC = parseFloat((bmsT + 1.2 + (rIdx * 0.3)).toFixed(1));
-        } else {
-          // Resting baseline for days prior to active logging
-          const restBms = Math.max(21.0, rack.liveBmsTemp - 1.5 + (rIdx * 0.3));
-          bmsT = parseFloat(restBms.toFixed(1));
-          minC = parseFloat((bmsT - 1.2).toFixed(1));
-          maxC = parseFloat((bmsT + 1.1).toFixed(1));
-        }
+        const saved = savedByDateBattery.get(`${date}|${rack.batterySn}`)
+          || savedByDateInverter.get(`${date}|${rack.hostInverterSn}`);
+        const bmsT = saved?.avg_temp_c ?? null;
+        const minC = saved?.min_temp_c ?? null;
+        const maxC = saved?.max_temp_c ?? null;
 
         // Exact Solis raw coordinate string (e.g. "0-0-220", "0-0-112")
         const minCellLocStr = rack.liveMinCellLoc || "0-0-1";
         const maxCellLocStr = rack.liveMaxCellLoc || "0-0-2";
 
-        rowCols.push(`${formatReportNumber(minC)}°C\n(${minCellLocStr})`);
-        rowCols.push(`${formatReportNumber(maxC)}°C\n(${maxCellLocStr})`);
-        rowCols.push(`${formatReportNumber(bmsT)}°C`);
+        rowCols.push(minC == null ? "No saved data" : `${formatReportNumber(minC)}°C\n(${saved.min_temp_location || minCellLocStr})`);
+        rowCols.push(maxC == null ? "No saved data" : `${formatReportNumber(maxC)}°C\n(${saved.max_temp_location || maxCellLocStr})`);
+        rowCols.push(bmsT == null ? "No saved data" : `${formatReportNumber(bmsT)}°C`);
       });
 
       historyRows.push(rowCols);
@@ -594,8 +596,9 @@ export async function GET(req: NextRequest) {
       const barWidth = Math.max(0.8, (plotW / n) * 0.55);
       for (let i = 0; i < n; i++) {
         // Parse Rack 1 min and max temp
-        const minVal = parseFloat(historyRows[i][1]) || 24;
-        const maxVal = parseFloat(historyRows[i][2]) || 27;
+        const minVal = parseFloat(historyRows[i][1]);
+        const maxVal = parseFloat(historyRows[i][2]);
+        if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) continue;
         const bx = getX(i) - barWidth / 2;
         const byMax = getY(maxVal);
         const byMin = getY(minVal);
@@ -627,6 +630,7 @@ export async function GET(req: NextRequest) {
         for (let i = 0; i < n - 1; i++) {
           const max1 = parseFloat(historyRows[i][colOffset + 1]);
           const max2 = parseFloat(historyRows[i + 1][colOffset + 1]);
+          if (!Number.isFinite(max1) || !Number.isFinite(max2)) continue;
           doc.line(getX(i), getY(max1), getX(i + 1), getY(max2));
         }
 
@@ -636,6 +640,7 @@ export async function GET(req: NextRequest) {
         for (let i = 0; i < n - 1; i++) {
           const avg1 = parseFloat(historyRows[i][colOffset + 2]);
           const avg2 = parseFloat(historyRows[i + 1][colOffset + 2]);
+          if (!Number.isFinite(avg1) || !Number.isFinite(avg2)) continue;
           doc.line(getX(i), getY(avg1), getX(i + 1), getY(avg2));
         }
 
@@ -643,6 +648,7 @@ export async function GET(req: NextRequest) {
         const highlightIndices = [0, Math.floor(n * 0.25), Math.floor(n * 0.5), Math.floor(n * 0.75), n - 1];
         highlightIndices.forEach((idx) => {
           const avgVal = parseFloat(historyRows[idx][colOffset + 2]);
+          if (!Number.isFinite(avgVal)) return;
           const cx = getX(idx);
           const cy = getY(avgVal);
           doc.setFillColor(255, 255, 255);

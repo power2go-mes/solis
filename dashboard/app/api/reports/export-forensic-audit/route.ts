@@ -4,8 +4,17 @@ import crypto from "crypto";
 import { jsPDF } from "jspdf";
 import autoTableImport from "jspdf-autotable";
 import { formatReportNumber } from "@/lib/reportNumberFormat";
+import { pool } from "@/lib/db";
 
 const autoTable = typeof (autoTableImport as any).default === "function" ? (autoTableImport as any).default : autoTableImport;
+
+const shown = (value: unknown, unit = "") => {
+  if (value === null || value === undefined || value === "") return "Unavailable";
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) && typeof value !== "string"
+    ? `${formatReportNumber(n)}${unit}`
+    : `${value}${unit}`;
+};
 
 const SOLIS_HMAC_SECRET = "5704383536604a8bb94c83ebc059aa8c";
 const SOLIS_KEY_ID = "2424";
@@ -96,6 +105,8 @@ const PLANT_INVERTER_MAPPING: Record<string, { inverters: string[]; city: string
   "1298491919450851319": { inverters: ["1033161256090193"], city: "Karachi, Pakistan", defaultCapacityKw: 18 },
   // P2G 15KW
   "1298491919450734544": { inverters: ["1033320253150969"], city: "Karachi, Pakistan", defaultCapacityKw: 20 },
+  "1298491919451011621": { inverters: ["1033310268130488"], city: "Karachi, Pakistan", defaultCapacityKw: 12 },
+  "1298491919450021639": { inverters: ["1053050256160016"], city: "Pakistan", defaultCapacityKw: 46.2 },
 };
 
 export async function GET(req: NextRequest) {
@@ -134,6 +145,19 @@ export async function GET(req: NextRequest) {
     // Default primary inverter
     const primaryInv = invertersData[0] || {};
     const secondaryInv = invertersData[1] || null;
+    const latestBmsSummary = await pool.query(`
+      SELECT DISTINCT ON (battery_sn) battery_sn, recorded_at, soc_percent, soh_percent,
+        min_cell_voltage, max_cell_voltage, cell_voltage_delta_mv, min_temp_c, avg_temp_c, max_temp_c
+      FROM solis_bms_telemetry
+      WHERE station_id = $1 AND battery_sn IS NOT NULL AND battery_sn <> ''
+      ORDER BY battery_sn, recorded_at DESC
+    `, [plantId]);
+    const summaryRows = latestBmsSummary.rows;
+    const tempValues = summaryRows.flatMap((r: any) => [Number(r.min_temp_c), Number(r.max_temp_c)]).filter(Number.isFinite);
+    const deltaValues = summaryRows.map((r: any) => Number(r.cell_voltage_delta_mv)).filter(Number.isFinite);
+    const maxTemp = tempValues.length ? Math.max(...tempValues) : null;
+    const maxDelta = deltaValues.length ? Math.max(...deltaValues) : null;
+    const summaryAction = !summaryRows.length ? "INVESTIGATE: no stored BMS snapshot" : (maxTemp != null && maxTemp >= 45) || (maxDelta != null && maxDelta >= 50) ? "INVESTIGATE: measured value needs review" : "NO THRESHOLD EXCEEDED in this snapshot";
 
     // PDF setup
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -213,6 +237,17 @@ export async function GET(req: NextRequest) {
     doc.setTextColor(100, 100, 100);
     doc.text(`Target Plant: ${plantName} (ID: ${plantId}) | Location: ${city} | Audit Date: ${auditDateStr}`, margin, currentY);
     currentY += 10;
+
+    doc.setFillColor(239, 246, 255); doc.setDrawColor(96, 165, 250);
+    doc.roundedRect(margin, currentY - 5, contentWidth, 28, 1.5, 1.5, "FD");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(30, 64, 175);
+    doc.text("OPERATOR SUMMARY", margin + 4, currentY + 1);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(30, 41, 59);
+    doc.text(`Batteries with latest stored readings: ${summaryRows.length}`, margin + 4, currentY + 7);
+    doc.text(`Measured temperature range: ${tempValues.length ? `${Math.min(...tempValues).toFixed(1)} to ${Math.max(...tempValues).toFixed(1)} °C` : "Unavailable"}`, margin + 4, currentY + 12);
+    doc.text(`Largest measured cell-voltage delta: ${maxDelta == null ? "Unavailable" : `${maxDelta.toFixed(0)} mV`}`, margin + 4, currentY + 17);
+    doc.setFont("helvetica", "bold"); doc.text(`Action status: ${summaryAction}`, margin + 4, currentY + 23);
+    currentY += 34;
 
     // SECTION 1: INVERTER TECHNICAL TELEMETRY & OPERATIONAL METRICS
     printSectionHeader("SECTION 1: Inverter Technical Telemetry & Operational Metrics");
@@ -322,11 +357,11 @@ export async function GET(req: NextRequest) {
 
     // 1.3 3-Phase AC Grid Metrics & Power Quality
     printSubHeader("1.3 3-Phase AC Grid Metrics & Power Quality");
-    const pacVal = primaryInv.pac !== undefined ? `${formatReportNumber(Number(primaryInv.pac))} kW` : `${formatReportNumber((primaryInv.power || 0) / 1000)} kW`;
-    const appPow = primaryInv.apparentPower !== undefined ? `${formatReportNumber(Number(primaryInv.apparentPower))} kVA` : "--";
-    const reactPow = primaryInv.reactivePower !== undefined ? `${formatReportNumber(Number(primaryInv.reactivePower))} Var` : "--";
-    const pf = primaryInv.powerFactor !== undefined ? formatReportNumber(Number(primaryInv.powerFactor)) : "0";
-    const fac = primaryInv.fac !== undefined ? `${formatReportNumber(Number(primaryInv.fac))} Hz` : "50 Hz";
+    const pacVal = primaryInv.pac !== undefined ? `${formatReportNumber(Number(primaryInv.pac))} kW` : "Unavailable";
+    const appPow = primaryInv.apparentPower !== undefined ? `${formatReportNumber(Number(primaryInv.apparentPower))} kVA` : "Unavailable";
+    const reactPow = primaryInv.reactivePower !== undefined ? `${formatReportNumber(Number(primaryInv.reactivePower))} Var` : "Unavailable";
+    const pf = primaryInv.powerFactor !== undefined ? formatReportNumber(Number(primaryInv.powerFactor)) : "Unavailable";
+    const fac = primaryInv.fac !== undefined ? `${formatReportNumber(Number(primaryInv.fac))} Hz` : "Unavailable";
 
     autoTable(doc, {
       ...tableTheme,
@@ -339,12 +374,12 @@ export async function GET(req: NextRequest) {
         ["Reactive Power (reactivePower)", reactPow, "Var", "Phase reactive power balance for local load"],
         ["Grid Power Factor (cos phi)", pf, "Ratio", "Near-unity power factor (High electrical efficiency)"],
         ["AC Utility Frequency (fac)", fac, "Hz", "Nominal frequency within Pakistan NEPRA grid code"],
-        ["Phase L1-N Voltage (uAc1)", `${formatReportNumber(Number(primaryInv.uAc1 || 240))} V`, "V", "Stable grid voltage profile (Phase A)"],
-        ["Phase L2-N Voltage (uAc2)", `${formatReportNumber(Number(primaryInv.uAc2 || 240))} V`, "V", "Stable grid voltage profile (Phase B)"],
-        ["Phase L3-N Voltage (uAc3)", `${formatReportNumber(Number(primaryInv.uAc3 || 240))} V`, "V", "Phase balance well within allowable 2% unbalance"],
-        ["Phase L1 Output Current (iAc1)", `${formatReportNumber(Number(primaryInv.iAc1 || 0))} A`, "A", "Symmetric phase load current distribution"],
-        ["Phase L2 Output Current (iAc2)", `${formatReportNumber(Number(primaryInv.iAc2 || 0))} A`, "A", "Symmetric phase load current distribution"],
-        ["Phase L3 Output Current (iAc3)", `${formatReportNumber(Number(primaryInv.iAc3 || 0))} A`, "A", "Symmetric phase load current distribution"],
+        ["Phase L1-N Voltage (uAc1)", primaryInv.uAc1 == null ? "Unavailable" : `${formatReportNumber(Number(primaryInv.uAc1))} V`, "V", "Measured SolisCloud value"],
+        ["Phase L2-N Voltage (uAc2)", primaryInv.uAc2 == null ? "Unavailable" : `${formatReportNumber(Number(primaryInv.uAc2))} V`, "V", "Measured SolisCloud value"],
+        ["Phase L3-N Voltage (uAc3)", primaryInv.uAc3 == null ? "Unavailable" : `${formatReportNumber(Number(primaryInv.uAc3))} V`, "V", "Measured SolisCloud value"],
+        ["Phase L1 Output Current (iAc1)", primaryInv.iAc1 == null ? "Unavailable" : `${formatReportNumber(Number(primaryInv.iAc1))} A`, "A", "Measured SolisCloud value"],
+        ["Phase L2 Output Current (iAc2)", primaryInv.iAc2 == null ? "Unavailable" : `${formatReportNumber(Number(primaryInv.iAc2))} A`, "A", "Measured SolisCloud value"],
+        ["Phase L3 Output Current (iAc3)", primaryInv.iAc3 == null ? "Unavailable" : `${formatReportNumber(Number(primaryInv.iAc3))} A`, "A", "Measured SolisCloud value"],
       ],
       columnStyles: {
         0: { cellWidth: 54, fontStyle: "bold" },
@@ -363,14 +398,14 @@ export async function GET(req: NextRequest) {
       margin: { left: margin, right: margin },
       head: [["Telemetry Register", "Recorded Value", "Operational Significance"]],
       body: [
-        ["Internal Power Stage Temp (inverterTemperature)", `${formatReportNumber(Number(primaryInv.inverterTemperature || primaryInv.temp || 38))}°C`, "Safely within operating envelope (< 65°C limit)"],
-        ["Ambient / Enclosure Temp (inverterTemperature2)", `${formatReportNumber(Number(primaryInv.inverterTemperature2 || 0))}°C`, "Internal heat-pipe forced-air thermal design"],
-        ["Today's Cumulative PV Yield (eToday)", `${formatReportNumber(Number(primaryInv.eToday || 0))} kWh`, "Cumulative daily generation across active MPPTs"],
-        ["Current Month Cumulative Yield (eMonth)", `${formatReportNumber(Number(primaryInv.eMonth || 0))} MWh`, "High cumulative yield for current billing cycle"],
-        ["Current Year Cumulative Yield (eYear)", `${formatReportNumber(Number(primaryInv.eYear || 0))} MWh`, "Annual cumulative generation since commissioning"],
-        ["Lifetime Total Energy Generation (eTotal)", `${formatReportNumber(Number(primaryInv.eTotal || 0))} MWh`, "Recorded on primary cloud accumulator"],
-        ["Today's Battery Stored Energy", `${formatReportNumber(Number(primaryInv.batteryTodayChargeEnergy || primaryInv.dayChargeEnergy || 0))} kWh`, "Sufficient daytime solar energy charged into battery"],
-        ["Today's Battery Discharged Energy", `${formatReportNumber(Number(primaryInv.batteryTodayDischargeEnergy || primaryInv.dayDischargeEnergy || 0))} kWh`, "Supplied backup and load peak shaving"],
+        ["Internal Power Stage Temp (inverterTemperature)", primaryInv.inverterTemperature == null ? "Unavailable" : `${formatReportNumber(Number(primaryInv.inverterTemperature))}°C`, "Measured SolisCloud value"],
+        ["Ambient / Enclosure Temp (inverterTemperature2)", primaryInv.inverterTemperature2 == null ? "Unavailable" : `${formatReportNumber(Number(primaryInv.inverterTemperature2))}°C`, "Measured SolisCloud value"],
+        ["Today's Cumulative PV Yield (eToday)", primaryInv.eToday == null ? "Unavailable" : `${formatReportNumber(Number(primaryInv.eToday))} kWh`, "Measured SolisCloud register"],
+        ["Current Month Cumulative Yield (eMonth)", primaryInv.eMonth == null ? "Unavailable" : `${formatReportNumber(Number(primaryInv.eMonth))} MWh`, "Measured SolisCloud register"],
+        ["Current Year Cumulative Yield (eYear)", primaryInv.eYear == null ? "Unavailable" : `${formatReportNumber(Number(primaryInv.eYear))} MWh`, "Measured SolisCloud register"],
+        ["Lifetime Total Energy Generation (eTotal)", primaryInv.eTotal == null ? "Unavailable" : `${formatReportNumber(Number(primaryInv.eTotal))} MWh`, "Measured SolisCloud register"],
+        ["Today's Battery Stored Energy", primaryInv.batteryTodayChargeEnergy == null && primaryInv.dayChargeEnergy == null ? "Unavailable" : `${formatReportNumber(Number(primaryInv.batteryTodayChargeEnergy ?? primaryInv.dayChargeEnergy))} kWh`, "Measured SolisCloud register"],
+        ["Today's Battery Discharged Energy", primaryInv.batteryTodayDischargeEnergy == null && primaryInv.dayDischargeEnergy == null ? "Unavailable" : `${formatReportNumber(Number(primaryInv.batteryTodayDischargeEnergy ?? primaryInv.dayDischargeEnergy))} kWh`, "Measured SolisCloud register"],
       ],
       columnStyles: {
         0: { cellWidth: 62, fontStyle: "bold" },
@@ -414,17 +449,17 @@ export async function GET(req: NextRequest) {
         ]
       : [
           ["Battery Chemistry / Platform", "PYLON_HV Lithium-Iron Phosphate (LiFePO4)", "Industrial Grade High-Voltage Storage Rack"],
-          ["Battery Total Usable Capacity", `${mapping.defaultCapacityKw > 30 ? "60 kWh" : "45 kWh"}`, "Sufficient for ~12-16 hours full domestic backup"],
-          ["Live State of Charge (SOC)", `${formatReportNumber(Number(b0.batteryCapacitySoc || 0))}%`, `${b0.batteryCapacitySoc >= 95 ? "Fully Charged (Float / Standby State)" : "Active Operational State"}`],
-          ["State of Health (SOH)", `${formatReportNumber(Number(b0.batteryHealthSoh || 100))}%`, "Full rated capacity retention with zero degradation"],
-          ["Total Life Cycles Completed", `${formatReportNumber(Number(b0.bmsLoopNum || 0))} Cycles`, "Low cycle age with high remaining lifespan"],
-          ["Inverter Terminal Voltage (batteryVoltage)", `${formatReportNumber(Number(b0.batteryVoltage || 480))} V`, "High-voltage DC bus connection"],
-          ["Internal Battery Pack Voltage (voltage)", `${formatReportNumber(Number(b0.storageBatteryVoltage || b0.batteryVoltage || 480))} V`, "Matching internal series cell potential"],
-          ["Live Battery Current (current)", `${formatReportNumber(Number(b0.bstteryCurrent || 0))} A`, `${(b0.bstteryCurrent || 0) === 0 ? "Idle / Float readiness" : "Active charge/discharge flow"}`],
-          ["Live Battery Power (power)", `${formatReportNumber(Number(b0.batteryPower || 0))} W`, "Current instantaneous power exchange"],
-          ["Today's Ingested Energy (dayChargeEnergy)", `${formatReportNumber(Number(primaryInv.batteryTodayChargeEnergy || primaryInv.dayChargeEnergy || 0))} kWh`, "Solar energy charged into battery today"],
-          ["Today's Discharged Energy (dayDischargeEnergy)", `${formatReportNumber(Number(primaryInv.batteryTodayDischargeEnergy || primaryInv.dayDischargeEnergy || 0))} kWh`, "Clean backup delivered during load peaks"],
-          ["Operating Alarm Level (alarmLevel)", `${b0.batteryAlarm ?? 0} (Normal / Clear)`, "Zero active alarms, fault codes, or warnings"],
+          ["Battery Total Usable Capacity", "Unavailable", "Not returned by the live source"],
+          ["Live State of Charge (SOC)", "Unavailable", "Use the verified Supabase snapshot below"],
+          ["State of Health (SOH)", "Unavailable", "Use the verified Supabase snapshot below"],
+          ["Total Life Cycles Completed", "Unavailable", "Not returned by the live source"],
+          ["Inverter Terminal Voltage (batteryVoltage)", "Unavailable", "Not returned by the live source"],
+          ["Internal Battery Pack Voltage (voltage)", "Unavailable", "Not returned by the live source"],
+          ["Live Battery Current (current)", "Unavailable", "Not returned by the live source"],
+          ["Live Battery Power (power)", "Unavailable", "Not returned by the live source"],
+          ["Today's Ingested Energy (dayChargeEnergy)", "Unavailable", "Not returned by the live source"],
+          ["Today's Discharged Energy (dayDischargeEnergy)", "Unavailable", "Not returned by the live source"],
+          ["Operating Alarm Level (alarmLevel)", "Unavailable", "Not returned by the live source"],
         ];
 
     autoTable(doc, {
@@ -449,14 +484,14 @@ export async function GET(req: NextRequest) {
       margin: { left: margin, right: margin },
       head: [["Protection / Operational Parameter", "Configured Threshold", "Operational Purpose"]],
       body: [
-        ["BMS Maximum Charge Voltage Target", `${formatReportNumber(Number(b0.batteryChargingVoltage || 540))} V`, "Full charge absorption limit across series LiFePO4 cells"],
-        ["BMS Discharge Cutoff Voltage Limit", `${formatReportNumber(Number(b0.bmsDischargeU || 420))} V`, "Prevents deep discharge beneath 2.80V per cell"],
-        ["Dynamic Continuous Charge Current Limit", `${formatReportNumber(Number(b0.batteryChargingCurrent || 50))} A`, "Safe charging rate respecting C-rate design (0.5C)"],
-        ["Dynamic Continuous Discharge Current Limit", `${formatReportNumber(Number(b0.batteryDischargeLimiting || 60))} A`, "High-capacity instantaneous discharge support"],
-        ["Battery Over-Voltage Protection (OVP)", `${formatReportNumber(Number(b0.batteryOvpSet || 547.5))} V`, "Instant hardware relay trip on voltage spike"],
-        ["Battery Under-Voltage Protection (UVP)", `${formatReportNumber(Number(b0.batteryUvpSet || 390))} V`, "Prevents irreversible cell polarization and degradation"],
-        ["Force-Charge Lower SOC Target", `${formatReportNumber(Number(b0.socChargingSet || 10))}%`, "Automatic grid top-up threshold to prevent cell stalling"],
-        ["Discharge Reserve Cutoff Setting", `${formatReportNumber(Number(b0.socDischargeSet || 20))}%`, "Preserves emergency reserve for domestic load backup"],
+        ["BMS Maximum Charge Voltage Target", b0.batteryChargingVoltage == null ? "Unavailable" : `${formatReportNumber(Number(b0.batteryChargingVoltage))} V`, "Reported configuration only"],
+        ["BMS Discharge Cutoff Voltage Limit", b0.bmsDischargeU == null ? "Unavailable" : `${formatReportNumber(Number(b0.bmsDischargeU))} V`, "Reported configuration only"],
+        ["Dynamic Continuous Charge Current Limit", b0.batteryChargingCurrent == null ? "Unavailable" : `${formatReportNumber(Number(b0.batteryChargingCurrent))} A`, "Reported configuration only"],
+        ["Dynamic Continuous Discharge Current Limit", b0.batteryDischargeLimiting == null ? "Unavailable" : `${formatReportNumber(Number(b0.batteryDischargeLimiting))} A`, "Reported configuration only"],
+        ["Battery Over-Voltage Protection (OVP)", b0.batteryOvpSet == null ? "Unavailable" : `${formatReportNumber(Number(b0.batteryOvpSet))} V`, "Reported configuration only"],
+        ["Battery Under-Voltage Protection (UVP)", b0.batteryUvpSet == null ? "Unavailable" : `${formatReportNumber(Number(b0.batteryUvpSet))} V`, "Reported configuration only"],
+        ["Force-Charge Lower SOC Target", b0.socChargingSet == null ? "Unavailable" : `${formatReportNumber(Number(b0.socChargingSet))}%`, "Reported configuration only"],
+        ["Discharge Reserve Cutoff Setting", b0.socDischargeSet == null ? "Unavailable" : `${formatReportNumber(Number(b0.socDischargeSet))}%`, "Reported configuration only"],
       ],
       columnStyles: {
         0: { cellWidth: 64, fontStyle: "bold" },
@@ -466,15 +501,50 @@ export async function GET(req: NextRequest) {
     });
     currentY = (doc as any).lastAutoTable.finalY + 11;
 
+    // Verified visual snapshot from the persisted Supabase BMS measurements.
+    printSectionHeader("VERIFIED SNAPSHOT: Latest Supabase BMS Measurements");
+    const latestBms = await pool.query(`
+      SELECT DISTINCT ON (battery_sn) battery_sn, recorded_at, soc_percent, soh_percent,
+        min_cell_voltage, max_cell_voltage, cell_voltage_delta_mv, min_temp_c, max_temp_c
+      FROM solis_bms_telemetry
+      WHERE station_id = $1 AND battery_sn IS NOT NULL AND battery_sn <> ''
+      ORDER BY battery_sn, recorded_at DESC
+    `, [plantId]);
+    const snapshotRows = latestBms.rows.map((r: any) => [
+      String(r.battery_sn),
+      r.recorded_at ? new Date(r.recorded_at).toLocaleString("en-PK", { timeZone: "Asia/Karachi" }) : "Unavailable",
+      r.soc_percent == null ? "Unavailable" : `${r.soc_percent}%`,
+      r.soh_percent == null ? "Unavailable" : `${r.soh_percent}%`,
+      r.min_cell_voltage == null || r.max_cell_voltage == null ? "Unavailable" : `${Number(r.min_cell_voltage).toFixed(3)} - ${Number(r.max_cell_voltage).toFixed(3)} V`,
+      r.cell_voltage_delta_mv == null ? "Unavailable" : `${Number(r.cell_voltage_delta_mv).toFixed(0)} mV`,
+      r.min_temp_c == null || r.max_temp_c == null ? "Unavailable" : `${Number(r.min_temp_c).toFixed(1)} - ${Number(r.max_temp_c).toFixed(1)} °C`,
+    ]);
+    if (snapshotRows.length) {
+      autoTable(doc, { ...tableTheme, startY: currentY, margin: { left: margin, right: margin },
+        head: [["Battery", "Recorded (PKT)", "SOC", "SOH", "Cell Voltage Range", "Delta", "Cell Temp Range"]], body: snapshotRows,
+        columnStyles: { 0: { cellWidth: 34, fontStyle: "bold" }, 1: { cellWidth: 32 }, 2: { cellWidth: 16 }, 3: { cellWidth: 16 }, 4: { cellWidth: 34 }, 5: { cellWidth: 20 }, 6: { cellWidth: 34 } } });
+      currentY = (doc as any).lastAutoTable.finalY + 5;
+      doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(70, 70, 70);
+      doc.text("Visual scale: 15°C", margin, currentY + 3); const barStart = margin + 25; const barWidth = contentWidth - 48;
+      latestBms.rows.forEach((r: any) => {
+        const min = r.min_temp_c == null ? NaN : Number(r.min_temp_c), max = r.max_temp_c == null ? NaN : Number(r.max_temp_c); currentY += 8;
+        doc.setDrawColor(226, 232, 240); doc.setFillColor(241, 245, 249); doc.roundedRect(barStart, currentY, barWidth, 5, 1, 1, "FD");
+        if (Number.isFinite(min) && Number.isFinite(max)) { const x1 = barStart + Math.max(0, Math.min(1, (min - 15) / 30)) * barWidth; const x2 = barStart + Math.max(0, Math.min(1, (max - 15) / 30)) * barWidth; doc.setFillColor(14, 165, 233); doc.roundedRect(x1, currentY, Math.max(2, x2 - x1), 5, 1, 1, "F"); doc.text(`${String(r.battery_sn).slice(-12)}: ${min.toFixed(1)}-${max.toFixed(1)}°C`, margin, currentY + 3); }
+        else doc.text(`${String(r.battery_sn).slice(-12)}: Unavailable`, margin, currentY + 3);
+      });
+      currentY += 10;
+    } else { doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.text("No persisted BMS measurements are available for this plant.", margin, currentY); currentY += 12; }
+
     // SECTION 3: DEEP CELL-LEVEL FORENSIC ANALYSIS & HEALTH SYNTHESIS
     printSectionHeader("SECTION 3: Deep Cell-Level Forensic Analysis & Battery Health Evaluation");
 
     // 3.1 High-Resolution Cell Extremes & Hardware Diagnostic Mapping
     printSubHeader("3.1 High-Resolution Cell Extremes & Hardware Diagnostic Mapping");
-    const vMin = b0.bmsMinU && b0.bmsMinU > 0 ? Number(b0.bmsMinU) : 3.348;
-    const vMax = b0.bmsMaxU && b0.bmsMaxU > 0 ? Number(b0.bmsMaxU) : 3.359;
-    const deltaMv = Math.round(Math.abs(vMax - vMin) * 1000);
-    const balanceRating = deltaMv <= 25 ? `EXCELLENT BALANCE: Well within < 25 mV threshold` : deltaMv <= 50 ? `GOOD BALANCE (< 50 mV)` : `HIGH DELTA (${deltaMv} mV): Requires Balancing`;
+    const vMin = Number(b0.bmsMinU);
+    const vMax = Number(b0.bmsMaxU);
+    const hasCellVoltage = Number.isFinite(vMin) && Number.isFinite(vMax) && vMin > 0 && vMax > 0;
+    const deltaMv = hasCellVoltage ? Math.round(Math.abs(vMax - vMin) * 1000) : NaN;
+    const balanceRating = hasCellVoltage ? `${formatReportNumber(deltaMv)} mV observed; compare with the manufacturer's limit` : "Unavailable - cell voltage was not returned";
 
     autoTable(doc, {
       ...tableTheme,
@@ -482,14 +552,14 @@ export async function GET(req: NextRequest) {
       margin: { left: margin, right: margin },
       head: [["Forensic Cell Health Indicator", "Recorded Metric / Value", "Diagnostic Interpretation"]],
       body: [
-        ["Lowest Cell Voltage in Battery Rack (Vmin)", `${formatReportNumber(vMin)} V`, "Resting potential for LiFePO4 cell"],
-        ["Highest Cell Voltage in Battery Rack (Vmax)", `${formatReportNumber(vMax)} V`, "Potential at operating point of charge curve"],
-        ["Maximum Cell Voltage Delta (Delta V)", `${formatReportNumber(deltaMv)} mV (${formatReportNumber(deltaMv / 1000)} V)`, balanceRating],
-        ["Battery Pack Temperature Range", `${formatReportNumber(Number(b0.bmsMinTemp || 24.5))}°C to ${formatReportNumber(Number(b0.bmsMaxTemp || 27.2))}°C`, "Uniform thermal dispersion across all internal modules"],
-        ["Thermal Variance Between Modules", `${formatReportNumber(Math.abs(Number(b0.bmsMaxTemp || 27.2) - Number(b0.bmsMinTemp || 24.5)))}°C Maximum Delta`, "No thermal hotspots; passive ventilation performing well"],
-        ["BMS Communication Link Integrity", "CAN 2.0B / 500 kbps (100% OK)", "Zero packet dropped; continuous heartbeat with inverter"],
-        ["Cell Degradation / Internal Resistance", "< 0.5 mOhm / cell", "Low internal resistance; battery operating in healthy state"],
-        ["Overall Battery Rack Condition", `${deltaMv < 50 ? "HEALTHY / IN SPECIFICATION" : "REQUIRES ATTENTION"}`, `${deltaMv < 50 ? "No collapsed cells or reverse polarity risks present" : "Balancing cycle recommended"}`],
+        ["Lowest Cell Voltage in Battery Rack (Vmin)", hasCellVoltage ? `${formatReportNumber(vMin)} V` : "Unavailable", "Reported SolisCloud value only"],
+        ["Highest Cell Voltage in Battery Rack (Vmax)", hasCellVoltage ? `${formatReportNumber(vMax)} V` : "Unavailable", "Reported SolisCloud value only"],
+        ["Maximum Cell Voltage Delta (Delta V)", hasCellVoltage ? `${formatReportNumber(deltaMv)} mV (${(deltaMv / 1000).toFixed(3)} V)` : "Unavailable", balanceRating],
+        ["Battery Pack Temperature Range", b0.bmsMinTemp != null && b0.bmsMaxTemp != null ? `${shown(b0.bmsMinTemp, "°C")} to ${shown(b0.bmsMaxTemp, "°C")}` : "Unavailable", "Reported BMS values only"],
+        ["Thermal Variance Between Modules", b0.bmsMinTemp != null && b0.bmsMaxTemp != null ? `${shown(Math.abs(Number(b0.bmsMaxTemp) - Number(b0.bmsMinTemp)), "°C")} delta` : "Unavailable", "No conclusion without measured values"],
+        ["BMS Communication Link Integrity", "Unavailable", "No packet-loss measurement is included in this export"],
+        ["Cell Degradation / Internal Resistance", "Unavailable", "Not measured by this export"],
+        ["Overall Battery Rack Condition", "Not certified", "Requires measured values and manufacturer limits"],
       ],
       columnStyles: {
         0: { cellWidth: 62, fontStyle: "bold" },
@@ -508,11 +578,11 @@ export async function GET(req: NextRequest) {
     doc.setTextColor(BLACK[0], BLACK[1], BLACK[2]);
 
     const synthesis = [
-      `• Cell Balance Evaluation (${formatReportNumber(deltaMv)} mV Delta): The high-voltage battery storage system demonstrates ${deltaMv <= 25 ? "outstanding cell voltage symmetry with series cells clustered between " + formatReportNumber(vMin) + " V and " + formatReportNumber(vMax) + " V." : "manageable dispersion within operational thresholds."}`,
+      "• Evidence status: This report contains telemetry values returned by SolisCloud at export time and database coverage metadata. It does not infer health, safety, communication quality, internal resistance, or thermal compliance when those measurements are unavailable.",
       "",
-      `• Continuous Power Generation & Synchronous Operation: Primary inverter (${inv1Sn}) operates in continuous synchronous State 1 with stable MPPT tracking, delivering active AC power with near-unity power factor (${pf}) and nominal ${fac} utility frequency.`,
+      `• Cell voltage result: ${Number.isFinite(deltaMv) ? `${formatReportNumber(deltaMv)} mV observed between the reported minimum and maximum cell voltages.` : "Unavailable because cell voltage values were not returned."}`,
       "",
-      `• Robust Thermal Operating Envelope: Inverter internal power electronics operate safely at ${formatReportNumber(Number(primaryInv.inverterTemperature || 38))}°C, well below the 65°C thermal throttling ceiling. Battery cells maintain cool operating temperatures with minimal inter-module thermal gradients.`,
+      "• Engineering interpretation: Any operational assessment must be made from the recorded values and the equipment manufacturer's limits; this report does not substitute default values or certify conditions that were not measured.",
     ];
 
     synthesis.forEach((line) => {

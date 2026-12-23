@@ -456,9 +456,16 @@ export async function getPlantPowerCurve(
         // slot exists in it.  Some collector runs wrote a zero into the
         // derived curve before the load field was parsed, so preferring the
         // derived zero hides valid 15-minute readings from the graph.
-        const resolvedLoad = useLiveLoad
+        const rawOrStored = useLiveLoad
           ? liveKw
           : (rawLoad != null ? rawLoad : (storedLoad ?? null));
+        const balancedLoad = Math.max(
+          0,
+          Math.round(((Number(r.solar_power_kw) || 0) - (Number(r.battery_power_kw) || 0) - (Number(r.grid_power_kw) || 0)) * 100) / 100
+        );
+        const resolvedLoad = rawOrStored == null
+          ? balancedLoad
+          : Math.max(rawOrStored, balancedLoad);
         return {
           id: Number(r.id),
           station_id: r.station_id,
