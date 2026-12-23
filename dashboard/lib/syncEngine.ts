@@ -346,9 +346,9 @@ export async function executeLiveSync() {
         INSERT INTO solis_telemetry_latest (
           station_id, station_name, location, installed_capacity_kw,
           solar_power_kw, battery_soc, battery_power_kw, battery_direction,
-          grid_power_kw, load_power_kw, summary, raw_data, updated_at
+          grid_power_kw, load_power_kw, updated_at
         ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW()
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW()
         ) ON CONFLICT (station_id) DO UPDATE SET
           station_name = EXCLUDED.station_name,
           location = EXCLUDED.location,
@@ -359,18 +359,9 @@ export async function executeLiveSync() {
           battery_direction = EXCLUDED.battery_direction,
           grid_power_kw = EXCLUDED.grid_power_kw,
           load_power_kw = EXCLUDED.load_power_kw,
-          summary = EXCLUDED.summary,
-          raw_data = EXCLUDED.raw_data,
           updated_at = NOW();
       `;
 
-      const summaryObj = {
-        solar: { activePowerKw: liveSolarKw },
-        battery: { socPercent: liveSoc, powerKw: liveBatKw, direction: liveBatState },
-        grid: { activePowerKw: liveGridKw },
-        load: { totalPowerKw: liveLoadKw },
-        inverter: { state: liveSolarKw > 0.5 ? 1 : 2 },
-      };
 
       await pool.query(telemetryLatestUpsertSql, [
         p.id,
@@ -383,8 +374,6 @@ export async function executeLiveSync() {
         liveBatState,
         liveGridKw,
         liveLoadKw,
-        summaryObj,
-        JSON.stringify(mix),
       ]);
 
       // Daily energy today

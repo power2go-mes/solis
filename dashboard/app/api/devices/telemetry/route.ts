@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
                inverter_model AS "model", inverter_state AS "state",
                inverter_alarm_state AS "alarmState",
                solar_yield_today_kwh::float AS "dailyYieldKwh",
-               COALESCE(raw_data->>'ratedPower', raw_data->>'power', raw_data->>'nominalPower') AS "ratedPowerKw"
+               installed_capacity_kw AS "ratedPowerKw"
         FROM solis_telemetry
         WHERE inverter_sn = ANY($1::text[])
         ORDER BY inverter_sn, recorded_at DESC

@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "storage:audit": "node scripts/storage-audit.js"
   },
   "dependencies": {
     "@types/pg": "^8.23.1",

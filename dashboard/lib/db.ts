@@ -155,7 +155,7 @@ export async function getAuthorizedPlants(): Promise<PlantInfo[]> {
     const res = await pool.query(`
       SELECT station_id, station_name, location, installed_capacity_kw,
              solar_power_kw, battery_soc, battery_power_kw, battery_direction, grid_power_kw, load_power_kw,
-             summary, updated_at
+             updated_at
       FROM solis_telemetry_latest
       ${stationFilter}
     `);
@@ -234,7 +234,7 @@ export async function getAuthorizedPlants(): Promise<PlantInfo[]> {
           gridKw = Number(curveMatch.grid_power_kw) || 0;
           loadKw = Number(match?.load_power_kw) > 0 ? Number(match?.load_power_kw) : (Number(curveMatch.load_power_kw) || 0);
           batState = curveMatch.battery_state || "Idle";
-          invState = match?.summary?.inverter?.state ?? (solarKw > 0.5 ? "1" : "2");
+          invState = solarKw > 0.5 ? "1" : "2";
         } else if (match && !isOnlineToday) {
           // Inverter has not communicated today (e.g. OPL Residence offline since yesterday)
           solarKw = 0;
@@ -294,17 +294,33 @@ export async function getLatestTelemetry(
       `SELECT ${dashboardOnly ? `station_id, station_name, updated_at, solar_power_kw,
         battery_soc, battery_power_kw, battery_direction, grid_power_kw, load_power_kw,
         jsonb_build_object(
-          'batteryPercent', raw_data->'batteryPercent',
-          'condTxtD', raw_data->'condTxtD',
-          'weather', raw_data->'weather',
-          'weatherUpdateDateStr', raw_data->'weatherUpdateDateStr',
-          'psum', raw_data->'psum', 'psumV2', raw_data->'psumV2',
-          'dayEnergy', raw_data->'dayEnergy',
-          'doubleAmmeterStorageDayEnergy', raw_data->'doubleAmmeterStorageDayEnergy',
-          'batteryTodayChargeEnergy', raw_data->'batteryTodayChargeEnergy',
-          'batteryTodayDischargeEnergy', raw_data->'batteryTodayDischargeEnergy',
-          'batteryDischargeEnergy', raw_data->'batteryDischargeEnergy'
-        ) AS raw_data` : "*"}
+          'batteryPercent', battery_soc,
+          'dataTimestamp', data_timestamp,
+          'psum', grid_power_kw,
+          'totalLoadPower', load_power_kw
+        ) AS raw_data,
+        jsonb_build_object(
+          'solar', jsonb_build_object('activePowerKw', solar_power_kw),
+          'battery', jsonb_build_object('socPercent', battery_soc, 'powerKw', battery_power_kw, 'direction', battery_direction),
+          'grid', jsonb_build_object('activePowerKw', grid_power_kw),
+          'load', jsonb_build_object('totalPowerKw', load_power_kw)
+        ) AS summary` : `station_id, station_name, location, installed_capacity_kw,
+        inverter_sn, inverter_model, datalogger_sn, data_timestamp,
+        battery_soc, battery_soh, battery_power_kw, battery_direction,
+        solar_power_kw, grid_power_kw, grid_direction, load_power_kw,
+        updated_at,
+        jsonb_build_object(
+          'batteryPercent', battery_soc,
+          'dataTimestamp', data_timestamp,
+          'psum', grid_power_kw,
+          'totalLoadPower', load_power_kw
+        ) AS raw_data,
+        jsonb_build_object(
+          'solar', jsonb_build_object('activePowerKw', solar_power_kw),
+          'battery', jsonb_build_object('socPercent', battery_soc, 'powerKw', battery_power_kw, 'direction', battery_direction),
+          'grid', jsonb_build_object('activePowerKw', grid_power_kw),
+          'load', jsonb_build_object('totalPowerKw', load_power_kw)
+        ) AS summary`}
         FROM solis_telemetry_latest WHERE station_id = $1 LIMIT 1`,
       [stationId]
     );
@@ -422,12 +438,12 @@ export async function getPlantPowerCurve(
       if (missingLoadSeries) {
         const rawLoadRes = await pool.query(`
           SELECT FLOOR(EXTRACT(EPOCH FROM ((recorded_at AT TIME ZONE 'Asia/Karachi')::time)) / 300)::int AS slot,
-                 AVG(NULLIF(raw_data->>'totalLoadPower', '')::numeric)::float AS load_kw
+                 AVG(load_power_kw)::float AS load_kw
           FROM solis_telemetry
           WHERE station_id = $1
             AND recorded_at >= ($2::date::timestamp AT TIME ZONE 'Asia/Karachi')
             AND recorded_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Karachi')
-            AND NULLIF(raw_data->>'totalLoadPower', '') IS NOT NULL
+            AND load_power_kw IS NOT NULL
           GROUP BY slot
         `, [stationId, targetDate]);
         rawLoadRes.rows.forEach((row) => {
@@ -437,9 +453,9 @@ export async function getPlantPowerCurve(
       }
       const today = new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Karachi"}).format(new Date());
       const live = targetDate === today ? await getLatestTelemetry(stationId) : null;
-      const measured = live?.raw_data?.totalLoadPower;
-      const liveKw = measured == null || measured === "" ? NaN : Number(measured);
-      const epoch = Number(live?.raw_data?.dataTimestamp);
+      const measured = live?.load_power_kw;
+      const liveKw = measured == null ? NaN : Number(measured);
+      const epoch = Number(live?.data_timestamp);
       const liveBucket = Number.isFinite(epoch) && epoch > 0
         ? new Date(Math.floor((epoch > 1e12 ? epoch : epoch * 1000) / 300000) * 300000 + 18000000)
             .toISOString().slice(0, 16).replace("T", " ")

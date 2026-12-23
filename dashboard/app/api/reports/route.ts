@@ -263,7 +263,7 @@ export async function GET(request: NextRequest) {
               ORDER BY energy_date
         `, [fromDate, toDate, curveStationId]),
         (!scopedStationId || scopedStationId === "1298491919450021639") && (!inverter || inverter === "1053050256160016") ? pool.query(`
-          SELECT l.station_name, l.raw_data->>'inverterPower' AS rated_kw,
+          SELECT l.station_name, l.installed_capacity_kw::text AS rated_kw,
             (SELECT SUM(solar_pv_kwh) FROM solis_daily_energy
               WHERE station_id = l.station_id AND energy_date BETWEEN $1::date AND $2::date) AS yield_kwh,
             (SELECT AVG(inverter_temp_c) FROM solis_inverter_day_curve

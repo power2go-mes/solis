@@ -275,8 +275,21 @@ export async function GET(request: NextRequest) {
         : [],
     ]);
 
-    const raw = telemetry?.raw_data || {};
-    const sum = telemetry?.summary || {};
+    const raw: Record<string, any> = {
+      stationName: telemetry?.station_name,
+      capacity: telemetry?.installed_capacity_kw,
+      batteryPercent: telemetry?.battery_soc,
+      batteryPower: telemetry?.battery_power_kw,
+      totalLoadPower: telemetry?.load_power_kw,
+      psum: telemetry?.grid_power_kw,
+      dataTimestamp: telemetry?.data_timestamp,
+    };
+    const sum: Record<string, any> = {
+      solar: { activePowerKw: telemetry?.solar_power_kw },
+      battery: { socPercent: telemetry?.battery_soc, powerKw: telemetry?.battery_power_kw, direction: telemetry?.battery_direction },
+      grid: { activePowerKw: telemetry?.grid_power_kw },
+      load: { totalPowerKw: telemetry?.load_power_kw },
+    };
 
     if (mobileView) {
       const isSerial = (sn: string | undefined | null): sn is string =>

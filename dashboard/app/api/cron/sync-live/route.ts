@@ -150,20 +150,12 @@ export async function GET(request: NextRequest) {
             ? latestCurvePoint.loadKw
             : Math.max(0, liveSolarKw + (liveBatState === "Discharging" ? liveBatKw : -liveBatKw) - liveGridKw));
 
-        const summaryObj = {
-          solar: { activePowerKw: liveSolarKw },
-          battery: { socPercent: liveSoc, powerKw: liveBatKw, direction: liveBatState },
-          grid: { activePowerKw: liveGridKw },
-          load: { totalPowerKw: liveLoadKw },
-          inverter: { state: liveSolarKw > 0.5 ? 1 : 2 },
-        };
-
         await pool.query(
           `INSERT INTO solis_telemetry_latest (
             station_id, station_name, location, installed_capacity_kw,
             solar_power_kw, battery_soc, battery_power_kw, battery_direction,
-            grid_power_kw, load_power_kw, summary, raw_data, updated_at
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW())
+            grid_power_kw, load_power_kw, updated_at
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
           ON CONFLICT (station_id) DO UPDATE SET
             solar_power_kw = EXCLUDED.solar_power_kw,
             battery_soc = EXCLUDED.battery_soc,
@@ -171,8 +163,6 @@ export async function GET(request: NextRequest) {
             battery_direction = EXCLUDED.battery_direction,
             grid_power_kw = EXCLUDED.grid_power_kw,
             load_power_kw = EXCLUDED.load_power_kw,
-            summary = EXCLUDED.summary,
-            raw_data = EXCLUDED.raw_data,
             updated_at = NOW();`,
           [
             p.id,
@@ -185,8 +175,6 @@ export async function GET(request: NextRequest) {
             liveBatState,
             liveGridKw,
             liveLoadKw,
-            summaryObj,
-            JSON.stringify(mix),
           ]
         );
 
