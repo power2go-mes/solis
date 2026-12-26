@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { NocAlertManager } from "@/components/NocAlertManager";
 import PwaServiceWorkerRegistration from "@/components/PwaServiceWorkerRegistration";
+import VersionMonitor from "@/components/VersionMonitor";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -55,6 +56,7 @@ export default function RootLayout({
       <body suppressHydrationWarning className="min-h-full flex flex-col bg-slate-50 text-slate-900">
         {children}
         <PwaServiceWorkerRegistration />
+        <VersionMonitor />
       </body>
     </html>
   );
