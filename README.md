@@ -1,4 +1,6 @@
-# SolisCloud Fleet Client Telemetry & Battery Monitoring Dashboard
+# P2G-NOC
+
+Run `npm install` then `npm run dev` from this folder. See [docs/STRUCTURE.md](docs/STRUCTURE.md) for folder ownership and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for configuration. All executable scripts belong under `scripts/`; backend request handlers belong under `backend/api/`.
 
 A production-quality **SolisCloud Single-Page Monitoring Dashboard** built with Next.js (App Router), TypeScript, React, Tailwind CSS, and Apache ECharts, powered exclusively by Supabase PostgreSQL telemetry.
 
@@ -32,7 +34,7 @@ A production-quality **SolisCloud Single-Page Monitoring Dashboard** built with 
 ## Deployment on Vercel
 
 1. Import this repository into Vercel.
-2. Set **Root Directory** to `dashboard`.
+2. Set **Root Directory** to `frontend` and enable inclusion of files outside the root directory.
 3. Under **Project Settings &rarr; Environment Variables**, add:
    - `DATABASE_URL` = Your Supabase PostgreSQL connection pooler URL (port `6543` or `5432` with SSL).
    - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` = The public key from your Web Push key pair. Set it before building.
