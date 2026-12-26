@@ -1,6 +1,6 @@
 const requests = new Map<string, { response: Promise<Response>; expires: number }>();
 
-export async function fetchDashboardData(url: string, ttl: number): Promise<Response> {
+export async function fetchDashboardData(url: string, ttl: number, timeoutMs = 45_000): Promise<Response> {
   const now = Date.now();
   for (const [key, entry] of requests) {
     if (entry.expires <= now) requests.delete(key);
@@ -13,7 +13,7 @@ export async function fetchDashboardData(url: string, ttl: number): Promise<Resp
     let lastError: unknown;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(45_000) });
+        const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
         lastResponse = response;
         if (response.ok || attempt === 1) return response;
       } catch (error) {

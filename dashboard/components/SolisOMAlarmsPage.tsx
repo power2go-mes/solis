@@ -282,7 +282,7 @@ export default function SolisOMAlarmsPage({
               }`}
             >
               <span>Alarms ({counts.alarms})</span>
-              {records.some((record) => record.category === "Alarm" && !readAlarmIds.has(String(record.id))) && <span className="w-1.5 h-1.5 rounded-full bg-red-500" />}
+              {records.some((record) => record.category === "Alarm" && record.status === "Active" && !readAlarmIds.has(String(record.id))) && <span className="w-1.5 h-1.5 rounded-full bg-red-500" />}
             </button>
             <button
               onClick={() => { setCurrentPage(1); setSelectedCategory("Alert"); }}
@@ -484,7 +484,7 @@ export default function SolisOMAlarmsPage({
                           {row.level}
                         </span>
 
-                          {!readAlarmIds.has(String(row.id)) && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#ef4444] border-2 border-white shadow-xs animate-pulse" />}
+                          {row.status === "Active" && !readAlarmIds.has(String(row.id)) && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#ef4444] border-2 border-white shadow-xs animate-pulse" />}
 
                       </span>
                     </td>

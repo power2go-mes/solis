@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Pool } from "pg";
-import { Resend } from "resend";
+import nodemailer from "nodemailer";
 
 const pool = new Pool({
   connectionString:process.env.DATABASE_URL || process.env.SUPABASE_DB_URL,
@@ -8,6 +8,14 @@ const pool = new Pool({
 });
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function configuredRecipients(): string[] {
+  return (process.env.NOC_ALERT_EMAILS || "mes@power2go.energy")
+    .split(",")
+    .map((email) => email.trim())
+    .filter(Boolean);
+}
 
 async function evaluateConfiguredEnergyAlarms() {
   try {
@@ -55,8 +63,12 @@ async function evaluateConfiguredEnergyAlarms() {
 }
 
 export async function GET(req: Request) {
-  // Lazy Resend instantiation — avoids module-load failure when RESEND_API_KEY is missing
-  const resend = new Resend(process.env.RESEND_API_KEY || "");
+  const cronSecret = process.env.NOC_CRON_SECRET;
+  if (cronSecret && req.headers.get("x-noc-cron-secret") !== cronSecret) {
+    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  }
+  const smtpUser = process.env.SMTP_USER;
+  const smtpPass = process.env.SMTP_PASS;
   try {
     await evaluateConfiguredEnergyAlarms();
     // 1. Fetch all plants and latest telemetry
@@ -167,19 +179,29 @@ export async function GET(req: Request) {
       </div>
     `;
 
-    const { data, error } = await resend.emails.send({
-      from: "Power2Go NOC <onboarding@resend.dev>",
-      to: ["mes@power2go.energy"],
+    if (!smtpUser || !smtpPass) {
+      return NextResponse.json({
+        success: false,
+        emailSent: false,
+        error: "SMTP_USER/SMTP_PASS are not configured. In-app incident processing completed.",
+        incidents: incidentsRes.rows.length,
+      }, { status: 503 });
+    }
+
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST || "smtp.gmail.com",
+      port: Number(process.env.SMTP_PORT || 587),
+      secure: String(process.env.SMTP_PORT || "587") === "465",
+      auth: { user: smtpUser, pass: smtpPass },
+    });
+    const info = await transporter.sendMail({
+      from: `Power2Go NOC <${smtpUser}>`,
+      to: configuredRecipients(),
       subject: `☀️ Power2Go Solar NOC Morning Digest: ${healthyPlantsCount}/${totalPlants} Plants Online (${dateStr})`,
       html: emailHtml,
     });
 
-    if (error) {
-      console.error("Failed to send morning digest:", error);
-      return NextResponse.json({ error }, { status: 500 });
-    }
-
-    return NextResponse.json({ success: true, messageId: data?.id });
+    return NextResponse.json({ success: true, emailSent: true, messageId: info.messageId });
   } catch (err: any) {
     console.error("NOC Morning digest error:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });

@@ -162,6 +162,21 @@ const PLANTS = [
   { id: "1298491919450734544", name: "P2G 15KW", capacityKwp: 20.0, location: "Karachi, Pakistan" },
 ];
 
+const requestedBackfillPlants = new Set([
+  "1298491919451011621", // Najeeb omar
+  "1298491919450021639", // Adnan home
+  "1298491919450958553", // OPL Residence
+  "1298491919450797504", // Menu Karachi Office
+  "1298491919450873747", // 36 Chenab
+]);
+if (process.argv.some((arg) => arg.startsWith("--backfill-selected"))) {
+  PLANTS.splice(0, PLANTS.length,
+    ...PLANTS.filter((plant) => requestedBackfillPlants.has(plant.id)),
+    { id: "1298491919451011621", name: "Najeeb omar", capacityKwp: 12, location: "Karachi, Pakistan" },
+    { id: "1298491919450021639", name: "Adnan home", capacityKwp: 46.2, location: "Pakistan" }
+  );
+}
+
 function numOrNull(val) {
   if (val === null || val === undefined || val === "") return null;
   const n = Number(val);
@@ -825,7 +840,7 @@ async function run() {
               b.bmsOvp ?? 0,
               b.bmsFcv ?? 0,
               b.bmsAcv ?? 0,
-              JSON.stringify(b),
+              null,
               cycleRecordedAt,
             ]
           ).catch(() => null);
@@ -846,25 +861,41 @@ async function run() {
       for (const p of PLANTS) {
         try {
           const countRes = await pool.query(
-            `SELECT COUNT(*)::int AS cnt FROM solis_battery_power_curve WHERE station_id = $1 AND curve_date = $2`,
+            `SELECT COUNT(*)::int AS cnt,
+                    COUNT(*) FILTER (WHERE battery_power_kw <> 0)::int AS battery_points,
+                    COUNT(*) FILTER (WHERE load_power_kw <> 0)::int AS load_points
+             FROM solis_battery_power_curve WHERE station_id = $1 AND curve_date = $2`,
             [p.id, targetDate]
           );
           const cnt = countRes.rows[0]?.cnt || 0;
-          if (cnt < 280) {
+          const batteryPoints = countRes.rows[0]?.battery_points || 0;
+          const loadPoints = countRes.rows[0]?.load_points || 0;
+          // A day can have 280+ rows but still be unusable when an earlier
+          // collector wrote zero-filled battery/load columns. Re-fetch those
+          // days from SolisCloud instead of treating row count as completeness.
+          const emptyFlow = cnt >= 280 && (batteryPoints === 0 || loadPoints === 0);
+          if (cnt < 280 || emptyFlow) {
             console.log(`    -> [Backfill] ${p.name} on ${targetDate} has ${cnt}/288 intervals. Fetching missing data...`);
             const histCurveRes = await postRequest("/api/chart/station/day/v2", { id: p.id, time: targetDate, timeZone: 5 });
             const hc = histCurveRes.json?.data;
             if (hc && Array.isArray(hc.timeStr)) {
               const histRows = [];
+              const historicalValue = (value) => {
+                const n = Number(value?.data ?? value);
+                return Number.isFinite(n) ? n : 0;
+              };
               for (let idx = 0; idx < hc.timeStr.length; idx++) {
                 const tStr = hc.timeStr[idx];
-                const epoch = hc.time ? Number(hc.time[idx]) : 0;
+                const epoch = hc.time ? historicalValue(hc.time[idx]) : 0;
                 if (!tStr || !epoch) continue;
-                const bW = numOrNull(hc.batteryPowerList?.[idx]) ?? 0;
-                const soc = numOrNull(hc.batteryCapacitySocList?.[idx]) ?? 0;
-                const sW = numOrNull(hc.pvAndAcCoupledPowerList?.[idx] ?? hc.powerList?.[idx]) ?? 0;
-                const gW = numOrNull(hc.psum?.[idx] ?? hc.gridPowerList?.[idx] ?? hc.gridPurchasedPowerList?.[idx]) ?? 0;
-                const lW = numOrNull(hc.totalAndSmartLoadPowerList?.[idx] ?? hc.homeLoadPowerList?.[idx] ?? hc.bypassLoadPowerList?.[idx] ?? hc.familyLoadPowerList?.[idx]) ?? 0;
+                const bW = historicalValue(hc.batteryPower?.[idx] ?? hc.batteryPowerList?.[idx]);
+                const soc = historicalValue(hc.batteryCapacitySocList?.[idx]);
+                const sW = historicalValue(hc.pvAndAcCoupledPowerList?.[idx] ?? hc.powerList?.[idx]);
+                const gW = historicalValue(hc.psum?.[idx] ?? hc.gridPowerList?.[idx] ?? hc.gridPurchasedPowerList?.[idx]);
+                const explicitLoad = hc.totalAndSmartLoadPowerList?.[idx] ?? hc.familyLoadPowerList?.[idx] ?? hc.homeLoadPowerList?.[idx] ?? hc.bypassLoadPowerList?.[idx] ?? hc.loadPowerList?.[idx];
+                const lW = explicitLoad === undefined
+                  ? Math.max(0, sW - bW - gW)
+                  : historicalValue(explicitLoad);
                 histRows.push({
                   stationId: p.id,
                   dateStr: targetDate,

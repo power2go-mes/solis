@@ -229,11 +229,34 @@ function fullDayAxis(labels: string[], resolution = 5) {
     return String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
   });
   const axis = useClock ? [...new Set([...slots, ...labels])].sort() : labels;
+  // The API may legitimately return 10/15-minute samples while the chart
+  // displays 5-minute slots.  For a missing slot, use the next available
+  // sample (16:10 -> 16:15 -> 16:20) instead of returning a blank tooltip.
+  const forwardIndex = axis.map((label) => {
+    const exact = indices.get(label);
+    if (exact !== undefined) return exact;
+    return labels.findIndex((candidate) => candidate > label);
+  });
   return {
     axis,
-    align: (values: (number | null)[]) => axis.map(label => values[indices.get(label) ?? -1] ?? null),
+    align: (values: (number | null)[]) => forwardIndex.map(index => index >= 0 ? (values[index] ?? null) : null),
     showLabel: (_index: number, label: string) => !useClock || /^(?:[01][02468]|2[02]):00$/.test(label),
   };
+}
+
+function integrateCurve(values: (number | null)[], labels: string[], positiveOnly = false): number {
+  let total = 0;
+  for (let i = 0; i < values.length; i += 1) {
+    const value = Number(values[i]);
+    if (!Number.isFinite(value) || (positiveOnly && value <= 0)) continue;
+    const current = labels[i] ? Date.parse(`1970-01-01T${labels[i]}:00Z`) : NaN;
+    const next = labels[i + 1] ? Date.parse(`1970-01-01T${labels[i + 1]}:00Z`) : NaN;
+    const minutes = Number.isFinite(current) && Number.isFinite(next) && next > current
+      ? Math.min((next - current) / 60000, 15)
+      : 5;
+    total += value * minutes / 60;
+  }
+  return total;
 }
 
 export default function SolisClientDashboard({
@@ -659,7 +682,8 @@ export default function SolisClientDashboard({
       const [curveRes, dailyRes] = await Promise.all([
         fetchDashboardData(
           `/api/telemetry/curve?stationId=${selectedPlantId}&range=day&date=${currentDate}`,
-          ttl
+          ttl,
+          55_000
         ),
         fetchDashboardData(
           `/api/energy/daily?stationId=${selectedPlantId}&startDate=${currentDate}&endDate=${currentDate}`,
@@ -1355,7 +1379,27 @@ export default function SolisClientDashboard({
         }
       );
     }
-    // Day view totals: Live database values from solis_daily_energy or curve integration
+    // Day view totals: use the same actual curve rows as the graph. The
+    // display-only forward-filled axis must never affect energy totals.
+    if (dayCurveData?.timeLabels?.length && dayCurveData.pvData?.length) {
+      const labels = dayCurveData.timeLabels;
+      const pvVal = integrateCurve(dayCurveData.pvData, labels);
+      const loadVal = integrateCurve(dayCurveData.loadData || [], labels, true);
+      const gridVal = integrateCurve(dayCurveData.gridData || [], labels, true);
+      const backupVal = Math.max(0, loadVal - gridVal);
+      return {
+        pv: Number(pvVal.toFixed(2)),
+        inverter: Number(pvVal.toFixed(2)),
+        acCoupled: 0,
+        consumption: Number(loadVal.toFixed(2)),
+        gridLoadConsumption: Number(gridVal.toFixed(2)),
+        backupLoad: Number(backupVal.toFixed(2)),
+        charge: 0,
+        discharge: 0,
+        export: 0,
+      };
+    }
+    // Fallback: daily values when no curve rows are available.
     if (dayDailyEnergy) {
       let pvVal = Number(dayDailyEnergy.solar_pv_kwh || 0);
       let consVal = Number(dayDailyEnergy.house_load_kwh || 0);
