@@ -222,18 +222,23 @@ export async function GET(request: NextRequest) {
     const pdfBuffer = Buffer.from(doc.output("arraybuffer"));
 
     // 4. Configure Direct Gmail SMTP Transporter
-    const smtpUser = process.env.GMAIL_USER || "abdullahrashid13674533@gmail.com";
-    const smtpPass = process.env.GMAIL_APP_PASSWORD || "izgavakmlqriuhxg";
+    const smtpUser = process.env.SMTP_USER;
+    const smtpPass = process.env.SMTP_PASS;
+    if (!smtpUser || !smtpPass) {
+      return NextResponse.json({ error: "SMTP_USER and SMTP_PASS are required for daily report email." }, { status: 503 });
+    }
 
     const transporter = nodemailer.createTransport({
-      service: "gmail",
+      host: process.env.SMTP_HOST || "smtp.gmail.com",
+      port: Number(process.env.SMTP_PORT || 587),
+      secure: String(process.env.SMTP_PORT || "587") === "465",
       auth: {
         user: smtpUser,
         pass: smtpPass,
       },
     });
 
-    const recipients = (process.env.DAILY_REPORT_RECIPIENTS || "Sminhalhaiderk@gmail.com,mes@power2go.energy")
+    const recipients = (process.env.DAILY_REPORT_RECIPIENTS || process.env.NOC_ALERT_EMAILS || "")
       .split(",")
       .map(e => e.trim())
       .filter(Boolean);
