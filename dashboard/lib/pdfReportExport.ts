@@ -27,7 +27,7 @@ export interface ExportPlantReportPdfOptions {
   chartDataUrl?: string | null;
 }
 
-export function exportPlantReportToPdf({
+export function buildPlantReportPdf({
   period,
   reportDate,
   selectedStationName,
@@ -220,7 +220,13 @@ export function exportPlantReportToPdf({
   }
 
   const cleanDate = reportDate.replace(/[^0-9-]/g, "");
-  doc.save(`P2G_CLOUD_Plant_Report_${period}_${cleanDate}.pdf`);
+  return doc;
+}
+
+export function exportPlantReportToPdf(options: ExportPlantReportPdfOptions) {
+  const doc = buildPlantReportPdf(options);
+  const cleanDate = options.reportDate.replace(/[^0-9-]/g, "");
+  doc.save(`P2G_CLOUD_Plant_Report_${options.period}_${cleanDate}.pdf`);
 }
 
 // -------------------------------------------------------------
