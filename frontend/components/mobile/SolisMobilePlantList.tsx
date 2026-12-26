@@ -181,10 +181,13 @@ export default function SolisMobilePlantList({
       <div className="mobile-overview-controls fixed inset-x-0 top-0 z-40 bg-[#f7f9fa] shadow-[0_2px_10px_rgba(15,23,42,0.06)]">
       {/* Power2Go Mobile Brand Header - Centered */}
       <div className="w-full bg-white py-3 flex items-center justify-center border-b border-gray-100">
-        <img
+        <Image
           src="/logo.png"
           alt="Power2Go"
+          width={160}
+          height={40}
           className="h-10 w-auto object-contain"
+          priority
         />
       </div>
 

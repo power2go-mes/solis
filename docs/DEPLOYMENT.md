@@ -7,7 +7,7 @@ Keep the existing production Vercel project unchanged until a preview deployment
 1. Create a new branch in the existing production GitHub repository, for example `refactor/p2g-noc-structure`.
 2. Copy the contents of this `P2G-NOC` folder into the repository root. Do not copy `.env.local`, `node_modules`, `.next`, or generated files.
 3. In Vercel, create a Preview deployment from that branch first.
-4. Set the Vercel project **Root Directory** to `frontend`.
+4. Set the Vercel project **Root Directory** to the repository root (`P2G-NOC` if this folder is nested in the repository).
 5. Use these build settings:
    - Framework: Next.js
    - Install command: `npm install`
@@ -19,7 +19,7 @@ Keep the existing production Vercel project unchanged until a preview deployment
 
 ## Important deployment details
 
-- The Next.js application and its `package.json` are in `frontend`; Vercel must use that folder as its Root Directory so `.next` is created where Vercel expects it.
+- The Next.js application is in the `frontend` workspace, but the root build command delegates to it.
 - Supabase Edge Functions are not deployed by Vercel. Deploy `supabase/functions/sync-solis/index.ts` separately with the Supabase CLI.
 - The Vercel cron definitions are in `frontend/vercel.json` and call the Next.js cron API routes.
 - Keep the Supabase cron and any local collector disabled if Vercel/Edge is the single production collector.

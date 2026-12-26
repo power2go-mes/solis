@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, Suspense, useCallback } from "react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import { useSearchParams, useRouter } from "next/navigation";
 import { fetchDashboardData } from "@/lib/fetchDashboardData";
 import { useBackgroundRefresh } from "@/lib/useBackgroundRefresh";
@@ -53,7 +54,7 @@ function DashboardBootScreen() {
       <div className="p2g-boot-card">
         <div className="p2g-boot-emblem">
           <span className="p2g-boot-ring" />
-          <img src="/favicon.png" alt="P2G-NOC" className="h-44 w-44 object-contain" />
+          <Image src="/favicon.png" alt="P2G-NOC" width={176} height={176} className="h-44 w-44 object-contain" priority />
         </div>
         <div className="p2g-boot-progress" aria-hidden="true">
           <span />

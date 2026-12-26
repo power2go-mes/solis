@@ -3,7 +3,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { NocAlertManager } from "@/components/NocAlertManager";
 import PwaServiceWorkerRegistration from "@/components/PwaServiceWorkerRegistration";
-import VersionMonitor from "@/components/VersionMonitor";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -20,7 +19,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "P2G-NOC — Solar, Battery & BMS Monitoring Platform",
+  title: "P2G NOC - Solar, Battery & BMS Monitoring Platform",
   description: "Real-time monitoring, telemetry, BMS diagnostics, and fault forensics for P2G-CLOUD Hybrid PV systems.",
   manifest: "/manifest.json",
   icons: {
@@ -38,7 +37,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "P2G-NOC",
+    title: "P2G NOC",
   },
 };
 
@@ -56,7 +55,6 @@ export default function RootLayout({
       <body suppressHydrationWarning className="min-h-full flex flex-col bg-slate-50 text-slate-900">
         {children}
         <PwaServiceWorkerRegistration />
-        <VersionMonitor />
       </body>
     </html>
   );
